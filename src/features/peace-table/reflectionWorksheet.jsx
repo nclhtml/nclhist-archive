@@ -200,6 +200,255 @@ th {
   page-break-inside:avoid;
 }
 
+/*
+ * Final worksheet typography:
+ * 12 pt for main content; 10 pt for supporting details.
+ * These rules override the earlier font-size declarations.
+ */
+html {
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+
+body {
+  font:12pt/1.25 "Times New Roman",Times,serif;
+}
+
+.print-controls {
+  font:10pt/1.4 Arial,sans-serif;
+}
+
+.worksheet-page {
+  font-size:12pt;
+  line-height:1.25;
+}
+
+/* Remove the earlier collection of different heading/text sizes. */
+.worksheet-page * {
+  font-size:inherit;
+}
+
+.worksheet-page .worksheet-heading {
+  font-size:12pt;
+  line-height:1.3;
+  margin:0 0 5mm;
+}
+
+.worksheet-heading div + div {
+  margin-top:1mm;
+}
+
+.worksheet-page .student-fields {
+  font-size:12pt;
+  gap:3mm;
+  margin:0 0 5mm;
+}
+
+.worksheet-page .section-heading {
+  font-size:12pt;
+  margin:0 0 2mm;
+}
+
+.worksheet-page .route {
+  font-size:10pt;
+  margin:0 0 2mm;
+}
+
+/*
+ * The decision table keeps its main labels at 12 pt.
+ * Longer descriptions and outcome details use 10 pt.
+ */
+.worksheet-page .decision-table {
+  font-size:12pt;
+  line-height:1.2;
+}
+
+.worksheet-page .decision-table th {
+  font-size:12pt;
+}
+
+.worksheet-page .decision-table td {
+  font-size:10pt;
+}
+
+.worksheet-page .decision-table td:first-child {
+  font-size:12pt;
+}
+
+.worksheet-page .decision-table strong {
+  display:block;
+  font-size:12pt;
+  line-height:1.15;
+  margin-bottom:1mm;
+}
+
+.decision-table th,
+.decision-table td {
+  padding:1.5mm;
+}
+
+.worksheet-page .ending-box {
+  font-size:12pt;
+  line-height:1.2;
+  padding:2mm 3mm;
+  margin:3mm 0;
+  break-inside:avoid;
+  page-break-inside:avoid;
+}
+
+.worksheet-page .ending-box ul {
+  font-size:10pt;
+  line-height:1.25;
+  margin:1.5mm 0 0;
+}
+
+.ending-box li + li {
+  margin-top:0.75mm;
+}
+
+.worksheet-page .historical-reference {
+  font-size:12pt;
+  line-height:1.2;
+  margin-top:3mm;
+  break-inside:avoid;
+  page-break-inside:avoid;
+}
+
+.worksheet-page .historical-reference p {
+  font-size:10pt;
+  line-height:1.25;
+  margin:1mm 0 0;
+}
+
+.worksheet-page .page-footer {
+  font-size:10pt;
+  line-height:1.2;
+  margin-top:3mm;
+  break-before:avoid;
+  page-break-before:avoid;
+}
+
+/* Page two */
+.worksheet-page .reflection-title {
+  font-size:12pt;
+  line-height:1.25;
+  margin:0 0 5mm;
+}
+
+.worksheet-page .question-title {
+  font-size:12pt;
+  line-height:1.25;
+  margin:4mm 0 2mm;
+}
+
+.worksheet-page .prompt {
+  font-size:10pt;
+  line-height:1.3;
+  margin:0 0 3mm;
+}
+
+.worksheet-page .evaluation-table {
+  font-size:12pt;
+  line-height:1.2;
+  margin:2mm 0 4mm;
+}
+
+/* Centre column headings on both pages. */
+.worksheet-page .decision-table th,
+.worksheet-page .evaluation-table th {
+  text-align:center;
+  vertical-align:middle;
+  padding:2mm;
+}
+
+/*
+ * Give the Decision column more room:
+ * Decision 25% | What I chose 42% | What happened next 33%
+ */
+.worksheet-page .decision-table {
+  width:100%;
+  table-layout:fixed;
+}
+
+.worksheet-page .decision-table col:nth-child(1),
+.worksheet-page .decision-table th:nth-child(1),
+.worksheet-page .decision-table td:nth-child(1) {
+  width:25% !important;
+}
+
+.worksheet-page .decision-table col:nth-child(2),
+.worksheet-page .decision-table th:nth-child(2),
+.worksheet-page .decision-table td:nth-child(2) {
+  width:42% !important;
+}
+
+.worksheet-page .decision-table col:nth-child(3),
+.worksheet-page .decision-table th:nth-child(3),
+.worksheet-page .decision-table td:nth-child(3) {
+  width:33% !important;
+}
+
+/*
+ * Keep decision names vertically centred and retain
+ * the numbering indent. Wrap only between words.
+ */
+.worksheet-page .decision-table tbody td:first-child {
+  text-align:left;
+  vertical-align:middle;
+  padding-left:calc(1.5mm + 1.1em);
+  text-indent:-1.1em;
+  white-space:normal;
+  word-break:normal;
+  overflow-wrap:normal;
+  hyphens:none;
+}
+
+/* Keep the longer explanations aligned to the top. */
+.worksheet-page .decision-table tbody td:not(:first-child) {
+  text-align:left;
+  vertical-align:top;
+}
+
+/* Preserve the writing space in the reflection table. */
+.worksheet-page .evaluation-table tbody td {
+  height:44mm;
+  vertical-align:top;
+}
+
+/*
+ * Hanging indents for question numbers on page two.
+ * A wrapped line starts beneath the question text,
+ * rather than beneath its number.
+ */
+.worksheet-page .question-title {
+  padding-left:1.1em;
+  text-indent:-1.1em;
+}
+
+/* Two clearly separated instructions for Question 2. */
+.worksheet-page .answer-steps {
+  font-size:10pt;
+  line-height:1.3;
+  margin:0 0 3mm;
+  padding-left:2em;
+  list-style-type:lower-alpha;
+}
+
+.worksheet-page .answer-steps li {
+  padding-left:0.3em;
+}
+
+.worksheet-page .answer-steps li + li {
+  margin-top:2mm;
+}
+
+.write-line {
+  height:7mm;
+  border-bottom:1px solid #888;
+}
+
+
+
 @media print {
   html,body {
     background:#fff;
@@ -345,7 +594,7 @@ function ReflectionWorksheet({ answers }) {
           </h3>
 
           <p className="prompt">
-            Use your decision record and closing report. Consider China’s
+            Use your decision record and closing report. You may consider China’s
             right to govern Shandong, its people’s interests and its
             ability to continue seeking the return of the disputed rights.
             If no problem was fully solved, explain what was protected
@@ -374,45 +623,38 @@ function ReflectionWorksheet({ answers }) {
             </tbody>
           </table>
 
-          <p className="judgement">
-            <strong>Your judgement:</strong>{" "}
-            How far was this a good ending? Explain which result matters
-            most. {ending.question}
-          </p>
-
-          <WritingLines count={4} />
+          {/* Question 1 is answered in the analysis table above. */}
         </div>
+
+        {/* The former Question 2 has been removed to avoid overlap. */}
 
         <div className="question-group">
           <h3 className="question-title">
-            2. As Wellington Koo, what was the most difficult part
-            of the conference?
+            2. SDG 16: How could international peace negotiations
+            be fairer for less powerful countries?
           </h3>
 
           <p className="prompt">
-            Choose one moment. What did you hope would happen?
-            How did another delegation respond? Explain what surprised
-            or troubled you, and why this made your task difficult.
+            SDG 16 — Peace, Justice and Strong Institutions — is a
+            modern goal, used here to reflect on the events of 1919.
           </p>
-
-          <WritingLines count={5} />
-        </div>
-
-        <div className="question-group">
-          <h3 className="question-title">
-            3. Looking back, would you keep or change one of your own
-            decisions?
-          </h3>
 
           <p className="prompt">
-            Identify the decision. If changing it, choose another option
-            that was available at that point. Explain how your choice
-            would help defend China’s interests and what difficulty
-            would still remain because of another country’s concerns.
-            Use Source B or C, or your class knowledge.
+            <strong>Complete both steps in your answer:</strong>
           </p>
 
-          <WritingLines count={5} />
+          <ol className="answer-steps" type="a">
+            <li>
+              Identify one unfairness faced by less powerful countries.
+              Use an example from China’s experience in the game.
+            </li>
+            <li>
+              Suggest one change to how international peace negotiations
+              are conducted. Explain how it would address this unfairness.
+            </li>
+          </ol>
+
+          <WritingLines count={9} />
         </div>
 
         <div className="page-footer">

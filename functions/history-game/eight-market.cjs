@@ -14,7 +14,9 @@ const OUTLOOK = [
 ];
 
 const BETA = [1.1, 1, 0.5, 1.25];
-const VOLATILITY = [0.07, 0.06, 0.035, 0.08];
+const VOLATILITY = [0.12, 0.105, 0.065, 0.14];
+const MARKET_VOLATILITY = 0.085;
+const MARKET_SWING = 0.055;
 
 const NEWS = {
   hikari: [
@@ -67,6 +69,10 @@ function createEightTape(packet, seed, config, previousPrices, model) {
 
   const common = randomFor(seed, packet.index, "eight-market-common");
   const haltRandom = randomFor(seed, packet.index, "eight-market-halt");
+  const swingRandom = randomFor(seed, packet.index, "eight-market-swing");
+  const phase = swingRandom() * Math.PI * 2;
+  const swingAt = (tick) =>
+    MARKET_SWING * Math.sin(phase + tick / steps * Math.PI * 2);
 
   const generators = model.LISTED_SHARES.map((share) =>
     randomFor(seed, packet.index, `eight-market-${share.id}`)
@@ -132,23 +138,23 @@ function createEightTape(packet, seed, config, previousPrices, model) {
     ) {
       Object.assign(prices, previous);
     } else {
-      const shared = normal(common) * 0.045 / Math.sqrt(steps);
+      const shared = normal(common) * MARKET_VOLATILITY / Math.sqrt(steps);
+      const swing = swingAt(tick) - swingAt(tick - 1);
 
       const jump = common() < 0.7 / steps
-        ? (common() - 0.5) * 0.05
+        ? (common() - 0.5) * 0.07
         : 0;
 
       model.LISTED_SHARES.forEach((share, index) => {
         const move =
           expected[index] / steps +
-          shared * BETA[index] +
-          normal(generators[index]) * VOLATILITY[index] / Math.sqrt(steps) +
-          jump * BETA[index];
+          (shared + swing + jump) * BETA[index] +
+          normal(generators[index]) * VOLATILITY[index] / Math.sqrt(steps);
 
         prices[share.id] = Math.max(
           1,
           Math.round(previous[share.id] * (
-            1 + Math.max(-0.08, Math.min(0.08, move))
+            1 + Math.max(-0.13, Math.min(0.13, move))
           ))
         );
       });

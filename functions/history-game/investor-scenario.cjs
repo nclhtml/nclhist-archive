@@ -1,6 +1,26 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const { createEightPacket } = require("./eight-scenario.cjs");
+
+/* Property has a separate cycle. 100 basis points = 1%. */
+const PROPERTY_BASE_BPS = [0, 850, 1250, 2350, 0, -2400, -850, -350];
+const PROPERTY_VARIATION_BPS = [500, 550, 650, 850, 400, 600, 450, 500];
+
+function propertyMove(index, seed, events) {
+  const digest = crypto.createHash("sha256")
+    .update(`${seed}:${index}:property-market`)
+    .digest();
+  const draw = digest.readUInt32BE(0) / 4294967296;
+
+  const optionalNews = events
+    .filter((event) => !event.fixed)
+    .reduce((sum, event) => sum + event.effects.propertyBps, 0);
+
+  return PROPERTY_BASE_BPS[index] +
+    Math.round((draw * 2 - 1) * PROPERTY_VARIATION_BPS[index]) +
+    optionalNews;
+}
 
 /*
  * Teaching parameters, not historical company accounts.
@@ -66,6 +86,7 @@ function createInvestorPacket(index, seed, settings) {
 
   if (!conditions) throw new Error("Invalid investor period.");
 
+  packet.combined.propertyBps = propertyMove(index, seed, packet.brief.events);
   const oldWriteOff = packet.rules.economy.writeOff;
 
   packet.performanceVersion = 1;
@@ -109,6 +130,10 @@ function createInvestorPacket(index, seed, settings) {
     ...packet.brief,
     performanceVersion: 1,
     rules: packet.rules,
+    openingMove: {
+      ...packet.brief.openingMove,
+      propertyReturn: packet.combined.propertyBps / 10000,
+    },
     forecast: {
       domestic: [Math.max(0, domestic - 12), domestic + 12],
       export: [Math.max(0, exports - 8), exports + 8],

@@ -4,1617 +4,669 @@ const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const crypto = require("node:crypto");
 
-const {
-  GameError,
-  ENGINE_VERSION,
-  SCENARIO,
-  RULES,
-  ROUNDS,
-  FIXED,
-  optionalEvents,
-  defaultEventSettings,
-  normalizeEventSettings,
-  createPacket,
-  publicRound,
-  publicReport,
-  initialState,
-  markOpening,
-  defaultDecision,
-  normalizeDecision,
-  settle,
-  makeReview,
-} = require("./engine.cjs");
+const { GameError, ENGINE_VERSION, SCENARIO, defaultEventSettings } =
+  require("./engine.cjs");
+const { EIGHT_ROUNDS, normalizeEightSettings, eightEventOptions } =
+  require("./eight-scenario.cjs");
+const { createInvestorPacket } = require("./investor-scenario.cjs");
+const { createEightTape, revealEightMarket } = require("./eight-market.cjs");
 
-const advisorModule = import("./advisor-model.mjs");
-const resilienceModule = import("./resilience-model.mjs");
-
-const {
-  createResiliencePacket,
-} = require("./resilience-packet.cjs");
-
-const {
-  EIGHT_ROUNDS,
-  createEightPacket,
-  normalizeEightSettings,
-  eightEventOptions,
-} = require("./eight-scenario.cjs");
-
-const dealingModule = import("./dealing-model.mjs");
-const boardModule = import("./board-model.mjs");
+const economyModule = import("./resilience-model.mjs");
 const investorModule = import("./investor-model.mjs");
+const dealingModule = import("./dealing-model.mjs");
 
-const {
-  createInvestorPacket,
-} = require("./investor-scenario.cjs");
-
-const {
-  createTape,
-  initialPublicMarket,
-  revealMarket,
-  runMarketAction,
-} = require("./dealing-server.cjs");
-
-// Your existing index.js initializes Firebase Admin.
 const db = admin.firestore();
-
 const SUPER_ADMIN = "clng@ktls.edu.hk";
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ACTIONS = new Set([
-  "boot",
-  "create",
-  "join",
-  "events",
-  "configure",
-  "start",
-  "pause",
-  "submit",
-  "resolve",
-  "next",
-  "reflect",
-  "feedback",
-  "marketClock",
-  "marketSettings",
-  "openMarket",
-  "dealOrder",
-]);
+const roomRef = (code) => db.collection("hgRooms").doc(code);
+const privateRef = (code) => db.collection("hgPrivateRooms").doc(code);
+const packetRef = (code, round) => privateRef(code).collection("rounds").doc(String(round));
+const membershipRef = (uid, code) =>
+  db.collection("hgUsers").doc(uid).collection("rooms").doc(code);
+const grantRef = (id, uid) =>
+  db.collection("hgExerciseAccess").doc(id).collection("users").doc(uid);
 
 function fail(code, message) {
   throw new functions.https.HttpsError(code, message);
 }
 
-function normalize(value) {
-  return String(value ?? "").trim().toLowerCase();
-}
+const lower = (value) => String(value ?? "").trim().toLowerCase();
 
 function text(value, min, max, label) {
-  if (typeof value !== "string") {
-    fail("invalid-argument", `${label} is required.`);
+  if (typeof value !== "string" || value.trim().length < min || value.trim().length > max) {
+    fail("invalid-argument", `${label} must contain ${min}–${max} characters.`);
   }
-
-  const cleaned = value.trim();
-
-  if (cleaned.length < min || cleaned.length > max) {
-    fail(
-      "invalid-argument",
-      `${label} must contain ${min}–${max} characters.`
-    );
-  }
-
-  return cleaned;
+  return value.trim();
 }
 
 function whole(value, min, max, label) {
   if (!Number.isSafeInteger(value) || value < min || value > max) {
-    fail(
-      "invalid-argument",
-      `${label} must be a whole number between ${min} and ${max}.`
-    );
+    fail("invalid-argument", `${label} must be a whole number from ${min} to ${max}.`);
   }
-
   return value;
 }
 
 function documentId(value, label) {
   const id = text(value, 1, 128, label);
-
   if (id.includes("/") || id === "." || id === "..") {
     fail("invalid-argument", `Invalid ${label}.`);
   }
-
   return id;
 }
 
-function roomCode(value) {
-  const code = text(value, 8, 8, "Session code").toUpperCase();
-
-  if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/.test(code)) {
-    fail("invalid-argument", "Invalid session code.");
+function uuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) {
+    fail("invalid-argument", `Invalid ${label}.`);
   }
-
-  return code;
+  return value;
 }
 
-function newCode() {
-  return Array.from(
-    { length: 8 },
-    () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]
-  ).join("");
-}
-
-function roomRef(code) {
-  return db.collection("hgRooms").doc(code);
-}
-
-function privateRef(code) {
-  return db.collection("hgPrivateRooms").doc(code);
-}
-
-function packetRef(code, round) {
-  return privateRef(code).collection("rounds").doc(String(round));
-}
-
-function membershipRef(uid, code) {
-  return db.collection("hgUsers").doc(uid).collection("rooms").doc(code);
-}
-
-function accessRef(exerciseId, uid) {
-  return db.collection("hgExerciseAccess")
-    .doc(exerciseId).collection("users").doc(uid);
-}
-
-function authenticatedPerson(context) {
-  if (!context.auth) {
-    fail("unauthenticated", "Sign in with your website account.");
-  }
-
+function personFrom(context) {
+  if (!context.auth) fail("unauthenticated", "Sign in with your website account.");
   const token = context.auth.token;
-
-  if (
-    typeof token.email !== "string" ||
-    token.email_verified !== true
-  ) {
+  if (typeof token.email !== "string" || token.email_verified !== true) {
     fail("permission-denied", "Use a verified website account.");
   }
-
   return {
     uid: context.auth.uid,
-    email: normalize(token.email),
-    studentName: String(token.name || "Student").slice(0, 80),
+    email: lower(token.email),
+    name: String(token.name || "Student").slice(0, 80),
   };
 }
 
-/*
- * Uses current website roles and current exercise assignments.
- * This function only reads. Call finish() after all action reads.
- */
-async function loadExerciseAccess(transaction, person, exerciseId) {
-  const roleSnapshot = await transaction.get(
-    db.collection("user_roles").doc(person.email)
-  );
+async function checkAccess(tx, person, exerciseId) {
+  const roleDoc = await tx.get(db.collection("user_roles").doc(person.email));
+  const role = roleDoc.data()?.role;
+  const teacher = person.email === SUPER_ADMIN || role === "admin";
 
-  const storedRole = roleSnapshot.exists
-    ? roleSnapshot.data().role
-    : null;
-
-  const teacher =
-    person.email === SUPER_ADMIN ||
-    storedRole === "admin";
-
-  if (
-    !teacher &&
-    (
-      !roleSnapshot.exists ||
-      typeof storedRole !== "string" ||
-      !storedRole.trim()
-    )
-  ) {
+  if (!teacher && (typeof role !== "string" || !role.trim())) {
     fail("permission-denied", "Your account has no valid website role.");
   }
 
-  const exerciseSnapshot = await transaction.get(
-    db.collection("exercises").doc(exerciseId)
-  );
-
-  if (!exerciseSnapshot.exists) {
-    fail("not-found", "This exercise no longer exists.");
-  }
-
-  const exercise = exerciseSnapshot.data();
-
-  if (exercise.componentName !== "HistoryGame") {
+  const exercise = await tx.get(db.collection("exercises").doc(exerciseId));
+  if (!exercise.exists) fail("not-found", "This exercise no longer exists.");
+  if (exercise.data().componentName !== "HistoryGame") {
     fail("failed-precondition", "Set the exercise component name to HistoryGame.");
   }
 
-  const assignedGroups = Array.isArray(exercise.assignedGroups)
-    ? exercise.assignedGroups
-    : [];
-
-  if (
-    assignedGroups.length > 200 ||
-    assignedGroups.some((group) => typeof group !== "string")
-  ) {
+  const assignedGroups = Array.isArray(exercise.data().assignedGroups)
+    ? exercise.data().assignedGroups : [];
+  if (assignedGroups.length > 200 || assignedGroups.some((value) => typeof value !== "string")) {
     fail("failed-precondition", "The exercise has invalid assigned groups.");
   }
 
-  const groups = new Set(assignedGroups.map(normalize).filter(Boolean));
-
-  let basis = "";
+  const groups = new Set(assignedGroups.map(lower).filter(Boolean));
   let studentId = "";
   let className = "";
+  let basis = teacher ? "admin" : groups.has("all") ? "all" :
+    groups.has(lower(role)) ? "role" : "";
 
-  if (teacher) {
-    basis = "admin";
-  } else if (groups.has("all")) {
-    basis = "all";
-  } else if (groups.has(normalize(storedRole))) {
-    basis = "role";
-  } else {
-    const students = await transaction.get(
-      db.collection("students")
-        .where("email", "==", person.email)
-        .limit(1)
+  if (!basis) {
+    const students = await tx.get(
+      db.collection("students").where("email", "==", person.email).limit(1)
     );
+    const profile = students.docs[0];
 
-    if (!students.empty) {
-      const profile = students.docs[0];
-      const student = profile.data();
-
-      className = typeof student.className === "string"
-        ? student.className
-        : "";
-
-      if (normalize(className) && groups.has(normalize(className))) {
-        basis = "class";
-        studentId = profile.id;
-      }
+    if (profile && typeof profile.data().className === "string" &&
+        groups.has(lower(profile.data().className))) {
+      basis = "class";
+      className = profile.data().className;
+      studentId = profile.id;
     }
   }
 
-  if (!basis) {
-    fail(
-      "permission-denied",
-      "This exercise is not assigned to your website group or class."
-    );
-  }
+  if (!basis) fail("permission-denied", "This exercise is not assigned to your group or class.");
 
   return {
-    ...person,
     teacher,
-    role: typeof storedRole === "string" ? storedRole : "admin",
+    role: typeof role === "string" ? role : "admin",
     grant: {
-      exerciseId,
-      email: person.email,
-      roleValue: typeof storedRole === "string" ? storedRole : "",
-      assignedGroups,
-      basis,
-      studentId,
-      className: basis === "class" ? className : "",
+      exerciseId, email: person.email, roleValue: typeof role === "string" ? role : "",
+      assignedGroups, basis, className, studentId,
     },
   };
 }
 
-function requireTeacher(person) {
-  if (!person.teacher) {
-    fail("permission-denied", "Teacher access is required.");
-  }
-}
-
-function requireOwner(room, person) {
-  requireTeacher(person);
-
-  if (room.ownerUid !== person.uid) {
-    fail("permission-denied", "Only this session's owner can control it.");
-  }
-}
-
-function requireRound(room, requestedRound) {
-  if (
-    !Number.isSafeInteger(requestedRound) ||
-    room.round !== requestedRound
-  ) {
-    fail("failed-precondition", "The round changed. Wait for the screen to update.");
-  }
-}
-
-function readRoom(snapshot, exerciseId) {
-  if (!snapshot.exists) {
-    fail("not-found", "Session not found.");
-  }
-
+function readRoom(snapshot, exerciseId, version) {
+  if (!snapshot.exists) fail("not-found", "Session not found.");
   const room = snapshot.data();
-
   if (room.exerciseId !== exerciseId) {
     fail("permission-denied", "This session belongs to another exercise.");
   }
-
   if (
-    room.accessVersion !== 2 ||
-    room.engineVersion !== ENGINE_VERSION ||
-    room.scenario !== SCENARIO
+    room.gameplayVersion !== version || room.accessVersion !== 2 ||
+    room.engineVersion !== ENGINE_VERSION || room.scenario !== SCENARIO
   ) {
-    fail(
-      "failed-precondition",
-      "This is an older or incompatible session. Create a new Japan session."
-    );
+    fail("failed-precondition", "This is an old session. Create a new classroom session.");
   }
-
   return room;
 }
 
-function nextTarget(room) {
-  if (room.phase === "lobby") return 0;
-
-  if (
-    room.phase === "results" &&
-    room.round < room.totalRounds - 1
-  ) {
-    return room.round + 1;
+function readSetup(snapshot) {
+  const setup = snapshot.data();
+  if (!setup || typeof setup.seed !== "string") {
+    fail("failed-precondition", "The private room configuration is missing.");
   }
-
-  fail(
-    "failed-precondition",
-    "Configure events in the lobby or between completed rounds."
-  );
+  return setup;
 }
 
-function chosenSettings(setup, target) {
-  return setup.scheduled?.round === target
-    ? setup.scheduled.settings
-    : defaultEventSettings();
+function chosenSettings(setup, round) {
+  return setup.scheduled?.round === round ? setup.scheduled.settings : defaultEventSettings();
 }
 
-function eventOptions(room, setup, target, revision = room.planRevision) {
-  if (room.lessonVersion === 4) {
-    return eightEventOptions(room, setup, target, revision);
-  }
-
-  const settings = chosenSettings(setup, target);
-  const packet = createPacket(target, setup.seed, settings);
-
+function initialMarket(tape, round, now) {
   return {
-    targetRound: target,
-    date: ROUNDS[target].date,
-    revision,
-    minimum: ROUNDS[target].fixed.length,
-    config: settings,
-    fixed: ROUNDS[target].fixed.map((id) => FIXED[id]),
-    optional: optionalEvents(target),
-    preview: publicRound(packet).events,
+    version: 1, round, durationMs: tape.durationMs, graceMs: tape.graceMs,
+    startedAt: null, pausedAt: null, pausedMs: 0, revision: 0, tick: 0,
+    prices: tape.path[0], history: [{ tick: 0, prices: tape.path[0] }], publishedAt: now,
   };
 }
 
-function readSetup(snapshot) {
-  if (!snapshot.exists || typeof snapshot.data().seed !== "string") {
-    fail("failed-precondition", "The private session configuration is missing.");
-  }
-
-  return snapshot.data();
-}
-
-module.exports = functions
-  .region("us-central1")
-  .runWith({
-    timeoutSeconds: 120,
-    memory: "512MB",
-    maxInstances: 10,
-  })
-  .https.onCall(async (data, context) => {
-    try {
-      if (!data || typeof data !== "object" || Array.isArray(data)) {
-        fail("invalid-argument", "A request is required.");
-      }
-
-      if (!ACTIONS.has(data.action)) {
-        fail("invalid-argument", "Unknown game action.");
-      }
-
-      const person = authenticatedPerson(context);
-      const exerciseId = documentId(data.exerciseId, "exercise ID");
-      const action = data.action;
-
-      // Generated once per request, outside transaction retries.
-      const candidateCode = action === "create" ? newCode() : null;
-      const candidateSeed = action === "create"
-        ? crypto.randomBytes(32).toString("hex")
-        : null;
-      const requestTime = Date.now();
-
-      const {
-        compileAdvisorPlan,
-        defaultAdvice,
-        makeAdvisorReview,
-      } = await advisorModule;
-
-      const resilience = await resilienceModule;
-      const dealing = await dealingModule;
-      const boardModel = await boardModule;
-      const investorModel = await investorModule;
-
-      return await db.runTransaction(async (transaction) => {
-        const access = await loadExerciseAccess(
-          transaction, person, exerciseId
-        );
-
-        function finish(result) {
-          transaction.set(accessRef(exerciseId, person.uid), {
-            ...access.grant,
-            checkedAt: requestTime,
-          });
-
-          return result;
-        }
-
-        if (action === "boot") {
-          const memberships = await transaction.get(
-            db.collection("hgUsers").doc(person.uid)
-              .collection("rooms")
-              .where("exerciseId", "==", exerciseId)
-          );
-
-          const rooms = memberships.docs
-            .map((document) => document.data())
-            .filter((membership) =>
-              membership.accessVersion === 2 &&
-              membership.engineVersion === ENGINE_VERSION &&
-              membership.scenario === SCENARIO &&
-              (
-                membership.kind === "player" ||
-                (membership.kind === "owner" && access.teacher)
-              )
-            )
-            .map((membership) => ({
-              code: membership.code,
-              title: membership.title,
-              kind: membership.kind,
-              createdAt: membership.createdAt,
-            }))
-            .sort((a, b) => b.createdAt - a.createdAt);
-
-          return finish({
-            teacher: access.teacher,
-            role: access.role,
-            engineVersion: ENGINE_VERSION,
-            scenario: SCENARIO,
-            resilienceVersion: 2,
-            dealingVersion: 1,
-            lessonVersion: 4,
-            missionVersion: 2,
-            performanceVersion: 1,
-            rooms,
-          });
-        }
-
-        if (action === "create") {
-          requireTeacher(access);
-
-          if (data.gameplayVersion !== 6) {
-            fail(
-              "failed-precondition",
-              "Refresh the website before creating an Investor R6 session."
-            );
-          }
-
-          const title = text(data.title, 2, 80, "Session title");
-          const maxPlayers = whole(data.maxPlayers, 1, 60, "Maximum students");
-          const reflectionLimit = whole(
-            data.reflectionLimit, 1, 3, "Review-card limit"
-          );
-
-          const requestId = text(data.requestId, 36, 36, "Request ID");
-
-          if (
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-              .test(requestId)
-          ) {
-            fail("invalid-argument", "Invalid request ID.");
-          }
-
-          const requestRef = db.collection("hgCreateRequests")
-            .doc(person.uid).collection("requests").doc(requestId);
-
-          const previous = await transaction.get(requestRef);
-
-          if (previous.exists) {
-            const saved = previous.data();
-
-            if (saved.exerciseId !== exerciseId) {
-              fail("failed-precondition", "This request belongs to another exercise.");
-            }
-
-            const existing = readRoom(
-              await transaction.get(roomRef(saved.code)),
-              exerciseId
-            );
-
-            requireOwner(existing, access);
-            return finish({ code: saved.code });
-          }
-
-          const reference = roomRef(candidateCode);
-          const collision = await transaction.get(reference);
-
-          if (collision.exists) {
-            fail("aborted", "Please try creating the session again.");
-          }
-
-          const membership = {
-            code: candidateCode,
-            title,
-            exerciseId,
-            accessVersion: 2,
-            engineVersion: ENGINE_VERSION,
-            scenario: SCENARIO,
-            createdAt: requestTime,
-          };
-
-          transaction.create(reference, {
-            ...membership,
-            ownerUid: person.uid,
-            phase: "lobby",
-            round: 0,
-            totalRounds: EIGHT_ROUNDS.length,
-            lessonVersion: 4,
-            missionVersion: 2,
-            performanceVersion: 1,
-            finalRanking: null,
-            paused: false,
-            maxPlayers,
-            playerCount: 0,
-            reflectionLimit,
-            advisorMode: 2,
-            dealingVersion: 1,
-            marketConfig: { ...dealing.DEFAULT_MARKET_CONFIG },
-            marketConfigRevision: 0,
-            dealing: null,
-            rules: { ...RULES, advisorMode: 2 },
-            brief: null,
-            report: null,
-            planRevision: 0,
-            briefHistory: [],
-            marketHistory: [],
-            marketIndexes: { stocks: 100, property: 100 },
-            updatedAt: requestTime,
-          });
-
-          transaction.create(privateRef(candidateCode), {
-            seed: candidateSeed,
-            scheduled: null,
-            createdAt: requestTime,
-          });
-
-          transaction.set(
-            membershipRef(person.uid, candidateCode),
-            { ...membership, kind: "owner" }
-          );
-
-          transaction.create(requestRef, {
-            code: candidateCode,
-            exerciseId,
-            createdAt: requestTime,
-          });
-
-          return finish({ code: candidateCode });
-        }
-
-        const code = roomCode(data.code);
-        const reference = roomRef(code);
-        const room = readRoom(await transaction.get(reference), exerciseId);
-
-        const marketAction = [
-          "marketClock",
-          "marketSettings",
-          "openMarket",
-          "dealOrder",
-        ].includes(action);
-
-        if (
-          marketAction ||
-          (action === "pause" && room.dealingVersion === 1)
-        ) {
-          if (room.dealingVersion !== 1) {
-            fail(
-              "failed-precondition",
-              "This session does not have the timed dealing market."
-            );
-          }
-
-          const result = await runMarketAction({
-            transaction,
-            reference,
-            room,
-            person,
-            access,
-            data,
-            fail,
-            privateRef,
-            packetRef,
-            model: dealing,
-            economy: resilience,
-          });
-
-          return finish(result);
-        }
-
-        if (action === "join") {
-          const company = text(data.company, 2, 40, "Company name");
-          const playerRef = reference.collection("players").doc(person.uid);
-          const playerSnapshot = await transaction.get(playerRef);
-
-          if (playerSnapshot.exists) {
-            return finish({ code });
-          }
-
-          if (room.ownerUid === person.uid) {
-            fail(
-              "failed-precondition",
-              "Use a separate student account to test joining your session."
-            );
-          }
-
-          if (room.phase !== "lobby") {
-            fail("failed-precondition", "This session has already started.");
-          }
-
-          if (room.playerCount >= room.maxPlayers) {
-            fail("resource-exhausted", "This session is full.");
-          }
-
-          if (
-            room.advisorMode === 2 &&
-            !Object.prototype.hasOwnProperty.call(
-              resilience.INDUSTRIES,
-              data.industry
-            )
-          ) {
-            fail(
-              "invalid-argument",
-              "Choose one of the available company industries."
-            );
-          }
-
-          transaction.create(playerRef, {
-            uid: person.uid,
-            studentName: person.studentName,
-            company,
-            state: room.performanceVersion === 1
-              ? investorModel.createInvestorCompany(data.industry)
-              : room.advisorMode === 2
-                ? room.dealingVersion === 1
-                  ? dealing.withListedShares({
-                    ...resilience.initialCompany(data.industry),
-                    ...(room.lessonVersion === 4
-                      ? {
-                        lessonVersion: 4,
-                        propertyCost: 0,
-                      }
-                      : {}),
-                  })
-                  : resilience.initialCompany(data.industry)
-                : initialState(),
-            balanceRevision: 0,
-            dealCount: 0,
-            dealLog: [],
-            planNeedsReview: false,
-            ...(room.performanceVersion === 1
-              ? {
-                board: investorModel.initialInvestorBoard(),
-                reference: investorModel.createReferenceCompany(
-                  data.industry
-                ),
-                rankingKey: crypto.randomUUID(),
-                mission: null,
-              }
-              : room.missionVersion === 1
-                ? {
-                  board: boardModel.initialBoardRecord(),
-                  mission: null,
-                }
-                : {}),
-            history: [],
-            opening: null,
-            openedRound: -1,
-            settledRound: -1,
-            ready: false,
-            decision: null,
-            advice: null,
-            advicePlan: null,
-            review: [],
-            reflection: null,
-            feedback: null,
-            joinedAt: requestTime,
-          });
-
-          transaction.update(reference, {
-            playerCount: room.playerCount + 1,
-            updatedAt: requestTime,
-          });
-
-          transaction.set(membershipRef(person.uid, code), {
-            code,
-            title: room.title,
-            exerciseId,
-            accessVersion: 2,
-            engineVersion: ENGINE_VERSION,
-            scenario: SCENARIO,
-            kind: "player",
-            createdAt: requestTime,
-          });
-
-          return finish({ code });
-        }
-
-        if (action === "submit") {
-          requireRound(room, data.round);
-
-          if (room.phase !== "decision" || room.paused) {
-            fail("failed-precondition", "This round is not accepting decisions.");
-          }
-
-          const playerRef = reference.collection("players").doc(person.uid);
-          const snapshot = await transaction.get(playerRef);
-
-          if (!snapshot.exists) {
-            fail("permission-denied", "Join this session first.");
-          }
-
-          const player = snapshot.data();
-
-          if (player.board?.dismissed) {
-            fail(
-              "failed-precondition",
-              "The board has appointed another adviser. You can continue observing."
-            );
-          }
-
-          if (
-            player.openedRound !== room.round ||
-            player.settledRound !== room.round - 1
-          ) {
-            fail(
-              "failed-precondition",
-              "Wait for the company's round to synchronize."
-            );
-          }
-
-          let planningState = player.state;
-
-          if (room.dealingVersion === 1) {
-            if (data.balanceRevision !== (player.balanceRevision || 0)) {
-              fail(
-                "failed-precondition",
-                "A trade changed your balance. Review the updated plan and submit again."
-              );
-            }
-
-            const marketPacketSnapshot = await transaction.get(
-              packetRef(code, room.round)
-            );
-
-            if (!marketPacketSnapshot.exists) {
-              fail("failed-precondition", "The market record is missing.");
-            }
-
-            const now = Date.now();
-            const clock = dealing.marketClock(room.dealing, now);
-
-            if (
-              clock.paused ||
-              !["live", "grace"].includes(clock.stage)
-            ) {
-              fail(
-                "failed-precondition",
-                "Investment-plan submission is not open."
-              );
-            }
-
-            planningState = dealing.markListed(
-              player.state,
-              marketPacketSnapshot.data().dealing.path[clock.tick]
-            );
-          }
-
-          let advicePlan = null;
-
-          if (room.advisorMode === 2) {
-            advicePlan = resilience.prepareInvestment(
-              planningState,
-              data.advice,
-              room.rules,
-              room.brief
-            );
-          } else if (room.advisorMode === 1) {
-            advicePlan = compileAdvisorPlan(
-              player.state,
-              data.advice,
-              room.rules,
-              room.brief
-            );
-          }
-
-          if (advicePlan && !advicePlan.valid) {
-            fail(
-              "invalid-argument",
-              advicePlan.problems.join(" ")
-            );
-          }
-
-          /*
-           * R2 validates industry costs, term loans and allocations
-           * through its own shared planner. Older sessions retain
-           * their original validation.
-           */
-          const decision = room.advisorMode === 2
-            ? advicePlan.decision
-            : normalizeDecision(
-              advicePlan ? advicePlan.decision : data.decision,
-              player.state,
-              room.rules
-            );
-
-          transaction.update(playerRef, {
-            decision,
-            ready: true,
-            planNeedsReview: false,
-            submittedAt: Math.max(
-              requestTime,
-              Number(player.submittedAt || 0) + 1
-            ),
-            ...(advicePlan
-              ? {
-                advice: advicePlan.advice,
-                advicePlan,
-              }
-              : {}),
-          });
-
-          return finish({ saved: true });
-        }
-
-        if (action === "reflect") {
-          if (room.phase !== "finished") {
-            fail("failed-precondition", "Reflection opens after the final round.");
-          }
-
-          const answer = text(data.text, 20, 1800, "Final reflection");
-          const reviewKey = text(data.reviewKey, 1, 40, "Review topic");
-
-          const playerRef = reference.collection("players").doc(person.uid);
-          const snapshot = await transaction.get(playerRef);
-
-          if (!snapshot.exists) {
-            fail("permission-denied", "You are not a session member.");
-          }
-
-          const player = snapshot.data();
-
-          if (!player.review.some((item) => item.key === reviewKey)) {
-            fail("invalid-argument", "Choose one of your review topics.");
-          }
-
-          if (
-            player.reflection?.text === answer &&
-            player.reflection?.reviewKey === reviewKey
-          ) {
-            return finish({ saved: true });
-          }
-
-          transaction.update(playerRef, {
-            reflection: {
-              reviewKey,
-              text: answer,
-              savedAt: Math.max(
-                requestTime,
-                Number(player.reflection?.savedAt || 0) + 1
-              ),
-            },
-            feedback: null,
-          });
-
-          return finish({ saved: true });
-        }
-
-        // All remaining actions require this session's actual owner.
-        requireOwner(room, access);
-
-        if (action === "feedback") {
-          if (room.phase !== "finished") {
-            fail("failed-precondition", "The game has not finished.");
-          }
-
-          const uid = documentId(data.targetUid, "student ID");
-          const feedbackText = text(data.text, 0, 1000, "Feedback");
-          const playerRef = reference.collection("players").doc(uid);
-          const snapshot = await transaction.get(playerRef);
-
-          if (!snapshot.exists) fail("not-found", "Student not found.");
-
-          const player = snapshot.data();
-
-          if (!player.reflection) {
-            fail("failed-precondition", "The student has not submitted a reflection.");
-          }
-
-          if (data.reflectionSavedAt !== player.reflection.savedAt) {
-            fail(
-              "failed-precondition",
-              "The student edited this answer. Read the updated version first."
-            );
-          }
-
-          transaction.update(playerRef, {
-            feedback: {
-              text: feedbackText,
-              reviewed: true,
-              savedAt: requestTime,
-            },
-          });
-
-          return finish({ saved: true });
-        }
-
-        if (action === "events" || action === "configure") {
-          const target = nextTarget(room);
-
-          if (data.targetRound !== target) {
-            fail("failed-precondition", "The event-planning round has changed.");
-          }
-
-          const setup = readSetup(
-            await transaction.get(privateRef(code))
-          );
-
-          if (action === "events") {
-            return finish(eventOptions(room, setup, target));
-          }
-
-          const settings = room.lessonVersion === 4
-            ? normalizeEightSettings(target, data.settings)
-            : normalizeEventSettings(target, data.settings);
-          const existing = chosenSettings(setup, target);
-
-          if (JSON.stringify(existing) === JSON.stringify(settings)) {
-            return finish(eventOptions(room, setup, target));
-          }
-
-          if (data.revision !== room.planRevision) {
-            fail(
-              "failed-precondition",
-              "Another teacher tab changed the plan. Reload event options."
-            );
-          }
-
-          // Validate and derive the selection before saving.
-          if (room.lessonVersion === 4) {
-            createEightPacket(target, setup.seed, settings);
-          } else {
-            createPacket(target, setup.seed, settings);
-          }
-
-          const updatedSetup = {
-            ...setup,
-            scheduled: { round: target, settings },
-          };
-
-          const revision = room.planRevision + 1;
-
-          transaction.update(privateRef(code), {
-            scheduled: updatedSetup.scheduled,
-          });
-
-          transaction.update(reference, {
-            planRevision: revision,
-            updatedAt: requestTime,
-          });
-
-          return finish(eventOptions(
-            room, updatedSetup, target, revision
-          ));
-        }
-
-        if (action === "start" || action === "next") {
-          let target;
-
-          if (action === "start") {
-            if (room.phase !== "lobby" && room.startedAt) {
-              return finish({ started: true });
-            }
-
-            if (room.phase !== "lobby" || room.playerCount < 1) {
-              fail("failed-precondition", "Wait for at least one student to join.");
-            }
-
-            target = 0;
-          } else {
-            if (
-              Number.isSafeInteger(data.round) &&
-              room.round === data.round + 1
-            ) {
-              return finish({ advanced: true });
-            }
-
-            requireRound(room, data.round);
-            target = nextTarget(room);
-          }
-
-          if (data.planRevision !== room.planRevision) {
-            fail(
-              "failed-precondition",
-              "The event plan changed. Wait for the teacher screen to update."
-            );
-          }
-
-          const setup = readSetup(
-            await transaction.get(privateRef(code))
-          );
-
-          const playersSnapshot = await transaction.get(
-            reference.collection("players")
-          );
-
-          if (playersSnapshot.size !== room.playerCount) {
-            fail("failed-precondition", "The session roster is inconsistent.");
-          }
-
-          const packet = room.performanceVersion === 1
-            ? createInvestorPacket(
-              target,
-              setup.seed,
-              chosenSettings(setup, target)
-            )
-            : room.lessonVersion === 4
-              ? createEightPacket(
-                target,
-                setup.seed,
-                chosenSettings(setup, target)
-              )
-              : room.advisorMode === 2
-                ? createResiliencePacket(
-                  target,
-                  setup.seed,
-                  chosenSettings(setup, target)
-                )
-                : createPacket(
-                  target,
-                  setup.seed,
-                  chosenSettings(setup, target)
-                );
-
-          let openingMarket = null;
-
-          if (room.dealingVersion === 1) {
-            packet.dealing = createTape(
-              packet,
-              setup.seed,
-              room.marketConfig,
-              room.dealing?.prices,
-              dealing
-            );
-
-            packet.brief.companyWatch = packet.dealing.watch;
-
-            openingMarket = initialPublicMarket(
-              packet.dealing,
-              target,
-              requestTime
-            );
-          }
-
-          if (room.advisorMode === 1) {
-            packet.rules = {
-              ...packet.rules,
-              advisorMode: 1,
-            };
-
-            packet.brief.rules = packet.rules;
-          }
-
-          const marketIndexes = {
-            stocks: Math.round(
-              room.marketIndexes.stocks *
-              (1 + packet.combined.stockBps / 10000) * 100
-            ) / 100,
-            property: Math.round(
-              room.marketIndexes.property *
-              (1 + packet.combined.propertyBps / 10000) * 100
-            ) / 100,
-          };
-
-          packet.brief.marketIndexes = marketIndexes;
-
-          // No further database reads occur after this point.
-          for (const document of playersSnapshot.docs) {
-            const player = document.data();
-
-            if (player.settledRound !== target - 1) {
-              fail("failed-precondition", "A company has an inconsistent round record.");
-            }
-
-            const opening = room.advisorMode === 2
-              ? resilience.openCompany(player.state, packet)
-              : markOpening(player.state, packet);
-
-            const openedReference = room.performanceVersion === 1
-              ? investorModel.openReferenceCompany(
-                player.reference,
-                packet
-              )
-              : null;
-
-            transaction.update(document.ref, {
-              state: opening.after,
-              opening,
-              openedRound: target,
-              ready: false,
-              decision: null,
-              advice: null,
-              advicePlan: null,
-              ...(room.performanceVersion === 1
-                ? {
-                  reference: openedReference,
-                  mission: investorModel.createInvestorMission(
-                    opening,
-                    openedReference,
-                    packet,
-                    player.board,
-                    room.totalRounds
-                  ),
-                }
-                : room.missionVersion === 1
-                  ? {
-                    mission: boardModel.createBoardMission(
-                      opening,
-                      packet,
-                      player.board
-                    ),
-                  }
-                  : {}),
-              ...(room.dealingVersion === 1
-                ? {
-                  balanceRevision: (player.balanceRevision || 0) + 1,
-                  dealCount: 0,
-                  dealLog: [],
-                  planNeedsReview: false,
-                  lastDealAt: 0,
-                }
-                : {}),
-            });
-          }
-
-          // Only the server can read the seed and unresolved demand.
-          transaction.create(packetRef(code, target), packet);
-
-          transaction.update(privateRef(code), { scheduled: null });
-
-          transaction.update(reference, {
-            round: target,
-            phase: "decision",
-            paused: false,
-            rules: packet.rules,
-            brief: publicRound(packet),
-            report: null,
-            marketIndexes,
-            ...(openingMarket ? { dealing: openingMarket } : {}),
-            ...(room.advisorMode === 2
-              ? {
-                briefHistory: [
-                  ...(room.briefHistory || []),
-                  publicRound(packet),
-                ],
-              }
-              : {}),
-            marketHistory: [
-              ...room.marketHistory,
-              {
-                round: target,
-                date: packet.brief.date,
-                ...marketIndexes,
-              },
-            ],
-            updatedAt: requestTime,
-            ...(action === "start" ? { startedAt: requestTime } : {}),
-          });
-
-          return finish(
-            action === "start" ? { started: true } : { advanced: true }
-          );
-        }
-
-        requireRound(room, data.round);
-
-        if (action === "pause") {
-          if (
-            room.phase !== "decision" ||
-            typeof data.paused !== "boolean"
-          ) {
-            fail("failed-precondition", "Only an open round can be paused.");
-          }
-
-          transaction.update(reference, {
-            paused: data.paused,
-            updatedAt: requestTime,
-          });
-
-          return finish({ paused: data.paused });
-        }
-
-        // Only "resolve" remains.
-        if (room.phase === "results" || room.phase === "finished") {
-          return finish({ resolved: true });
-        }
-
-        if (room.phase !== "decision" || room.paused) {
-          fail("failed-precondition", "Resume an open round before settling.");
-        }
-
-        const packetSnapshot = await transaction.get(
-          packetRef(code, room.round)
-        );
-
-        if (!packetSnapshot.exists) {
-          fail("failed-precondition", "The round's server record is missing.");
-        }
-
-        const packet = packetSnapshot.data();
-
-        if (
-          packet.engineVersion !== ENGINE_VERSION ||
-          packet.index !== room.round
-        ) {
-          fail("failed-precondition", "The round uses an incompatible engine.");
-        }
-
-        const playersSnapshot = await transaction.get(
-          reference.collection("players")
-        );
-
-        const missing = playersSnapshot.docs.filter((document) => {
-          const player = document.data();
-          return (
-            !player.state.suspended &&
-            !player.board?.dismissed &&
-            !player.ready
-          );
-        });
-
-        if (missing.length && data.force !== true) {
-          fail(
-            "failed-precondition",
-            `${missing.length} student(s) have not submitted.`
-          );
-        }
-
-        if (
-          room.dealingVersion === 1 &&
-          dealing.marketClock(room.dealing, Date.now()).stage !== "closed"
-        ) {
-          fail(
-            "failed-precondition",
-            "Wait until trading and final adjustments have closed."
-          );
-        }
-
-        const finished = room.round === room.totalRounds - 1;
-        const finalCompanies = [];
-
-        for (const document of playersSnapshot.docs) {
-          const player = document.data();
-
-          if (
-            player.openedRound !== room.round ||
-            player.settledRound !== room.round - 1
-          ) {
-            fail("failed-precondition", "A company has already settled or is out of sync.");
-          }
-
-          if (room.advisorMode === 2) {
-            const referenceResult = room.performanceVersion === 1
-              ? investorModel.settleReferenceCompany(
-                player.reference,
-                packet
-              )
-              : null;
-
-            const closingState =
-              room.dealingVersion === 1 && !player.state.suspended
-                ? dealing.markListed(
-                  player.state,
-                  packet.dealing.path[packet.dealing.path.length - 1]
-                )
-                : player.state;
-
-            const adviserActive = !player.board?.dismissed;
-            const submitted = player.ready && adviserActive;
-
-            let investment = null;
-
-            if (!closingState.suspended) {
-              investment = submitted
-                ? player.advicePlan
-                : resilience.prepareInvestment(
-                  closingState,
-                  resilience.defaultInvestmentPlan(),
-                  packet.rules,
-                  packet.brief
-                );
-
-              if (
-                !investment ||
-                !investment.valid ||
-                investment.version !== 2
-              ) {
-                fail(
-                  "failed-precondition",
-                  "A Resilience investment plan is missing or incompatible."
-                );
-              }
-            }
-
-            const entry = resilience.closeCompany(
-              closingState,
-              investment,
-              packet,
-              !closingState.suspended && adviserActive && !submitted,
-              player.opening
-            );
-
-            if (!adviserActive) {
-              entry.boardManaged = true;
-            }
-
-            if (room.dealingVersion === 1 && !entry.inactive) {
-              const beforeTotals = dealing.tradingSummary(
-                player.opening.after
-              );
-
-              const closeTotals = dealing.tradingSummary(closingState);
-
-              const dealingProfit =
-                resilience.companyValue(closingState) -
-                resilience.companyValue(player.opening.after);
-
-              const dealingFees = closeTotals.fees - beforeTotals.fees;
-              const dealingSpread = closeTotals.spread - beforeTotals.spread;
-
-              entry.metrics.dealingProfit = dealingProfit;
-              entry.metrics.dealingFees = dealingFees;
-              entry.metrics.dealingSpread = dealingSpread;
-
-              entry.metrics.dealingPriceChange =
-                dealingProfit + dealingFees + dealingSpread;
-            }
-
-            const boardResult = room.performanceVersion === 1
-              ? investorModel.assessInvestor({
-                entry,
-                referenceEntry: referenceResult.entry,
-                mission: player.mission,
-                previousBoard: player.board,
-                publicShock: Boolean(packet.dealing?.halt),
-              })
-              : room.missionVersion === 1
-                ? boardModel.settleBoardReview(
-                  entry,
-                  player.mission,
-                  player.board,
-                  Boolean(packet.dealing?.halt)
-                )
-                : null;
-
-            if (boardResult) {
-              entry.boardReview = boardResult.review;
-            }
-
-            if (referenceResult) {
-              entry.reference = {
-                closingWorth: resilience.companyValue(
-                  referenceResult.entry.after
-                ),
-                businessProfit: referenceResult.entry.metrics.netProfit,
-                operatingCashFlow:
-                  referenceResult.entry.metrics.operatingCashFlow,
-              };
-            }
-
-            const history = [...player.history, entry];
-
-            const completedPlayer = {
-              ...player,
-              state: entry.after,
-              history,
-              ...(boardResult ? { board: boardResult.board } : {}),
-              ...(referenceResult
-                ? { reference: referenceResult.reference }
-                : {}),
-            };
-
-            const ending = finished
-              ? {
-                ...resilience.finalCompanyReport(
-                  completedPlayer,
-                  packet
-                ),
-                ...(room.dealingVersion === 1
-                  ? { dealing: dealing.tradingSummary(entry.after) }
-                  : {}),
-                ...(boardResult ? { board: boardResult.board } : {}),
-                ...(room.performanceVersion === 1
-                  ? {
-                    performance: investorModel.describeInvestorResult(
-                      boardResult.board
-                    ),
-                  }
-                  : {}),
-              }
-              : null;
-
-            if (room.performanceVersion === 1) {
-              finalCompanies.push({
-                ...completedPlayer,
-                ending,
-              });
-            }
-
-            transaction.update(document.ref, {
-              state: entry.after,
-              history,
-              settledRound: room.round,
-              ready: false,
-              decision: null,
-              advice: null,
-              advicePlan: null,
-              planNeedsReview: false,
-              balanceRevision: (player.balanceRevision || 0) + 1,
-              ...(boardResult ? { board: boardResult.board } : {}),
-              ...(referenceResult
-                ? { reference: referenceResult.reference }
-                : {}),
-              ...(finished
-                ? {
-                  review: resilience.buildCompanyReview(
-                    history,
-                    room.reflectionLimit
-                  ),
-                  ending,
-                }
-                : {}),
-            });
-
-            continue;
-          }
-
-          let settlementDecision = player.ready
-            ? player.decision
-            : defaultDecision();
-
-          let savedAdvice = null;
-          let savedAdvicePlan = null;
-
-          if (room.advisorMode === 1 && !player.state.suspended) {
-            if (player.ready) {
-              savedAdvice = player.advice;
-              savedAdvicePlan = player.advicePlan;
-
-              if (
-                !savedAdvice ||
-                !savedAdvicePlan ||
-                savedAdvicePlan.version !== 1
-              ) {
-                fail(
-                  "failed-precondition",
-                  "A submitted adviser plan is incomplete. Ask the student to refresh and resubmit."
-                );
-              }
-
-              /*
-               * Use the monetary instructions saved at submission.
-               * Do not recalculate a submitted percentage allocation.
-               */
-              settlementDecision = player.decision;
-            } else {
-              /*
-               * A missing submission makes no new investments, takes
-               * no new loans and recommends no factory change.
-               * Management still runs a neutral operating plan using
-               * only public information and available cash.
-               */
-              savedAdvicePlan = compileAdvisorPlan(
-                player.state,
-                defaultAdvice(),
-                packet.rules,
-                packet.brief
-              );
-
-              if (!savedAdvicePlan.valid) {
-                fail(
-                  "failed-precondition",
-                  "Management could not prepare a default operating plan: " +
-                  savedAdvicePlan.problems.join(" ")
-                );
-              }
-
-              savedAdvice = savedAdvicePlan.advice;
-              settlementDecision = savedAdvicePlan.decision;
-            }
-          }
-
-          const entry = settle(
-            player.state,
-            settlementDecision,
-            packet,
-            !player.state.suspended && !player.ready,
-            player.opening
-          );
-
-          if (savedAdvicePlan) {
-            entry.advisor = {
-              version: 1,
-              advice: savedAdvice,
-              plan: savedAdvicePlan,
-            };
-          }
-
-          const history = [...player.history, entry];
-
-          transaction.update(document.ref, {
-            state: entry.after,
-            history,
-            settledRound: room.round,
-            ready: false,
-            decision: null,
-            advice: null,
-            advicePlan: null,
-            ...(finished
-              ? {
-                review: room.advisorMode === 1
-                  ? makeAdvisorReview(history, room.reflectionLimit)
-                  : makeReview(history, room.reflectionLimit),
-              }
-              : {}),
-          });
-        }
-
-        transaction.update(reference, {
-          phase: finished ? "finished" : "results",
-          report: publicReport(packet),
-          ...(finished && room.performanceVersion === 1
-            ? {
-              finalRanking: investorModel.buildInvestmentRanking(
-                finalCompanies
-              ),
-            }
-            : {}),
-          ...(room.dealingVersion === 1
-            ? {
-              dealing: revealMarket(
-                room.dealing,
-                packet.dealing,
-                Date.now(),
-                dealing
-              ),
-            }
-            : {}),
-          paused: false,
-          updatedAt: requestTime,
-          ...(finished ? { finishedAt: requestTime } : {}),
-        });
-
-        return finish({ resolved: true, finished });
-      });
-    } catch (error) {
-      if (error instanceof functions.https.HttpsError) throw error;
-
-      if (error instanceof GameError) {
-        throw new functions.https.HttpsError(
-          "invalid-argument", error.message
-        );
-      }
-
-      console.error("History game API error:", error);
-
-      throw new functions.https.HttpsError(
-        "internal",
-        "The game could not complete this request. Please try again."
-      );
+module.exports = functions.region("us-central1").runWith({
+  timeoutSeconds: 120, memory: "512MB", maxInstances: 10,
+}).https.onCall(async (data, context) => {
+  try {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      fail("invalid-argument", "A request is required.");
     }
-  });
+
+    const person = personFrom(context);
+    const exerciseId = documentId(data.exerciseId, "exercise ID");
+    const action = data.action;
+    const now = Date.now();
+    const [economy, investor, dealing] = await Promise.all([
+      economyModule, investorModule, dealingModule,
+    ]);
+    const version = investor.GAMEPLAY_VERSION;
+    const candidateCode = action === "create"
+      ? Array.from({ length: 8 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join("")
+      : null;
+    const candidateSeed = action === "create" ? crypto.randomBytes(32).toString("hex") : null;
+    const rankingKey = action === "join" ? crypto.randomUUID() : null;
+
+    return await db.runTransaction(async (tx) => {
+      const access = await checkAccess(tx, person, exerciseId);
+
+      function finish(result) {
+        tx.set(grantRef(exerciseId, person.uid), { ...access.grant, checkedAt: now });
+        return result;
+      }
+
+      if (action === "boot") {
+        const memberships = await tx.get(
+          db.collection("hgUsers").doc(person.uid).collection("rooms")
+            .where("exerciseId", "==", exerciseId)
+        );
+        const rooms = memberships.docs.map((doc) => doc.data())
+          .filter((m) => m.gameplayVersion === version && m.accessVersion === 2 &&
+            m.engineVersion === ENGINE_VERSION && m.scenario === SCENARIO &&
+            (m.kind === "player" || (m.kind === "owner" && access.teacher)))
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map(({ code, title, kind }) => ({ code, title, kind }));
+
+        return finish({
+          teacher: access.teacher, role: access.role, rooms,
+          gameplayVersion: version, engineVersion: ENGINE_VERSION, scenario: SCENARIO,
+        });
+      }
+
+      if (action === "create") {
+        if (!access.teacher) fail("permission-denied", "Teacher access is required.");
+        if (data.gameplayVersion !== version) {
+          fail("failed-precondition", "Refresh the website before creating a session.");
+        }
+
+        const title = text(data.title, 2, 80, "Session title");
+        const maxPlayers = whole(data.maxPlayers, 1, 60, "Maximum students");
+        const requestId = uuid(data.requestId, "request ID");
+        const requestRef = db.collection("hgCreateRequests").doc(person.uid)
+          .collection("requests").doc(requestId);
+        const previous = await tx.get(requestRef);
+
+        if (previous.exists) {
+          const saved = previous.data();
+          const existing = readRoom(await tx.get(roomRef(saved.code)), exerciseId, version);
+          if (existing.ownerUid !== person.uid) fail("permission-denied", "Not your room.");
+          return finish({ code: saved.code });
+        }
+
+        const reference = roomRef(candidateCode);
+        if ((await tx.get(reference)).exists) {
+          fail("aborted", "Please try creating the room again.");
+        }
+
+        const membership = {
+          code: candidateCode, title, exerciseId, gameplayVersion: version,
+          accessVersion: 2, engineVersion: ENGINE_VERSION, scenario: SCENARIO,
+          createdAt: now,
+        };
+
+        tx.create(reference, {
+          ...membership, ownerUid: person.uid, maxPlayers, playerCount: 0,
+          phase: "lobby", round: 0, totalRounds: EIGHT_ROUNDS.length,
+          advisorMode: 2, lessonVersion: 4, dealingVersion: 1, paused: false,
+          marketConfig: { ...dealing.DEFAULT_MARKET_CONFIG }, marketConfigRevision: 0,
+          dealing: null, brief: null, rules: null, planRevision: 0,
+          briefHistory: [], marketHistory: [], finalRanking: null, updatedAt: now,
+        });
+        tx.create(privateRef(candidateCode), { seed: candidateSeed, scheduled: null, createdAt: now });
+        tx.set(membershipRef(person.uid, candidateCode), { ...membership, kind: "owner" });
+        tx.create(requestRef, { code: candidateCode, exerciseId, createdAt: now });
+        return finish({ code: candidateCode });
+      }
+
+      const code = text(data.code, 8, 8, "Session code").toUpperCase();
+      if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/.test(code)) {
+        fail("invalid-argument", "Invalid session code.");
+      }
+
+      const reference = roomRef(code);
+      const room = readRoom(await tx.get(reference), exerciseId, version);
+      const owner = access.teacher && room.ownerUid === person.uid;
+      const playerRef = reference.collection("players").doc(person.uid);
+
+      function ownerOnly() {
+        if (!owner) fail("permission-denied", "Only this session's owner can use this control.");
+      }
+
+      function currentRound() {
+        if (data.round !== room.round) {
+          fail("failed-precondition", "The round changed. Wait for the screen to update.");
+        }
+      }
+
+      function nextRound() {
+        if (room.phase === "lobby") return 0;
+        if (room.phase === "results" && room.round + 1 < room.totalRounds) return room.round + 1;
+        fail("failed-precondition", "Use this control in the lobby or between rounds.");
+      }
+
+      async function getPlayer() {
+        const snapshot = await tx.get(playerRef);
+        if (!snapshot.exists) fail("permission-denied", "Join the session first.");
+        return snapshot.data();
+      }
+
+      async function getPacket() {
+        const snapshot = await tx.get(packetRef(code, room.round));
+        const packet = snapshot.data();
+        if (!packet || packet.index !== room.round || packet.engineVersion !== ENGINE_VERSION) {
+          fail("failed-precondition", "The round's server record is missing or incompatible.");
+        }
+        return packet;
+      }
+
+      if (action === "join") {
+        const company = text(data.company, 2, 40, "Company name");
+        if ((await tx.get(playerRef)).exists) return finish({ code });
+        if (room.ownerUid === person.uid) {
+          fail("failed-precondition", "Use a separate student account to join.");
+        }
+        if (room.phase !== "lobby") fail("failed-precondition", "This session has already started.");
+        if (room.playerCount >= room.maxPlayers) fail("resource-exhausted", "This session is full.");
+        if (!Object.prototype.hasOwnProperty.call(economy.INDUSTRIES, data.industry)) {
+          fail("invalid-argument", "Choose an available industry.");
+        }
+
+        const setup = readSetup(await tx.get(privateRef(code)));
+        const director = crypto.createHash("sha256").update(`${setup.seed}:${person.uid}`).digest()[0] < 128
+          ? "expansion-minded" : "conservative";
+
+        tx.create(playerRef, {
+          ...investor.initialInvestor(data.industry, director),
+          uid: person.uid, studentName: person.name, company, rankingKey,
+          history: [], opening: null, openedRound: -1, settledRound: -1,
+          balanceRevision: 0, dealCount: 0, dealLog: [], lastDealAt: 0,
+          ready: false, decision: null, reflection: null, feedback: null, joinedAt: now,
+        });
+        tx.update(reference, { playerCount: room.playerCount + 1, updatedAt: now });
+        tx.set(membershipRef(person.uid, code), {
+          code, title: room.title, exerciseId, gameplayVersion: version,
+          engineVersion: ENGINE_VERSION, scenario: SCENARIO, accessVersion: 2,
+          kind: "player", createdAt: now,
+        });
+        return finish({ code });
+      }
+
+      if (action === "marketClock") {
+        if (!owner) await getPlayer();
+        currentRound();
+
+        if (room.phase !== "decision" || !room.dealing) {
+          return finish({ serverNow: Date.now(), market: null });
+        }
+
+        const market = room.dealing;
+        const checkedAt = Date.now();
+
+        if (dealing.marketClock(market, checkedAt).tick <= market.tick) {
+          return finish({ serverNow: checkedAt, market });
+        }
+
+        const packet = await getPacket();
+        const time = Date.now();
+        const published = revealEightMarket(market, packet.dealing, time, dealing);
+
+        if (published !== market) {
+          tx.update(reference, { dealing: published, updatedAt: time });
+        }
+
+        // Return only published quotes. The future price path stays private.
+        return finish({ serverNow: time, market: published });
+      }
+
+      if (action === "dealOrder" || action === "finance") {
+        const player = await getPlayer();
+        const orderId = uuid(data.orderId, "order reference");
+        const receiptRef = privateRef(code).collection("dealers").doc(person.uid)
+          .collection("orders").doc(orderId);
+        const previous = await tx.get(receiptRef);
+        const fingerprint = JSON.stringify([
+          action, data.round, data.balanceRevision, data.quoteTick, data.marketRevision,
+          data.symbol, data.side, data.lots, data.kind, data.amount,
+        ]);
+
+        if (previous.exists) {
+          if (previous.data().fingerprint !== fingerprint) {
+            fail("invalid-argument", "This order reference already belongs to a different order.");
+          }
+          return finish({ receipt: previous.data().receipt });
+        }
+
+        currentRound();
+        if (room.phase !== "decision" || room.paused || !room.dealing || player.state.suspended ||
+            player.openedRound !== room.round || player.settledRound !== room.round - 1) {
+          fail("failed-precondition", "This account cannot place orders now.");
+        }
+        if (data.balanceRevision !== player.balanceRevision) {
+          fail("failed-precondition", "Your balance changed. Review the updated account.");
+        }
+        if (player.dealCount >= dealing.MAX_ORDERS) {
+          fail("failed-precondition", "The round's transaction limit has been reached.");
+        }
+
+        const packet = await getPacket();
+        const time = Date.now();
+        if (time - player.lastDealAt < 800) {
+          fail("failed-precondition", "Wait briefly before placing another order.");
+        }
+        const market = revealEightMarket(room.dealing, packet.dealing, time, dealing);
+        const clock = dealing.marketClock(market, time);
+        if (clock.paused || !["live", "grace"].includes(clock.stage)) {
+          fail("failed-precondition", "Finance is not open.");
+        }
+
+        if (action === "dealOrder") {
+          try {
+            dealing.checkTradeWindow(market, time, data);
+          } catch (error) {
+            if (error instanceof dealing.DealingError) fail("failed-precondition", error.message);
+            throw error;
+          }
+        }
+
+        const prices = packet.dealing.path[clock.tick];
+        const state = dealing.markListed(player.state, prices);
+        const reserved = economy.reservedFactoryCash(
+          state, player.ready ? player.decision : null, room.rules, room.brief
+        );
+
+        let result;
+        if (action === "dealOrder") {
+          try {
+            result = economy.tradeWithInvestmentCash(
+              state, prices, data.symbol, data.side, data.lots, reserved
+            );
+          } catch (error) {
+            if (error instanceof dealing.DealingError) fail("invalid-argument", error.message);
+            throw error;
+          }
+        } else {
+          const amount = whole(data.amount, 1, 100000000, "Amount");
+          const limits = economy.financeLimits(state, room.rules, reserved);
+          if (!Object.prototype.hasOwnProperty.call(limits, data.kind) || amount > limits[data.kind]) {
+            fail("invalid-argument", "That amount exceeds the current account limit.");
+          }
+          if (data.kind === "sellProperty" && Math.floor(amount * room.rules.propertyBid) < 1) {
+            fail("invalid-argument", "The sale is too small.");
+          }
+          result = economy.applyFinance(state, room.rules, data.kind, amount, reserved);
+        }
+
+        const balanceRevision = player.balanceRevision + 1;
+        const receipt = {
+          ...result.receipt, action, orderId, round: room.round,
+          acceptedAt: time, balanceRevision,
+        };
+        tx.update(playerRef, {
+          state: result.state, balanceRevision, lastDealAt: time,
+          dealCount: player.dealCount + 1, dealLog: [...player.dealLog, receipt].slice(-12),
+        });
+        tx.create(receiptRef, { fingerprint, receipt });
+        if (market !== room.dealing) tx.update(reference, { dealing: market, updatedAt: time });
+        return finish({ receipt });
+      }
+
+      if (action === "submit") {
+        currentRound();
+        const player = await getPlayer();
+        const clock = dealing.marketClock(room.dealing, Date.now());
+        if (
+          room.phase !== "decision" || room.paused || clock.paused ||
+          !["live", "grace"].includes(clock.stage) || player.state.suspended ||
+          player.openedRound !== room.round || player.settledRound !== room.round - 1
+        ) {
+          fail("failed-precondition", "This round is not accepting production plans.");
+        }
+        const plan = economy.prepareProduction(player.state, data.decision, room.rules, room.brief);
+        if (!plan.valid) fail("invalid-argument", plan.problem);
+        tx.update(playerRef, {
+          ready: true, decision: plan.decision,
+          submittedAt: Math.max(now, Number(player.submittedAt || 0) + 1),
+        });
+        return finish({ saved: true });
+      }
+
+      if (action === "reflect") {
+        if (room.phase !== "finished") fail("failed-precondition", "The game has not finished.");
+        const answer = text(data.text, 20, 1800, "Reflection");
+        const player = await getPlayer();
+        if (player.reflection?.text === answer) return finish({ saved: true });
+        tx.update(playerRef, {
+          reflection: {
+            text: answer, reviewKey: "reflection",
+            savedAt: Math.max(now, Number(player.reflection?.savedAt || 0) + 1),
+          },
+          feedback: null,
+        });
+        return finish({ saved: true });
+      }
+
+      ownerOnly();
+
+      if (action === "feedback") {
+        if (room.phase !== "finished") fail("failed-precondition", "The game has not finished.");
+        const target = reference.collection("players").doc(documentId(data.targetUid, "student ID"));
+        const student = (await tx.get(target)).data();
+        if (!student?.reflection || student.reflection.savedAt !== data.reflectionSavedAt) {
+          fail("failed-precondition", "The reflection changed. Read the current version.");
+        }
+        tx.update(target, {
+          feedback: { text: text(data.text, 0, 1000, "Feedback"), reviewed: true, savedAt: now },
+        });
+        return finish({ saved: true });
+      }
+
+      if (action === "marketSettings") {
+        nextRound();
+        const durationSeconds = whole(data.durationSeconds, 30, 600, "Trading time");
+        const graceSeconds = whole(data.graceSeconds, 0, 120, "Final adjustment time");
+        if (durationSeconds % 5 || graceSeconds % 5) {
+          fail("invalid-argument", "Use 5-second steps.");
+        }
+        if (data.revision !== room.marketConfigRevision) {
+          fail("failed-precondition", "Timing changed in another tab. Review it and retry.");
+        }
+        tx.update(reference, {
+          marketConfig: { durationSeconds, graceSeconds },
+          marketConfigRevision: room.marketConfigRevision + 1,
+        });
+        return finish({ saved: true });
+      }
+
+      if (action === "events" || action === "configure") {
+        const target = nextRound();
+        if (data.targetRound !== target) fail("failed-precondition", "The planning round changed.");
+        const setup = readSetup(await tx.get(privateRef(code)));
+        if (action === "events") return finish(eightEventOptions(room, setup, target, room.planRevision));
+        if (data.revision !== room.planRevision) {
+          fail("failed-precondition", "Another tab changed the plan. Reload event options.");
+        }
+        const settings = normalizeEightSettings(target, data.settings);
+        const updated = { ...setup, scheduled: { round: target, settings } };
+        const revision = room.planRevision + 1;
+        const preview = eightEventOptions(room, updated, target, revision);
+        tx.update(privateRef(code), { scheduled: updated.scheduled });
+        tx.update(reference, { planRevision: revision, updatedAt: now });
+        return finish(preview);
+      }
+
+      if (action === "start" || action === "next") {
+        if (action === "start" && room.startedAt != null) return finish({ started: true });
+        if (action === "next" && room.round === data.round + 1) return finish({ advanced: true });
+        currentRound();
+        const target = nextRound();
+        if ((action === "start" ? room.phase !== "lobby" : room.phase !== "results") ||
+            room.playerCount < 1 || data.planRevision !== room.planRevision) {
+          fail("failed-precondition", "The round is not ready to open. Check the roster and event plan.");
+        }
+
+        const setup = readSetup(await tx.get(privateRef(code)));
+        const players = await tx.get(reference.collection("players"));
+        if (players.size !== room.playerCount) fail("failed-precondition", "The roster is out of sync.");
+
+        const packet = createInvestorPacket(target, setup.seed, chosenSettings(setup, target));
+        packet.dealing = createEightTape(packet, setup.seed, room.marketConfig, room.dealing?.prices, dealing);
+        packet.brief.companyWatch = packet.dealing.watch;
+        const previousProperty = room.marketHistory.at(-1)?.property ?? 100;
+        const property = Math.round(previousProperty * (1 + packet.combined.propertyBps / 10000) * 100) / 100;
+
+        for (const doc of players.docs) {
+          const player = doc.data();
+          if (player.settledRound !== target - 1) fail("failed-precondition", "A company is out of sync.");
+          tx.update(doc.ref, {
+            ...investor.openInvestorRound(player, packet),
+            openedRound: target, ready: false, decision: null,
+            balanceRevision: player.balanceRevision + 1, dealCount: 0, dealLog: [], lastDealAt: 0,
+          });
+        }
+
+        tx.create(packetRef(code, target), packet);
+        tx.update(privateRef(code), { scheduled: null });
+        tx.update(reference, {
+          round: target, phase: "decision", paused: false,
+          dealing: initialMarket(packet.dealing, target, now), rules: packet.rules,
+          brief: packet.brief, briefHistory: [...room.briefHistory, packet.brief],
+          marketHistory: [...room.marketHistory, { round: target, date: packet.brief.date, property }],
+          updatedAt: now, ...(action === "start" ? { startedAt: now } : {}),
+        });
+        return finish(action === "start" ? { started: true } : { advanced: true });
+      }
+
+      currentRound();
+
+      if (action === "openMarket") {
+        if (room.phase !== "decision" || room.paused || !room.dealing) {
+          fail("failed-precondition", "Open a round before starting the market.");
+        }
+        if (room.dealing.startedAt != null) return finish({ opened: true });
+        const time = Date.now();
+        tx.update(reference, { dealing: { ...room.dealing, startedAt: time, publishedAt: time } });
+        return finish({ opened: true });
+      }
+
+      if (action === "pause") {
+        if (room.phase !== "decision" || !room.dealing || typeof data.paused !== "boolean") {
+          fail("failed-precondition", "There is no open round to pause.");
+        }
+        if (data.paused === room.paused) return finish({ paused: data.paused });
+        if (data.marketRevision !== room.dealing.revision) {
+          fail("failed-precondition", "The market clock changed. Try again.");
+        }
+
+        const packet = await getPacket();
+        const time = Date.now();
+        const clock = dealing.marketClock(room.dealing, time);
+        if (!["live", "grace"].includes(clock.stage)) {
+          fail("failed-precondition", "Only live trading or final adjustments can be paused.");
+        }
+
+        const market = revealEightMarket(room.dealing, packet.dealing, time, dealing);
+        tx.update(reference, {
+          paused: data.paused,
+          dealing: {
+            ...market, revision: market.revision + 1, pausedAt: data.paused ? time : null,
+            pausedMs: data.paused ? market.pausedMs : market.pausedMs + time - market.pausedAt,
+            publishedAt: time,
+          },
+        });
+        return finish({ paused: data.paused });
+      }
+
+      if (action !== "resolve") fail("invalid-argument", "Unknown game action.");
+      if (["results", "finished"].includes(room.phase)) return finish({ resolved: true });
+      if (room.phase !== "decision" || room.paused ||
+          dealing.marketClock(room.dealing, Date.now()).stage !== "closed") {
+        fail("failed-precondition", "Wait for trading and final adjustments to close.");
+      }
+
+      const packet = await getPacket();
+      const players = await tx.get(reference.collection("players"));
+      if (players.size !== room.playerCount) fail("failed-precondition", "The roster is out of sync.");
+      const missing = players.docs.filter((doc) => !doc.data().state.suspended && !doc.data().ready);
+      if (missing.length && data.force !== true) {
+        fail("failed-precondition", `${missing.length} student(s) have not submitted a production plan.`);
+      }
+
+      const finished = room.round === room.totalRounds - 1;
+      const companies = [];
+      for (const doc of players.docs) {
+        const player = doc.data();
+        if (player.openedRound !== room.round || player.settledRound !== room.round - 1) {
+          fail("failed-precondition", "A company's round record is out of sync.");
+        }
+
+        const result = investor.settleInvestorRound(player, packet);
+        const complete = { ...player, ...result };
+        const ending = finished ? investor.finishInvestor(complete) : null;
+        if (finished) companies.push({ ...complete, ending });
+
+        tx.update(doc.ref, {
+          ...result, settledRound: room.round, ready: false, decision: null,
+          balanceRevision: player.balanceRevision + 1,
+          ...(finished ? { ending } : {}),
+        });
+      }
+
+      const time = Date.now();
+      tx.update(reference, {
+        phase: finished ? "finished" : "results",
+        dealing: revealEightMarket(room.dealing, packet.dealing, time, dealing),
+        updatedAt: time,
+        ...(finished ? { finalRanking: investor.investmentRanking(companies), finishedAt: time } : {}),
+      });
+      return finish({ resolved: true, finished });
+    });
+  } catch (error) {
+    if (error instanceof functions.https.HttpsError) throw error;
+    if (error instanceof GameError) {
+      throw new functions.https.HttpsError("invalid-argument", error.message);
+    }
+    console.error("History game API error:", error);
+    throw new functions.https.HttpsError(
+      "internal", "The game could not complete this request. Please try again."
+    );
+  }
+});

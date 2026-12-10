@@ -10,6 +10,7 @@ import {
 } from "./exerciseAccess";
 
 import PublicPeaceTableCard from "./features/peace-table/PublicPeaceTableCard.jsx";
+import PublicGirlNextDoorCard from "./features/girl-next-door/PublicGirlNextDoorCard.jsx";
 
 export default function Exercises() {
   const { user, authLoading } = useAuth();
@@ -267,7 +268,10 @@ useEffect(() => {
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto p-6 w-full">
-        <PublicPeaceTableCard />
+        <>
+  <PublicPeaceTableCard />
+  <PublicGirlNextDoorCard />
+</>
 
         <div
           className="p-8 flex justify-center"
@@ -283,7 +287,10 @@ useEffect(() => {
 if (loadError) {
     return (
       <div className="max-w-5xl mx-auto p-6 w-full">
-        <PublicPeaceTableCard />
+        <>
+  <PublicPeaceTableCard />
+  <PublicGirlNextDoorCard />
+</>
 
         <div
           className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4"
@@ -325,7 +332,10 @@ if (loadError) {
         )}
       </div>
 
-      <PublicPeaceTableCard />
+      <>
+  <PublicPeaceTableCard />
+  <PublicGirlNextDoorCard />
+</>
 
       {/* Admin Form */}
       {showForm && user?.isAdmin && (

@@ -60,6 +60,10 @@ const PeaceTableGame = React.lazy(
   () => import("./features/peace-table/PeaceTableGame.jsx")
 );
 
+const GirlNextDoorGame = React.lazy(
+  () => import("./features/girl-next-door/GirlNextDoorGame.jsx")
+);
+
 function PublicGameBoundary({ children }) {
   return (
     <Routes>
@@ -84,6 +88,40 @@ function PublicGameBoundary({ children }) {
             }
           >
             <PeaceTableGame />
+          </React.Suspense>
+        }
+      />
+
+      <Route
+        path="/girl-next-door"
+        element={
+          <React.Suspense
+            fallback={
+              <div
+                role="status"
+                style={{
+                  minHeight: "100dvh",
+                  display: "grid",
+                  placeItems: "center",
+                  background: "#0b100d",
+                  color: "#eee3ca",
+                  fontFamily: "Georgia, serif",
+                }}
+              >
+                Opening the story…
+              </div>
+            }
+          >
+            <GirlNextDoorGame />
+          </React.Suspense>
+        }
+      />
+
+      <Route
+        path="/girl-next-door"
+        element={
+          <React.Suspense fallback={<div role="status">Opening the story…</div>}>
+            <GirlNextDoorGame />
           </React.Suspense>
         }
       />

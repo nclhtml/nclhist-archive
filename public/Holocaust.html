@@ -1,0 +1,4062 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18221c">
+  <title>The Girl Next Door — Berlin, 1932–1943</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #eee3ca;
+      --gold: #c9aa70;
+      --muted: #b5b9a9;
+      --line: #c9aa7060;
+      --dialog-size: 22px;
+      font-family: Georgia, "Times New Roman", serif
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #0b100d;
+      color: var(--paper)
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit
+    }
+
+    button {
+      cursor: pointer;
+      color: inherit;
+      background: transparent;
+      border: 0
+    }
+
+    button:disabled {
+      cursor: default;
+      opacity: .55
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid #f6d493;
+      outline-offset: 3px
+    }
+
+    [hidden] {
+      display: none !important
+    }
+
+    a {
+      color: #e4ca98;
+      text-underline-offset: 3px
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-weight: normal
+    }
+
+    h2 {
+      font-size: clamp(25px, 3vw, 38px);
+      margin: .35em 0
+    }
+
+    h3 {
+      color: #e2c594
+    }
+
+    p {
+      line-height: 1.6
+    }
+
+    .eyebrow,
+    .small,
+    .ui,
+    header button,
+    nav button,
+    .btn,
+    .choice small {
+      font-family: "Trebuchet MS", Arial, sans-serif
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+      color: var(--gold)
+    }
+
+    .small {
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--muted)
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: #17251deb;
+      padding: 12px 17px;
+      min-height: 44px;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase
+    }
+
+    .btn:hover,
+    .choice:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: #324035
+    }
+
+    .primary {
+      background: #cfb079;
+      color: #172019
+    }
+
+    .primary:hover {
+      background: #e6cb99
+    }
+
+    #game {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 360px;
+      background: #24332c
+    }
+
+    #scenery,
+    #shade,
+    #frame,
+    #grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none
+    }
+
+    #scenery {
+      z-index: -4;
+      background: radial-gradient(ellipse at 52% 32%, #78816d, #35463b 52%, #19261f)
+    }
+
+    #scenery img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    #scenery .placeholder {
+      position: absolute;
+      inset: 20% 15% 40%;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      text-align: center;
+      gap: 10px;
+      color: #e3dcc7
+    }
+
+    #scenery .placeholder b {
+      font-size: clamp(24px, 4vw, 58px);
+      font-weight: normal
+    }
+
+    .placeholder code {
+      font: 11px/1.5 monospace;
+      color: #e2dac6;
+      overflow-wrap: anywhere
+    }
+
+    #shade {
+      z-index: -2;
+      background: linear-gradient(0deg, #0a120ef5, transparent 64%, #0a100b9c)
+    }
+
+    #frame {
+      inset: 15px;
+      border: 1px solid #c9aa704a;
+      z-index: 10
+    }
+
+    #frame:before {
+      content: "◆";
+      position: absolute;
+      left: 22px;
+      top: -7px;
+      padding: 0 8px;
+      background: #26342b;
+      color: var(--gold);
+      font-size: 10px
+    }
+
+    #grain {
+      z-index: 8;
+      opacity: .035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")
+    }
+
+    header {
+      position: absolute;
+      top: 26px;
+      left: 3.5%;
+      right: 3.5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 9;
+      gap: 8px
+    }
+
+    header button,
+    nav button {
+      font-size: 11px;
+      padding: 8px;
+      color: #dddcc9
+    }
+
+    header button:hover,
+    nav button:hover {
+      color: #ffe1a2;
+      background: #24332bcc
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      letter-spacing: .1em;
+      text-transform: uppercase
+    }
+
+    .brand i {
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--gold);
+      width: 30px;
+      height: 30px;
+      color: var(--gold);
+      font: 19px Georgia;
+      transform: rotate(45deg)
+    }
+
+    .brand small {
+      display: block;
+      font-size: 9px;
+      margin-top: 4px;
+      color: var(--muted)
+    }
+
+    #title {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      align-items: center;
+      gap: 6%;
+      padding: 95px 10% 65px;
+      overflow: auto;
+      background: linear-gradient(90deg, #111c17f5, #152018b5 58%, #17231b55)
+    }
+
+    h1 {
+      font-size: clamp(52px, 7.5vw, 110px);
+      letter-spacing: -.055em;
+      line-height: .98;
+      margin: .23em 0
+    }
+
+    h1 em {
+      color: #ddc18e;
+      font-weight: normal
+    }
+
+    .intro {
+      font-size: 19px;
+      max-width: 460px;
+      color: #d1d3c4
+    }
+
+    #cover {
+      position: relative;
+      aspect-ratio: 3/4;
+      max-height: 59vh;
+      margin: 0;
+      width: min(100%, 380px);
+      justify-self: end;
+      border: 1px solid var(--line);
+      padding: 9px;
+      transform: rotate(2deg);
+      box-shadow: 10px 22px 55px #0007
+    }
+
+    #cover figcaption {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 48px 18px 20px;
+      background: linear-gradient(transparent, #111e17);
+      font-size: 19px
+    }
+
+    .mount {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #39463a
+    }
+
+    .mount img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 20%
+    }
+
+    .mount .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px;
+      text-align: center;
+      background: radial-gradient(ellipse at 49% 26%, #74806e, #38493a 60%, #233329)
+    }
+
+    .mount .placeholder b {
+      font-weight: normal;
+      font-size: clamp(17px, 2.5vw, 32px)
+    }
+
+    .mount .placeholder:before {
+      content: "◇";
+      font: 34px Georgia;
+      color: #dfc89a
+    }
+
+    #hud {
+      position: absolute;
+      top: 93px;
+      left: 4%;
+      right: 4%;
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 3;
+      text-shadow: 0 2px 8px #000
+    }
+
+    #where {
+      font-size: 19px;
+      margin-top: 5px
+    }
+
+    .pill {
+      white-space: nowrap;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      background: #152219dc
+    }
+
+    #actors {
+      pointer-events: none;
+      position: absolute;
+      inset: 0
+    }
+
+    .actor {
+      position: absolute;
+      bottom: 14%;
+      width: min(30vw, 380px);
+      aspect-ratio: 3/4;
+      max-height: 67%;
+      margin: 0;
+      filter: brightness(.6);
+      transition: filter .35s, transform .35s
+    }
+
+    .actor.left {
+      left: 11%
+    }
+
+    .actor.right {
+      right: 11%
+    }
+
+    .actor.focus {
+      filter: none;
+      transform: translateY(-5px)
+    }
+
+    .actor .mount {
+      border: 1px solid var(--line);
+      border-radius: 46% 46% 2px 2px;
+      mask-image: linear-gradient(black 79%, transparent)
+    }
+
+    .actor.pair {
+      aspect-ratio: 3/2;
+      width: min(41vw, 540px);
+      bottom: 28%
+    }
+
+    .actor.pair .mount {
+      border-radius: 12% 12% 2px 2px
+    }
+
+    .actor.pair img {
+      object-fit: contain
+    }
+
+    #dialogue {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: 79px;
+      z-index: 5;
+      padding: 18px 28px 12px;
+      border: 1px solid #ccb37d77;
+      background: linear-gradient(115deg, #111b16fa, #19271ff7);
+      box-shadow: 0 12px 50px #0008;
+      cursor: pointer
+    }
+
+    #dialogue:before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 25px;
+      width: 42px;
+      height: 3px;
+      background: var(--gold)
+    }
+
+    #speaker {
+      margin: 0;
+      font-size: 20px;
+      color: #e0c38c
+    }
+
+    #text {
+      font-size: var(--dialog-size);
+      line-height: 1.55;
+      min-height: 2.9em;
+      max-height: 26vh;
+      overflow: auto;
+      margin: 10px 0;
+      color: #f3ede0
+    }
+
+    #dialogue.teacher #text {
+      font-style: italic;
+      color: #dedaca
+    }
+
+    #dialogue.timeline {
+      left: 6%;
+      right: auto;
+      bottom: 21%;
+      width: min(36%, 490px)
+    }
+
+    #dialogue.timeline #text {
+      max-height: 36vh
+    }
+
+    .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px
+    }
+
+    #advance {
+      font: 11px Arial;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #edce91;
+      padding: 8px
+    }
+
+    nav {
+      position: absolute;
+      left: 7%;
+      right: 7%;
+      bottom: 27px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 7;
+      gap: 10px
+    }
+
+    nav .row {
+      gap: 4px
+    }
+
+    nav button {
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      font-size: 10px
+    }
+
+    .step {
+      border: 1px solid var(--line);
+      background: #122018cc
+    }
+
+    #progress {
+      position: absolute;
+      bottom: 15px;
+      height: 1px;
+      left: 16px;
+      right: 16px;
+      z-index: 11
+    }
+
+    #progress i {
+      display: block;
+      height: 1px;
+      background: var(--gold);
+      transition: width .3s
+    }
+
+    #panel {
+      position: absolute;
+      inset: 147px 4% 79px;
+      z-index: 6;
+      display: grid;
+      place-items: center;
+      background: #0f1915f2;
+      border: 1px solid var(--line)
+    }
+
+    #panelBody {
+      max-height: 100%;
+      overflow: auto;
+      width: min(860px, 100%);
+      padding: 24px
+    }
+
+    .choice {
+      display: flex;
+      gap: 14px;
+      align-items: baseline;
+      width: 100%;
+      text-align: left;
+      padding: 16px;
+      margin: 10px 0;
+      border: 1px solid var(--line);
+      background: #203025;
+      font: 18px/1.5 Georgia;
+      color: var(--paper)
+    }
+
+    .choice small {
+      color: var(--gold);
+      font-size: 13px
+    }
+
+    .choice.selected {
+      border-color: var(--gold);
+      opacity: 1
+    }
+
+    .record,
+    .card {
+      border: 1px solid var(--line);
+      padding: 14px 18px;
+      background: #1b2b20;
+      margin: 14px 0
+    }
+
+    .record li {
+      margin: 7px 0;
+      line-height: 1.45
+    }
+
+    dialog {
+      color: var(--paper);
+      background: #16231b;
+      border: 1px solid var(--gold);
+      width: min(790px, calc(100% - 26px));
+      max-height: 88dvh;
+      padding: 0;
+      box-shadow: 0 20px 80px #0009
+    }
+
+    dialog::backdrop {
+      background: #050a07cc;
+      backdrop-filter: blur(4px)
+    }
+
+    .modalHead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 14px 20px
+    }
+
+    .modalHead h2 {
+      font-size: 25px
+    }
+
+    .modalHead button {
+      font: 25px Arial
+    }
+
+    #body {
+      padding: 18px 22px;
+      max-height: 68dvh;
+      overflow: auto;
+      line-height: 1.6
+    }
+
+    #body label {
+      display: block;
+      margin: 12px 0
+    }
+
+    input[type=range],
+    input[type=search],
+    textarea {
+      width: 100%;
+      accent-color: var(--gold)
+    }
+
+    input[type=search],
+    textarea {
+      padding: 10px;
+      background: #101b14;
+      border: 1px solid var(--line);
+      color: var(--paper)
+    }
+
+    .term {
+      display: inline;
+      padding: 0;
+      text-decoration: underline dotted var(--gold);
+      text-underline-offset: 4px;
+      font: inherit;
+      color: inherit;
+      cursor: help
+    }
+
+    #tip,
+    #toast {
+      position: fixed;
+      z-index: 15;
+      padding: 12px 15px;
+      background: #192a20;
+      border: 1px solid var(--gold);
+      box-shadow: 0 8px 26px #0009;
+      max-width: min(340px, 90vw);
+      font: 14px/1.5 Arial
+    }
+
+    #toast {
+      left: 50%;
+      top: 72px;
+      transform: translateX(-50%);
+      text-align: center
+    }
+
+    #tip {
+      pointer-events: none
+    }
+
+    .archive {
+      margin: 14px 0
+    }
+
+    .archive .mount {
+      height: clamp(140px, 26vh, 330px);
+      background: #101610
+    }
+
+    .archive .mount img {
+      object-fit: contain;
+      object-position: center;
+      filter: none
+    }
+
+    .archive figcaption {
+      font: 13px/1.6 Arial;
+      color: #d0ccbd;
+      margin-top: 6px
+    }
+
+    body.archiveMode #grain {
+      display: none
+    }
+
+    #sheet {
+      display: none
+    }
+
+    .sheet {
+      font: 11pt/1.45 Georgia;
+      color: #111;
+      background: #fff;
+      padding: 18px
+    }
+
+    .sheet h2 {
+      font-size: 20pt;
+      color: #111
+    }
+
+    .sheet h3 {
+      font-size: 13pt;
+      color: #111
+    }
+
+    .sheet li {
+      margin: 5px 0
+    }
+
+    .rule {
+      height: 7mm;
+      border-bottom: 1px solid #999
+    }
+
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%)
+    }
+
+    @media(max-width:750px) {
+      #title {
+        padding: 92px 7% 42px;
+        grid-template-columns: 1fr .6fr;
+        gap: 3%
+      }
+
+      .intro {
+        font-size: 16px
+      }
+
+      header {
+        top: 18px
+      }
+
+      .brand {
+        gap: 7px
+      }
+
+      .brand i {
+        width: 22px;
+        height: 22px
+      }
+
+      #dialogue {
+        left: 4%;
+        right: 4%;
+        padding: 15px 17px
+      }
+
+      #hud {
+        top: 75px
+      }
+
+      .actor.left {
+        left: 5%
+      }
+
+      .actor.right {
+        right: 5%
+      }
+
+      .actor {
+        width: 37vw;
+        bottom: 23%
+      }
+
+      nav {
+        left: 4%;
+        right: 4%
+      }
+
+      .keyhint {
+        display: none
+      }
+
+      #panel {
+        top: 130px
+      }
+
+      #where {
+        font-size: 16px
+      }
+    }
+
+    @media(max-width:530px) {
+      #frame {
+        inset: 8px
+      }
+
+      .brand small {
+        display: none
+      }
+
+      .brand {
+        font-size: 9px
+      }
+
+      header button {
+        padding: 7px 4px
+      }
+
+      #title {
+        display: block;
+        padding-top: 18vh
+      }
+
+      #cover {
+        position: absolute;
+        right: -13%;
+        top: 22%;
+        width: 67%;
+        opacity: .16;
+        z-index: -1
+      }
+
+      #title {
+        isolation: isolate
+      }
+
+      .intro {
+        max-width: 90%
+      }
+
+      h1 {
+        font-size: 58px
+      }
+
+      #dialogue {
+        bottom: 100px
+      }
+
+      #text {
+        font-size: calc(var(--dialog-size) - 3px);
+        max-height: 26vh
+      }
+
+      #dialogue.timeline {
+        left: 4%;
+        width: 72%;
+        bottom: 100px
+      }
+
+      #panel {
+        bottom: 100px;
+        inset-inline: 12px
+      }
+
+      #panelBody {
+        padding: 15px
+      }
+
+      .actor {
+        width: 44vw;
+        bottom: 31%
+      }
+
+      .actor.left {
+        left: 0
+      }
+
+      .actor.right {
+        right: 0
+      }
+
+      .actor.pair {
+        width: 51vw;
+        bottom: 38%
+      }
+
+      .placeholder code {
+        font-size: 9px
+      }
+
+      nav {
+        bottom: 19px
+      }
+
+      .foot .small {
+        font-size: 10px
+      }
+
+      .pill {
+        padding: 6px;
+        font-size: 9px
+      }
+
+      #hud .eyebrow {
+        font-size: 9px
+      }
+
+      #where {
+        font-size: 14px
+      }
+    }
+
+    @media(max-height:550px) and (min-width:531px) {
+      header {
+        top: 7px
+      }
+
+      #hud {
+        top: 51px
+      }
+
+      #panel {
+        top: 94px;
+        bottom: 56px
+      }
+
+      #dialogue {
+        bottom: 55px;
+        padding: 9px 17px
+      }
+
+      #text {
+        min-height: 1em;
+        margin: 4px 0
+      }
+
+      nav {
+        bottom: 16px
+      }
+
+      #title {
+        padding-block: 60px 25px
+      }
+
+      h1 {
+        font-size: 45px
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      * {
+        transition: none !important;
+        animation: none !important
+      }
+    }
+
+    /* Reading room: independently adjustable window and text. */
+    :root {
+      --vn-inset: 6%;
+      --vn-lines: 3.5em;
+      --vn-text-limit: 28dvh;
+      --vn-pad: 20px;
+    }
+
+    :root[data-dialogue-window="standard"] {
+      --vn-inset: 10%;
+      --vn-lines: 2.7em;
+      --vn-text-limit: 23dvh;
+      --vn-pad: 15px;
+    }
+
+    :root[data-dialogue-window="projector"] {
+      --vn-inset: 3.5%;
+      --vn-lines: 4.3em;
+      --vn-text-limit: 35dvh;
+      --vn-pad: 24px;
+    }
+
+    /* Events and ordinary dialogue share one centred reading position. */
+    #dialogue,
+    #dialogue.timeline {
+      left: var(--vn-inset);
+      right: var(--vn-inset);
+      width: auto;
+      bottom: 79px;
+      padding: var(--vn-pad) clamp(16px, 2.3vw, 38px) 12px;
+    }
+
+    #dialogue #text,
+    #dialogue.timeline #text {
+      font-size: var(--dialog-size);
+      line-height: 1.48;
+      min-height: min(var(--vn-lines), var(--vn-text-limit));
+      max-height: var(--vn-text-limit);
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    #dialogue.timeline {
+      background: linear-gradient(110deg, #24231ffb, #282a23fa);
+      border-color: #c6b28099;
+    }
+
+    #dialogue.timeline #speaker {
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      font-size: 14px;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    #dialogue.timeline #text {
+      font-style: normal
+    }
+
+    #windowSize {
+      width: 100%;
+      padding: 11px;
+      font: 16px Georgia, serif;
+      color: var(--paper);
+      background: #152019;
+      border: 1px solid var(--line);
+    }
+
+    .reading-preview {
+      margin: 16px 0 8px;
+      padding: 14px 18px;
+      background: #101b15;
+      border: 1px solid var(--line);
+    }
+
+    #readingSample {
+      margin: 8px 0 0;
+      font-size: var(--dialog-size);
+      line-height: 1.48;
+      color: #f3ede0;
+    }
+
+    /* Bigger portraits. Anchor their tops rather than their feet:
+   enlarging the dialogue window can cover a coat, not move a face. */
+    .actor {
+      top: clamp(118px, 18vh, 185px);
+      bottom: auto;
+      width: min(35vw, 48vh, 495px);
+      height: auto;
+      max-height: none;
+      aspect-ratio: 3/4;
+    }
+
+    .actor.left {
+      left: 9%
+    }
+
+    .actor.right {
+      right: 9%
+    }
+
+    .actor.pair {
+      top: clamp(145px, 24vh, 245px);
+      bottom: auto;
+      width: min(43vw, 72vh, 650px);
+      aspect-ratio: 3/2;
+    }
+
+    .actor .mount .placeholder {
+      justify-content: flex-start;
+      padding-top: 22%;
+      gap: 5px;
+    }
+
+    .actor .mount .placeholder b {
+      font-size: clamp(20px, 2.5vw, 36px);
+    }
+
+    .actor .mount .placeholder:before {
+      font-size: 40px
+    }
+
+    /* The fallback belongs to a residential Berlin story, not a conference hall.
+   These colours sit behind the image. They do not recolour loaded artwork. */
+    #scenery {
+      background:
+        linear-gradient(90deg, transparent 0 17%, #d7c7a414 17% 17.3%,
+          transparent 17.3% 82.7%, #d7c7a414 82.7% 83%, transparent 83%),
+        radial-gradient(ellipse at 50% 28%, #8b806c 0%, #5b584a 43%, #323b32 85%);
+    }
+
+    #scenery .placeholder {
+      color: #f0e6ce
+    }
+
+    .mount .placeholder {
+      background: radial-gradient(ellipse at 48% 26%, #847e6b, #57594b 60%, #333e33);
+    }
+
+    /* Smaller screens keep space for the toolbar and both faces. */
+    @media(max-width:750px) {
+
+      #dialogue,
+      #dialogue.timeline {
+        left: min(var(--vn-inset), 5%);
+        right: min(var(--vn-inset), 5%);
+      }
+
+      .actor.left {
+        left: 4%
+      }
+
+      .actor.right {
+        right: 4%
+      }
+
+      .actor {
+        width: min(42vw, 48vh)
+      }
+    }
+
+    @media(max-width:530px) {
+
+      #dialogue,
+      #dialogue.timeline {
+        bottom: 100px;
+        padding: 12px 15px 8px;
+      }
+
+      .actor {
+        top: 19%;
+        width: 47vw
+      }
+
+      .actor.left {
+        left: 0
+      }
+
+      .actor.right {
+        right: 0
+      }
+
+      .actor.pair {
+        top: 24%;
+        width: 51vw
+      }
+
+      .actor .mount .placeholder b {
+        font-size: 18px
+      }
+
+      .actor .mount .placeholder:before {
+        font-size: 22px
+      }
+
+      .actor .mount .placeholder code {
+        font-size: 9px
+      }
+    }
+
+    @media(max-height:550px) and (min-width:531px) {
+
+      #dialogue,
+      #dialogue.timeline {
+        bottom: 55px;
+        padding: 9px 17px
+      }
+
+      #dialogue #text,
+      #dialogue.timeline #text {
+        min-height: min(var(--vn-lines), 17dvh);
+        max-height: 24dvh;
+      }
+
+      .actor {
+        top: 21%;
+        width: min(32vw, 48vh)
+      }
+
+      .actor.pair {
+        top: 26%;
+        width: min(42vw, 71vh)
+      }
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 16mm
+    }
+
+    @media print {
+
+      html,
+      body {
+        height: auto;
+        background: white;
+        color: black
+      }
+
+      #game,
+      dialog {
+        display: none !important
+      }
+
+      #sheet {
+        display: block !important
+      }
+
+      .sheet {
+        padding: 0
+      }
+
+      .sheet h3 {
+        break-after: avoid
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main id="game" aria-label="The Girl Next Door">
+    <div id="scenery"></div>
+    <div id="shade"></div>
+    <header>
+      <button class="brand" data-do="home" aria-label="Return to title">
+        <i aria-hidden="true">✦</i><span>The Girl Next Door<small>Through Anna’s eyes</small></span>
+      </button>
+      <div><button id="soundBtn" data-do="sound" aria-pressed="false">Sound off</button>
+        <button data-do="fullscreen" aria-label="Toggle fullscreen">⛶</button>
+        <button data-do="settings">Settings</button>
+      </div>
+    </header>
+    <section id="title">
+      <div>
+        <div class="eyebrow">Berlin · 1932–1943</div>
+        <h1>The Girl<br><em>Next Door.</em></h1>
+        <p class="intro">At five, Anna knows exactly where to find her friends. Ruth lives next door. Lotte is waiting
+          in the courtyard with the rope.</p>
+        <div class="row">
+          <button class="btn primary" data-do="classroom">Classroom demonstration →</button>
+          <button class="btn" data-do="replay">Post-class replay</button>
+          <button class="btn" id="resume" data-do="resume" hidden>Continue</button>
+        </div>
+        <p class="small">THREE DECISIONS · ABOUT 7–8 MINUTES<br>
+          A fictionalised story about friendship and persecution in Nazi Berlin.
+          Playable scenes use illustrations, not historical photographs.</p>
+      </div>
+      <figure id="cover">
+        <div id="coverArt" class="mount"></div>
+        <figcaption><span class="eyebrow">The courtyard</span><br>Anna · Berlin, 1932 · Age 5</figcaption>
+      </figure>
+    </section>
+    <div id="hud" hidden>
+      <div>
+        <div id="chapter" class="eyebrow"></div>
+        <div id="where"></div>
+      </div>
+      <div class="pill eyebrow" id="count"></div>
+    </div>
+    <div id="actors"></div>
+    <section id="dialogue" hidden aria-labelledby="speaker">
+      <h2 id="speaker"></h2>
+      <p id="text"></p>
+      <div id="live" class="sr" aria-live="polite"></div>
+      <div class="foot"><span class="small">Hover or tap underlined words · G: Words</span>
+        <button id="advance" data-do="advance">Continue ▸</button>
+      </div>
+    </section>
+    <section id="panel" hidden aria-label="Story panel">
+      <div id="panelBody"></div>
+    </section>
+    <nav id="tools" hidden aria-label="Game controls">
+      <div class="row">
+        <button class="step" data-do="back">▲ Back</button><button class="step" data-do="next">▼ Next</button>
+        <button data-do="words" id="wordsBtn">Words</button><button data-do="brief">Brief</button>
+        <button data-do="log">Log</button><button id="autoBtn" data-do="auto" aria-pressed="false">Auto: off</button>
+        <button data-do="save">Save</button><button data-do="load">Load</button><button data-do="help">Help</button>
+      </div><span class="small keyhint">SPACE: continue · 1 / 2 / 3: choose</span>
+    </nav>
+    <div id="progress"><i></i></div>
+    <div id="frame"></div>
+    <div id="grain"></div>
+    <div id="tip" role="tooltip" hidden></div>
+    <div id="toast" role="status" hidden></div>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="modalHead">
+      <h2 id="modalTitle"></h2><button data-do="close" aria-label="Close">×</button>
+    </div>
+    <div id="body"></div>
+  </dialog>
+  <div id="sheet"></div>
+  <script type="application/json" id="embedded">{}</script>
+  <script>
+    (() => {
+      "use strict";
+      const original = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const $ = id => document.getElementById(id);
+      const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const btn = (action, label, primary = false) => `<button class="btn ${primary ? "primary" : ""}" data-do="${action}">${esc(label)}</button>`;
+      const prefix = "girl-next-door-v1:";
+      function read(k) { try { return JSON.parse(localStorage.getItem(prefix + k)) } catch { return null } }
+      function store(k, v) { try { localStorage.setItem(prefix + k, JSON.stringify(v)); return true } catch { return false } }
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const pref = read("preferences") || {};
+      let speed = Number.isFinite(pref.speed) ? Math.max(0, Math.min(50, pref.speed)) : reduce ? 0 : 16;
+      let size = Number.isFinite(pref.size) ? Math.max(19, Math.min(44, pref.size)) : 26;
+      let windowSize = ["standard", "large", "projector"].includes(pref.windowSize)
+        ? pref.windowSize : "large";
+
+      function applyPrefs() {
+        document.documentElement.style.setProperty("--dialog-size", size + "px");
+        document.documentElement.dataset.dialogueWindow = windowSize;
+      }
+      function saveReadingPrefs() {
+        store("preferences", { speed, size, windowSize });
+      }
+      applyPrefs();
+
+      /* ARTWORK: paths are relative to this HTML. Sheets must be cut before use.
+         Historical photo slots are optional: source links work without local photographs. */
+      const files = {}, embedded = JSON.parse($("embedded").textContent);
+      function asset(id, folder, label, dimensions) {
+        files[id] = { id, label, folder, path: `assets/${folder}/${id}.png`, dimensions }; return id
+      }
+      const names = {
+        "anna-05": "Anna · age 5", "anna-08": "Anna · age 8", "anna-15": "Anna · age 15",
+        "anna-16": "Anna · age 16", "ruth-05": "Ruth · age 5", "ruth-08": "Ruth · age 8",
+        "lotte-05": "Lotte · age 5", "lotte-16": "Lotte · age 16", father: "Father", mother: "Mother",
+        "brothers-pair": "The brothers", officer: "Officer"
+      };
+      for (const [id, label] of Object.entries(names))
+        asset(id, "portraits", label, id === "brothers-pair" ? "1536 × 1024 · keep as a pair" : "768 × 1024");
+      const bg = [
+        ["01-courtyard-rope", "Three girls in the courtyard"], ["02-ruths-door", "Ruth’s suitcase"],
+        ["03-november-1938", "A shattered shop window"], ["04-berlin-1941", "Berlin · the compulsory badge"],
+        ["05-family-doorway", "The shared landing"], ["06-family-kitchen", "The family kitchen"],
+        ["07-five-places", "Five places at supper"], ["08-lottes-street", "A Berlin pavement"]
+      ].map(([id, label]) => asset(id, "scenes", label, "1920 × 1080"));
+      const archive = [
+        {
+          id: "freund-family", title: "The suitcase", caption: "Elisabeth and Rudolf Freund with two of their three children, Ursula and Rudolf, around 1937. Photo: U. Goebel, private collection.",
+          text: "Remember Ruth packing her winter coat? The Freund family faced a different goodbye. After the November pogrom, Elisabeth and Rudolf Freund sent their three children to England while they remained in Germany. In 1941, Elisabeth was subjected to forced labour. She and Rudolf escaped to Cuba later that year. The family was reunited in the United States in 1946. The conversation on the stairs is invented; the separation was real.",
+          links: [["Family photograph and biography", "https://www.bildung-ns-zwangsarbeit.de/informieren/akteure/elisabeth-freund/"],
+          ["Elisabeth Freund’s testimony · Yad Vashem", "https://wwv.yadvashem.org/odot_pdf/Microsoft%20Word%20-%203267.pdf"]]
+        },
+        {
+          id: "marie-burde", title: "The doorway", caption: "Marie Burde in Rolf Joseph’s apartment, after May 1945. Source: private collection, via the Silent Heroes Memorial Center.",
+          text: "After their parents were deported in 1943, Rolf and Alfred Joseph went into hiding in Berlin. The Silent Heroes Memorial Center records that a woman who knew their mother was afraid for her children and would not shelter Rolf herself. She took him to Marie Burde. Marie took in Rolf, and later Alfred and their friend Arthur Fordanski. She shared her small food ration and collected vegetables discarded at markets. After the war, the brothers kept in touch and were able to help her in return. Anna’s father and the search of Anna’s flat are part of the fictional story.",
+          links: [["Marie Burde · photograph and biography", "https://www.gedenkstaette-stille-helden.de/en/silent-heroes/biographies/biographie/detail-70"],
+          ["Rolf Joseph", "https://www.gedenkstaette-stille-helden.de/en/silent-heroes/biographies/biographie/detail-121"],
+          ["Alfred Joseph", "https://www.gedenkstaette-stille-helden.de/en/silent-heroes/biographies/biographie/detail-120"]]
+        },
+        {
+          id: "elisabeth-and-eva", title: "The street", caption: "Elisabeth Joseph, née Jacoby, with Eva Cassirer. Berlin, 1995. Source: International Raoul Wallenberg Foundation.",
+          text: "Walking through Berlin, Elisabeth “Lilo” Jacoby heard someone call her name. It was Eva Cassirer, whom she knew from school. Elisabeth’s parents had been taken away and she had nowhere safe to spend the night. Eva invited her to come to the house that evening: her mother might be able to help. Hannah Sotschek, Eva’s mother, agreed. Elisabeth lived in their household for more than two years under the name Liselotte Lehmann. The photograph shows Elisabeth and Eva together decades later—not on the day of their meeting.",
+          links: [["Photograph and account · International Raoul Wallenberg Foundation", "https://www.raoulwallenberg.net/news/recognition-of-rescuers-from-berlin/"]]
+        }
+      ];
+      archive.forEach(c => asset(c.id, "archive", c.title + " · historical photograph", "Original aspect ratio · do not crop"));
+      function mount(el, id, type = "Portrait") {
+        const f = files[id]; el.replaceChildren();
+        const ph = document.createElement("div"); ph.className = "placeholder";
+        ph.innerHTML = `<span class="eyebrow">${esc(type)} placeholder</span><b>${esc(f.label)}</b><code>${esc(f.path.split("/").pop())}</code>`;
+        const im = new Image(); im.alt = f.label; im.draggable = false; im.hidden = true;
+        im.onload = () => { im.hidden = false; ph.hidden = true };
+        im.onerror = () => { im.hidden = true; ph.hidden = false };
+        el.append(ph, im); im.src = embedded[id] || f.path;
+      }
+      let lastBg = "";
+      function background(id) { if (id !== lastBg) { mount($("scenery"), id, "Scene"); lastBg = id } }
+      function portraits(n) {
+        const box = $("actors"), cast = n.cast || [];
+        for (const side of ["left", "right"]) {
+          const id = cast[side === "left" ? 0 : 1]; let fig = box.querySelector("." + side);
+          if (!id) { fig?.remove(); continue }
+          if (!fig || fig.dataset.id !== id) {
+            fig?.remove(); fig = document.createElement("figure"); fig.className = "actor " + side;
+            fig.dataset.id = id; fig.innerHTML = '<div class="mount"></div>'; box.append(fig);
+            mount(fig.firstChild, id)
+          }
+          fig.classList.toggle("focus", n.who === id); fig.classList.toggle("pair", id === "brothers-pair")
+        }
+      }
+
+      /* Story nodes retain the original classroom dialogue. Anna is always on the right.
+         Each decision has its own route-local options; silence is not spoken dialogue. */
+      const decisions = {
+        farewell: ["What do you say to Ruth?", [
+          "Please ask them to stay. I don’t want you to go.",
+          "I wish you could stay. Will you write to me when you get there?"]],
+        doorway: ["What do you ask Father to do?", [
+          "You promised them a place. Let them live here. We’ll hide them.",
+          "Let them come in for a meal. Even if they can’t stay, don’t send them away hungry.",
+          "Say nothing. Let Father answer."]],
+        knock: ["Do you tell the officer that you asked Father to let them stay?", [
+          "I asked him to let them stay.", "Stay silent."]],
+        street: ["Do you offer Lotte a place in your home?", [
+          "Come home with me. I want you to stay with us.",
+          "I hope you find somewhere safe, Lotte. I’m too afraid to take you home."]]
+      };
+      const endings = [
+        "The officer takes Anna, Father and the brothers downstairs. Mother stands at the open door.",
+        "The officer takes Father and the brothers away. Anna and Mother are left at the table.",
+        "Mother opens the door wider. Father steps aside. That night, Lotte sleeps at Anna’s house.",
+        "Anna walks home alone. Lotte still has to find a place for the night."
+      ];
+      const endText = a => endings[(a[1] === 0 ? 0 : 2) + a[2]];
+      function makeStory(a) {
+        const s = []; let chapter = "", date = "", age = "", b = 0, d = 0;
+        function node(kind, who, text, extra = {}) {
+          const person = !!names[who], anna = "anna-" + age;
+          s.push({ kind, who, text, chapter, date, b, cast: person ? [who === anna ? null : who, anna] : [], ...extra });
+        }
+        const A = (text, other = null) => node("line", "anna-" + age, text, { cast: [other, "anna-" + age] });
+        const P = (who, text) => node("line", who, text);
+        const T = text => node("pause", "Teacher", text);
+        function choose(key) {
+          node("choice", "Decision", decisions[key][0], { key, d });
+          return a[d++] !== undefined
+        }
+        chapter = "Scene 1 · Three girls in a courtyard"; date = "Berlin, 1932 · Age 5"; age = "05";
+        node("line", "The courtyard", "A courtyard between two apartment buildings. Two girls hold the ends of a skipping rope. A third waits to jump.");
+        A("My name is Anna. I’m five. Father used to work five days a week. Now, some weeks, he only works two. This morning, he put cardboard inside my shoe because there’s a hole in the bottom. He says it will last until payday.");
+        A("Ruth lives next door. We were born in the same year. Every morning, we walk to kindergarten together. That’s where we met our friend Lotte.");
+        P("ruth-05", "Anna, your turn to jump.");
+        A("Hold it lower! My shoe keeps coming off.", "ruth-05");
+        P("lotte-05", "Then take it off. I’ll keep count.");
+        A("Ruth and Lotte are Jewish. My family isn’t. This morning, the only thing we argue about is whether I jumped six times or seven.");
+        T("Many German families faced hardship during the Depression. The Nazis falsely blamed Jewish people for Germany’s troubles. That is scapegoating. Watch what changes for these three girls after Hitler comes to power in 1933.");
+        chapter = "Historical context"; date = "Berlin · 1933";
+        node("timeline", "Anti-Jewish policies",
+          "Hitler was appointed Chancellor on 30 January 1933. In April, the Nazis organised a boycott of Jewish-owned businesses. A new law also forced many Jewish civil servants, including teachers, out of their jobs. These anti-Jewish policies began before the Nuremberg Laws.",
+          { eventPhoto: true });
+        chapter = "Scene 2 · Ruth’s last afternoon"; date = "Berlin, autumn 1935 · Age 8"; age = "08"; b = 1;
+        T("The Nuremberg Laws took away Jewish people’s rights as full citizens. Jewish families who had lived in Germany for generations were denied rights their non-Jewish neighbours kept.");
+        A("Ruth’s father runs a successful business. Her parents have saved enough money to leave Germany, and her aunt abroad has offered them a place to stay. I find Ruth on the stairs, rolling our skipping rope into a coil.", "ruth-08");
+        A("How long are you going for?", "ruth-08");
+        P("ruth-08", "Mama says I’ll start school there. She packed my winter coat.");
+        if (!choose("farewell")) return s;
+        A(decisions.farewell[1][a[0]], "ruth-08");
+        if (a[0] === 0) {
+          P("ruth-08", "I don’t want to leave you either. But Papa wants to go while we still can.");
+          A("She sits down beside me. For a little while, neither of us gets up.", "ruth-08");
+        } else {
+          P("ruth-08", "Write your address for me. I know how to walk to your door, but I’ve never had to write it on a letter.");
+          A("I fetch a pencil.", "ruth-08");
+        }
+        A("On Saturday, Ruth’s family leaves. On Monday, I walk to school without knocking on her door.");
+        T("What could Anna decide at eight? She could decide what to say. She could not decide whether Ruth’s family left. And not every family had Ruth’s money or somewhere abroad to go.");
+        chapter = "As the years pass"; date = "Berlin · 9–10 November 1938"; b = 2;
+        node("timeline", "The November pogrom", "During the Night of Broken Glass, Jewish shops and synagogues are attacked. Jewish people are killed and thousands are arrested.");
+        date = "Berlin · 1941"; b = 3;
+        node("timeline", "The compulsory badge", "In Berlin, Jewish people aged six and over are ordered to wear a yellow star in public. Deportations from the city begin.");
+        chapter = "Scene 3 · A promise at the door"; date = "Berlin, 1942 · Age 15"; age = "15"; b = 4;
+        A("I hardly see Lotte now. We haven’t been allowed to attend the same school for years.");
+        A("One evening, Father opens the door. Two brothers are standing on the landing. Father knows their family. He doesn’t look surprised to see them. He looks frightened.", "brothers-pair");
+        P("brothers-pair", "Our parents have been taken away. You told us we could come here.");
+        P("father", "I know what I promised. But two men who live in this building work for the Gestapo. We pass them on these stairs every day.");
+        T("The Gestapo were the Nazi secret state police. Father is not just worried that someone might gossip. He believes the men with the power to arrest his neighbours are themselves his neighbours.");
+        A("Father still has his hand on the door. Neither brother moves. There’s time for me to say something.", "brothers-pair");
+        if (!choose("doorway")) return s;
+        if (a[1] < 2) A(decisions.doorway[1][a[1]], "father");
+        if (a[1] === 0) {
+          A("Father looks at Mother. She takes two blankets out of the cupboard. At last he steps aside.", "mother");
+          P("father", "Come in, both of you. You can stay.");
+          b = 6; A("The next morning the brothers are still with us. A week later, they’re still with us. At supper, Mother divides what used to be three portions into five. After a while, nobody asks how many plates to put out.");
+          chapter = "Scene 4A · The knock"; b = 5;
+          A("It’s an ordinary Tuesday. Mother is peeling potatoes. I’m laying the table.", "mother");
+          b = 4; A("There’s a knock, and Father goes to answer it. One of the men on the landing is the neighbour Father warned us about.");
+          P("officer", "Gestapo. We’ve had a report about two brothers staying at this address.");
+          A("The men come inside. They search the flat and find the brothers. Father starts to speak, but the officer tells him to fetch his coat. Then he turns to Mother.");
+          P("officer", "Who agreed to take them in?");
+          A("Mother sets down the potato she’s been holding. I remember whose voice Father heard at the door that first evening. Mine.", "mother");
+          if (!choose("knock")) return s;
+          if (a[2] === 0) {
+            A(decisions.knock[1][0], "officer");
+            A("Father says my name, but I’ve already spoken. The officer writes down what I said. He tells me to fetch my coat as well. Speaking up hasn’t made him release Father or the brothers. Mother stands at the open door as they take us downstairs.");
+          } else {
+            P("father", "I told them they could stay.");
+            b = 5; A("The officer takes Father and the brothers away. Mother and I are left at the table. Much later, I tell her what I wanted to say.", "mother");
+            P("mother", "I know. I was there when you asked us to open the door.");
+          }
+        } else {
+          if (a[1] === 1) {
+            b = 5; A("Father puts two more bowls on the table. The brothers eat with us, but afterwards he tells them they cannot stay the night. When I clear their bowls, I still don’t know where they will sleep.");
+          } else {
+            A("Father tells the brothers they cannot stay. After they leave, he sits down in the kitchen.");
+            b = 5; P("father", "When I promised their father, I meant it.");
+            A("I want to ask what he thought would happen when they came. I don’t ask.", "father");
+          }
+          chapter = "Scene 4B · Someone calls your name"; date = "Berlin, 1943 · Age 16"; age = "16"; b = 7;
+          A("I’m walking home when someone coming the other way catches my eye. I know her before either of us speaks.");
+          A("Lotte?", "lotte-16"); P("lotte-16", "Anna! I nearly walked past you.");
+          A("Once, I saw her almost every day. Now I don’t even know where she lives. I ask whether she’s still in her old flat.", "lotte-16");
+          P("lotte-16", "No. My parents have been taken away. I can’t go back there.");
+          A("I nearly say, Come home with me. Then I think about what happened at our door last year.", "lotte-16");
+          A(a[1] === 1 ? "I know Father will set another place at the table. But I remember clearing those bowls. Lotte needs somewhere she can stay after supper." : "Last time, I waited for Father to answer. Now he isn’t here. Lotte is waiting for me.", "lotte-16");
+          if (!choose("street")) return s;
+          A(decisions.street[1][a[2]], "lotte-16");
+          if (a[2] === 0) {
+            A("Lotte walks beside me.", "lotte-16");
+            b = 4; P("lotte-16", "Do they know I’m coming?");
+            A("I tell her they don’t. When Father opens the door, I make myself say exactly what I mean.", "lotte-16");
+            A("This is Lotte. We went to kindergarten together. I’ve asked her to stay—not just for supper.", "father");
+            A("Mother remembers her.", "mother"); P("mother", "You used to count Anna’s jumps.");
+            A("She opens the door wider. Father looks past us at the landing, then stands aside to let Lotte in.", "father");
+            b = 5; A("That night, Lotte sleeps at our house.");
+          } else {
+            A("Lotte nods. Before she goes, she asks whether I ever heard from Ruth. For a moment we’re talking about the same girl we both remember. Then Lotte says she’d better keep going.", "lotte-16");
+            A("I walk home alone. I’ve wished her well, but she still has to find a place for the night.");
+          }
+        }
+        node("end", "Ending", endText(a)); return s
+      }
+
+      /* Reading state. Archives are reached only beyond the end of a replay. */
+      let playing = false, mode = "classroom", answers = [], route = [], pos = 0, card = -1;
+      let auto = false, typing = false, raf = 0, timer = 0, toastTimer = 0;
+      const cur = () => route[pos];
+      const person = n => n.who === "brothers-pair" ? "Older brother" : names[n.who]?.split(" · ")[0] || n.who;
+      const modeName = m => m === "classroom" ? "Classroom demonstration" : "Post-class replay";
+      function saved(slot) {
+        const v = read(slot);
+        if (!v || !["classroom", "replay"].includes(v.mode) || !Array.isArray(v.answers) || v.answers.length > 3) return null;
+        const checked = [];
+        for (const x of v.answers) {
+          const last = makeStory(checked).at(-1);
+          if (last.kind !== "choice" || !Number.isInteger(x) || x < 0 || x >= decisions[last.key][1].length) return null;
+          checked.push(x)
+        }
+        const r = makeStory(checked);
+        if (!Number.isInteger(v.pos) || !r[v.pos] || !Number.isInteger(v.card) || v.card < -1 || v.card > 3) return null;
+        if (v.card >= 0 && (v.mode !== "replay" || r[v.pos].kind !== "end")) return null;
+        return v
+      }
+      function save(slot) { return playing && store(slot, { mode, answers: [...answers], pos, card }) }
+      function notify(t) {
+        $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $("toast").hidden = true, 3000)
+      }
+      function restore(slot) {
+        const v = saved(slot); if (!v) { notify("No valid save in this slot."); return }
+        stop(); mode = v.mode; answers = v.answers; route = makeStory(answers); pos = v.pos; card = v.card; playing = true; render(true)
+      }
+      function start(m) {
+        if (saved("auto") && !confirm("Start a new playthrough? This replaces automatic progress, not your manual save.")) return;
+        stop(); mode = m; answers = []; route = makeStory([]); pos = 0; card = -1; playing = true; render()
+      }
+      function home() {
+        if (playing) save("auto"); stop(); close(); playing = false; card = -1; hideTip();
+        document.body.classList.remove("archiveMode"); $("sheet").replaceChildren();
+        for (const id of ["hud", "dialogue", "panel", "tools"]) $(id).hidden = true;
+        $("title").hidden = false; $("actors").replaceChildren(); $("progress").firstChild.style.width = "0";
+        background(bg[0]); mount($("coverArt"), "anna-05");
+        const v = saved("auto"); $("resume").hidden = !v; if (v) $("resume").textContent = "Continue · " + modeName(v.mode)
+      }
+      function stop() { setAuto(false); cancelAnimationFrame(raf); typing = false }
+      function setAuto(v) {
+        auto = v; clearTimeout(timer); $("autoBtn").textContent = "Auto: " + (v ? "on" : "off");
+        $("autoBtn").setAttribute("aria-pressed", String(v)); if (v) queue()
+      }
+      function queue() {
+        clearTimeout(timer);
+        if (!auto || !playing || typing || document.hidden || $("modal").open || card !== -1 || cur().kind !== "line") return;
+        timer = setTimeout(advance, Math.max(2100, cur().text.split(/\s+/).length * 270))
+      }
+      const glossary = [
+        ["Depression", "經濟大蕭條", "A severe economic downturn. Many families lost jobs or working hours."],
+        ["scapegoating", "尋找替罪羊", "Falsely blaming a person or group for problems they did not cause."],
+        ["Nuremberg Laws", "紐倫堡法案", "Nazi racial laws introduced in 1935. They denied Jews full citizenship and restricted marriage."],
+        ["citizens", "公民", "Members of a state who hold rights under its laws."],
+        ["pogrom", "集體迫害", "A violent attack on a community, especially a Jewish community."],
+        ["synagogues", "猶太會堂", "Places of worship and community life for Jewish people."],
+        ["Deportations", "強制驅逐", "Forced removals by the authorities. Under Nazi rule, Jewish people were deported to ghettos, camps and killing sites."],
+        ["Gestapo", "蓋世太保", "The secret state police of Nazi Germany."],
+        ["landing", "樓梯平台", "The shared level at the top of a flight of stairs, outside the flats."],
+        ["persecution", "迫害", "Systematic mistreatment of people because of who they are or what they believe."],
+        ["forced labour", "強迫勞動", "Work imposed on people against their will."],
+        ["ration", "配給", "A limited share of food or other supplies."]
+      ];
+      const pattern = new RegExp("\\b(" + glossary.map(x => x[0]).join("|") + ")\\b", "gi");
+      function marked(t) {
+        return esc(t).replace(pattern, m => {
+          const i = glossary.findIndex(g => g[0].toLowerCase() === m.toLowerCase());
+          return `<button class="term" data-word="${i}">${m}</button>`
+        })
+      }
+      function sceneText() {
+        if (card >= 0) return card < 3 ? archive[card].text : "";
+        const n = cur(); return n.text + (n.key ? " " + decisions[n.key][1].join(" ") : "")
+      }
+      function finish() {
+        cancelAnimationFrame(raf); typing = false; $("text").innerHTML = marked(cur().text);
+        $("advance").textContent = "Continue ▸"; queue()
+      }
+      function write(instant) {
+        const t = cur().text; $("text").textContent = ""; $("text").scrollTop = 0;
+        if (instant || !speed) { finish(); return }
+        typing = true; $("advance").textContent = "Reveal line ▸"; const begin = performance.now();
+        function tick(now) {
+          const k = Math.floor((now - begin) / speed);
+          if (k >= t.length) { finish(); return } $("text").textContent = t.slice(0, k); raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
+      }
+      function record() {
+        return `<ol>${route.filter(n => n.kind === "choice" && answers[n.d] !== undefined).map(n =>
+          `<li><strong>${esc(n.chapter.split(" · ")[1])}:</strong> ${esc(decisions[n.key][1][answers[n.d]])}</li>`).join("")}</ol>`
+      }
+      const links = c => c.links.map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${esc(l)} ↗</a>`).join(" · ");
+      const questions = [
+        ["Looking back at your three decisions as Anna, which was the hardest for you to make, and why?",
+          "Use your decision record to explain what you hoped your choice would do for someone else, what actually happened on your route, and what was outside Anna’s control."],
+        ["What do the three real stories teach you about what it meant to help someone facing persecution?",
+          "Use one concrete detail from each: the Freund parents’ decision about their children, Marie Burde’s response to the people who needed shelter, and Eva Cassirer’s invitation to Elisabeth Jacoby. Explain what those actions meant for the people involved."]
+      ];
+      function worksheet() {
+        return `<article class="sheet"><div>Kowloon True Light School · S3 History</div><h2>The Girl Next Door</h2>
+    <p>Name: __________________ &nbsp; Class: ________ &nbsp; Date: __________</p>
+    <h3>My decision record</h3>${record()}<p><strong>My ending:</strong> ${esc(endText(answers))}</p>
+    ${questions.map(([q, p], i) => `<h3>${i + 1}. ${esc(q)}</h3><p>${esc(p)}</p>${'<div class="rule"></div>'.repeat(4)}`).join("")}</article>`
+      }
+      function render(instant = false) {
+        cancelAnimationFrame(raf); clearTimeout(timer); typing = false; hideTip();
+        const n = cur(), p = $("panelBody"), isPanel = card >= 0 || ["end", "choice"].includes(n.kind);
+        $("title").hidden = true; $("hud").hidden = false; $("tools").hidden = false;
+        $("panel").hidden = !isPanel; $("dialogue").hidden = isPanel;
+        $("chapter").textContent = card >= 0 ? "Post-class replay · Historical record" : modeName(mode) + " · " + n.chapter;
+        $("where").textContent = card >= 0 ? "The people behind the story" : n.date;
+        $("count").textContent = "Decisions " + route.slice(0, pos + 1).filter(x => x.key && answers[x.d] !== undefined).length + " / 3";
+        $("progress").firstChild.style.width = (n.kind === "end" ? 100 : Math.min(96, 100 * pos / makeStory([answers[0] ?? 0, answers[1] ?? 0, answers[2] ?? 0]).length)) + "%";
+        background(bg[n.b]); portraits(isPanel ? {} : n); document.body.classList.toggle("archiveMode", card >= 0);
+        $("sheet").replaceChildren();
+        if (isPanel || n.kind === "pause" || n.kind === "timeline") setAuto(false);
+        if (card >= 0 && card < 3) {
+          const c = archive[card];
+          p.innerHTML = `<div class="eyebrow">Historical story ${card + 1} of 3 · narrator</div><h2>${c.title}</h2>
+      <figure class="archive"><div class="mount" id="archiveArt"></div><figcaption>${esc(c.caption)}</figcaption></figure>
+      <p>${marked(c.text)}</p><p class="small">${links(c)}</p>
+      ${btn("archiveNext", card === 2 ? "Open my reflection worksheet →" : "Next historical story →", true)}`;
+          mount($("archiveArt"), c.id, "Archival photograph")
+        } else if (card === 3) {
+          $("sheet").innerHTML = worksheet();
+          p.innerHTML = `<div class="eyebrow">Post-class reflection</div><h2>My reflection worksheet</h2>
+      <div class="row">${btn("print", "Print / save as PDF", true)}${btn("downloadSheet", "Download worksheet HTML")}</div>
+      <p class="small">Print at A4 portrait, or download a copy to keep your route.</p>${worksheet()}
+      <div class="row">${btn("back", "Review the three stories")}${btn("replay", "Play again")}</div>`
+        } else if (n.kind === "choice") {
+          const selected = answers[n.d];
+          p.innerHTML = `<div class="eyebrow">Decision ${n.d + 1} of 3</div><h2>${esc(n.text)}</h2>
+      <p class="small">${mode === "classroom" ? "Discuss in pairs for about 15 seconds, then vote." : "Choose the response you want Anna to make."}</p>
+      ${decisions[n.key][1].map((o, i) => `<button class="choice ${selected === i ? "selected" : ""}" data-choice="${i}"
+      ${selected === undefined ? "" : "disabled"}><small>${selected === i ? "✓" : String.fromCharCode(65 + i)}</small>${esc(o)}</button>`).join("")}
+      ${selected === undefined ? "" : `<div class="row">${btn("advance", "Continue this route →", true)}${btn("revise", "Revise this decision")}</div>`}`
+        } else if (n.kind === "end") {
+          p.innerHTML = `<div class="eyebrow">${modeName(mode)} · End of this route</div>
+      <h2>${answers[1] === 0 ? "The knock" : "Someone calls your name"}</h2><p>${esc(n.text)}</p>
+      <div class="record"><strong>Your three decisions</strong>${record()}</div>
+      ${mode === "classroom" ? `<p>At eight, Anna could choose what to say. At fifteen or sixteen, what could she change—and what was still beyond her control?</p>
+      <p class="small">Stop the classroom demonstration here. The historical stories follow the student’s own post-class playthrough.</p>`
+              : btn("reveal", "Meet the people behind the story →", true)}
+      ${btn("home", "Title screen")}`
+        } else {
+          $("dialogue").className = n.kind === "timeline" ? "timeline teacher" : n.kind === "pause" ? "teacher" : "";
+          $("speaker").textContent = n.kind === "pause" ? "Teacher pause" : person(n);
+          $("live").textContent = $("speaker").textContent + ". " + n.text; write(instant)
+        }
+        if (isPanel) { p.scrollTop = 0; $("live").textContent = "" }
+        const wc = glossary.filter(g => sceneText().toLowerCase().includes(g[0].toLowerCase())).length;
+        $("wordsBtn").textContent = wc ? `Words (${wc})` : "Words"; save("auto")
+      }
+      function advance() {
+        if (!playing || $("modal").open) return;
+        if (card >= 0) { if (card < 3) { card++; render(true) } return }
+        if (typing) { finish(); return }
+        if (cur().kind === "end" || (cur().key && answers[cur().d] === undefined)) return;
+        pos++; render()
+      }
+      function back() {
+        if (!playing) return; stop(); if (card >= 0) card--; else if (pos > 0) pos--; render(true)
+      }
+      function next() {
+        if (!playing || $("modal").open) return;
+        setAuto(false);
+        if (typing) { finish(); return }
+        advance();
+      }
+      function choose(i) {
+        const n = cur(); if (!playing || card >= 0 || !n?.key || answers.length !== n.d || !decisions[n.key][1][i]) return;
+        answers.push(i); route = makeStory(answers); pos++; render(); $("advance").focus({ preventScroll: true })
+      }
+      function revise() {
+        const n = cur(); if (!n.key || answers[n.d] === undefined) return;
+        if (confirm("Replace this decision and all later choices? Your separate manual save will not change.")) {
+          answers = answers.slice(0, n.d); route = makeStory(answers); pos = route.length - 1; card = -1; render(true)
+        }
+      }
+
+      /* Glossary, controls, settings and export. */
+      function modal(title, html) {
+        hideTip(); if (typing) finish(); setAuto(false); $("modalTitle").textContent = title;
+        $("body").innerHTML = html; $("body").scrollTop = 0; if (!$("modal").open) $("modal").showModal()
+      }
+      function close() { if ($("modal").open) $("modal").close() }
+      let anchor = null, pinned = false;
+      function hideTip() { if (anchor) anchor.removeAttribute("aria-describedby"); anchor = null; pinned = false; $("tip").hidden = true }
+      function tip(el, pin = false) {
+        if (pinned && !pin) return; hideTip(); anchor = el; pinned = pin; setAuto(false);
+        const [w, z, d] = glossary[Number(el.dataset.word)], t = $("tip");
+        t.innerHTML = `<strong>${esc(w)}</strong> · ${esc(z)}<br>${esc(d)}`; t.hidden = false;
+        el.setAttribute("aria-describedby", "tip"); const r = el.getBoundingClientRect();
+        t.style.left = Math.max(8, Math.min(r.left, innerWidth - t.offsetWidth - 8)) + "px";
+        t.style.top = Math.max(8, Math.min(r.top - t.offsetHeight - 8 > 8 ? r.top - t.offsetHeight - 8 : r.bottom + 8, innerHeight - t.offsetHeight - 8)) + "px"
+      }
+      function words() {
+        modal("Word help", `<div class="row">${btn("currentWords", "This scene")}${btn("allWords", "All words")}</div>
+    <label>Search words or meanings<input type="search" id="search"></label><div id="wordList"></div>`);
+        let all = false; function list() {
+          const q = $("search").value.toLowerCase();
+          $("wordList").innerHTML = glossary.filter(g => (all || sceneText().toLowerCase().includes(g[0].toLowerCase())) && g.join(" ").toLowerCase().includes(q))
+            .map(([w, z, d]) => `<article class="card"><strong>${w} · ${z}</strong><p>${d}</p></article>`).join("") || "<p>No matching words. Try All words.</p>"
+        }
+        $("body").querySelector('[data-do="currentWords"]').onclick = () => { all = false; list() };
+        $("body").querySelector('[data-do="allWords"]').onclick = () => { all = true; list() };
+        $("search").oninput = list; list()
+      }
+      function settings() {
+        modal("Reading room", `
+    <label for="windowSize"><strong>Dialogue window size</strong></label>
+    <select id="windowSize">
+      <option value="standard">Standard — more room for artwork</option>
+      <option value="large">Large — everyday reading</option>
+      <option value="projector">Projector — widest and tallest window</option>
+    </select>
+
+    <label for="size"><strong>Dialogue text size:</strong>
+      <output id="sizeOut">${size} px</output>
+    </label>
+    <input id="size" type="range" min="19" max="44" step="1" value="${size}">
+
+    <div class="reading-preview">
+      <div class="eyebrow">Text preview · Anna</div>
+      <p id="readingSample">On Monday, I walk to school without knocking on her door.</p>
+    </div>
+    <p class="small">Window size and text size are separate. For a classroom
+      projector, try Projector with 30–34 px text. Close Settings to see
+      the window against the artwork.</p>
+
+    <label for="speed"><strong>Typewriter delay:</strong>
+      <output id="speedOut">${speed === 0 ? "Instant" : speed + " ms"}</output>
+    </label>
+    <input id="speed" type="range" min="0" max="50" value="${speed}">
+    <p class="small">Choose 0 for instant dialogue.</p>
+
+    <div class="row">${btn("sound", "Toggle sound")}${btn("fullscreen", "Fullscreen")}${btn("art", "Artwork")}
+    ${btn("offline", "Download offline HTML")}${btn("credits", "Image credits")}${btn("help", "Controls")}${btn("home", "Title screen")}</div>`);
+
+        $("windowSize").value = windowSize;
+        $("windowSize").onchange = e => {
+          windowSize = e.target.value;
+          applyPrefs();
+          saveReadingPrefs();
+        };
+        $("size").oninput = e => {
+          size = Number(e.target.value);
+          $("sizeOut").value = size + " px";
+          applyPrefs();
+          saveReadingPrefs();
+        };
+        $("speed").oninput = e => {
+          speed = Number(e.target.value);
+          $("speedOut").value = speed === 0 ? "Instant" : speed + " ms";
+          saveReadingPrefs();
+        };
+      }
+      function download(text, name) {
+        const url = URL.createObjectURL(new Blob([text], { type: "text/html;charset=utf-8" }));
+        const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000)
+      }
+      function fileData(file) {
+        return new Promise((ok, no) => {
+          const r = new FileReader(); r.onload = () => ok(r.result);
+          r.onerror = no; r.readAsDataURL(file)
+        })
+      }
+      function art() {
+        const revealOK = playing && card >= 0;
+        const allowed = Object.values(files).filter(f => f.folder !== "archive" || revealOK);
+        modal("Artwork", `<p>The story works with empty slots. Put PNG files at the paths below, or import PNG, JPEG or WebP images with matching base names. Imported images stay in this tab until you download an embedded copy.</p>
+    <label>Import named images <input type="file" id="pick" accept="image/webp,image/jpeg,image/png" multiple></label>
+    <p class="small" id="importMsg" role="status">Use the finished portrait crops, not the age sheets.</p>
+    ${btn("offline", "Download offline HTML", true)}
+    ${allowed.map(f => `<div class="card"><strong>${esc(f.label)}</strong><br><code>${esc(f.path)}</code><br><small>${esc(f.dimensions)}</small></div>`).join("")}
+    ${revealOK ? "" : "<p class='small'>Three archival slots become visible in the post-class reveal. Use only photographs you have permission to distribute.</p>"}`);
+        $("pick").onchange = async e => {
+          let count = 0; const list = Array.from(e.target.files);
+          try {
+            for (const f of list) {
+              const id = f.name.replace(/\.[^.]+$/, "");
+              if (!allowed.some(x => x.id === id) || !/^image\/(webp|jpeg|png)$/.test(f.type)) continue;
+              embedded[id] = await fileData(f); count++
+            }
+            lastBg = ""; $("actors").replaceChildren(); if (playing) render(true); else { background(bg[0]); mount($("coverArt"), "anna-05") }
+            if ($("importMsg")) $("importMsg").textContent = `Loaded ${count} of ${list.length} files. Download offline HTML to keep them.`;
+          } catch { if ($("importMsg")) $("importMsg").textContent = "An image could not be read. Try importing it again." }
+        }
+      }
+      let exporting = false;
+      async function offline() {
+        if (exporting) return; exporting = true;
+        try {
+          const packed = { ...embedded }; let missing = 0;
+          for (const f of Object.values(files)) {
+            if (packed[f.id]) continue;
+            try {
+              const r = await fetch(f.path);
+              if (!r.ok) throw Error(); const b = await r.blob();
+              if (!/^image\/(png|jpeg|webp)$/.test(b.type)) throw Error();
+              packed[f.id] = await fileData(b)
+            } catch { missing++ }
+          }
+          const doc = new DOMParser().parseFromString(original, "text/html");
+          doc.getElementById("embedded").textContent = JSON.stringify(packed).replace(/</g, "\\u003c");
+          download("<!DOCTYPE html>\n" + doc.documentElement.outerHTML, "the-girl-next-door-offline.html");
+          modal("Offline copy downloaded", `<p>${Object.keys(packed).length} images embedded; ${missing} slots use placeholders when no artwork is available.</p>
+      <p class="small">If your browser blocks local file reads, import the images through Artwork before exporting. The downloaded game starts at the title; your playthrough is stored separately in this browser.</p>`)
+        } finally { exporting = false }
+      }
+      function credits() {
+        modal("Image credits", `<p>Anna, Ruth, Lotte, their dialogue and the playable scenes are fictionalised. Generated illustrations are not archival photographs. Missing illustrations appear as labelled placeholders.</p>
+    ${playing && card >= 0 ? archive.map(c => `<article class="card"><h3>${c.title}</h3><p>${esc(c.caption)}</p>${links(c)}</article>`).join("") :
+            "<p>Historical photograph credits appear with the three stories after a post-class playthrough.</p>"}`)
+      }
+      function log() {
+        modal("Your story record", route.slice(0, pos + 1).map(n => `<div class="card"><span class="eyebrow">${esc(n.key ? "Decision " + (n.d + 1) : person(n))}</span>
+    <p>${esc(n.text)}</p>${n.key && answers[n.d] !== undefined ? `<strong>Chosen:</strong> ${esc(decisions[n.key][1][answers[n.d]])}` : ""}</div>`).join(""));
+        $("body").scrollTop = $("body").scrollHeight
+      }
+      function help() {
+        modal("How to play", `<p>Click the dialogue or press Space to reveal a line, then continue. Use a choice button or keys 1–3 to decide. There is no score or “correct” ending.</p>
+    <p>Use Back / Next, the arrow keys or the mouse wheel to review. At a recorded choice, <strong>Revise this decision</strong> removes that decision and everything after it.</p>
+    <p>Hover, focus or tap an underlined word for its meaning. Tap elsewhere or press Escape to dismiss. Words opens a searchable English / Traditional Chinese glossary.</p>
+    <p>Auto pauses at teacher notes, timeline cards and decisions. Save / Load uses a manual slot; Continue uses automatic progress.</p>
+    <p class="small">Space / Enter / →: continue · ←: back · 1–3: choose · G: words · B: brief · H: log · A: auto · S: save · L: load · M: sound · F: fullscreen</p>`)
+      }
+      let audio, master, sound = false, musicTimer = 0, musicStep = 0;
+      function pulse() {
+        if (!sound || document.hidden) return;
+        const notes = [196, 246.94, 293.66, 220, 196, 164.81], o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+        o.frequency.value = notes[musicStep++ % notes.length]; g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(.045, t + .12); g.gain.exponentialRampToValueAtTime(.0001, t + 2.6);
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + 2.7); o.onended = () => { o.disconnect(); g.disconnect() }
+      }
+      async function toggleSound() {
+        try {
+          if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); master = audio.createGain(); master.connect(audio.destination) }
+          await audio.resume(); sound = !sound; master.gain.value = sound ? .65 : 0; clearInterval(musicTimer);
+          if (sound) { pulse(); musicTimer = setInterval(pulse, 2900) }
+          $("soundBtn").textContent = "Sound " + (sound ? "on" : "off"); $("soundBtn").setAttribute("aria-pressed", String(sound))
+        } catch { notify("Audio is unavailable in this browser.") }
+      }
+      async function full() {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen()
+        } catch { notify("Fullscreen is unavailable in this browser.") }
+      }
+      const actions = {
+        home, classroom: () => start("classroom"), replay: () => start("replay"), resume: () => restore("auto"),
+        advance, next, back, revise, words, settings, help, credits, art, offline, log, close,
+        fullscreen: full, sound: toggleSound, auto: () => setAuto(!auto),
+        save: () => notify(save("manual") ? "Your route and place are saved." : "Browser storage is unavailable."),
+        load: () => restore("manual"),
+        brief: () => modal("Anna’s brief", `<article class="card"><div class="eyebrow">Berlin · 1932–1943</div>
+    <h3>Through Anna’s eyes</h3><p>Anna is the only daughter of a Berlin family. Ruth lives next door. Lotte is their kindergarten friend.</p>
+    <p>Choose what Anna says or does. She does not control other people’s decisions or the actions of the Nazi authorities.</p>
+    <p class="small">${mode === "classroom" ? "Give pairs about 15 seconds to discuss each choice, then take a show of hands. Stop at the ending." : "Finish your own route, then read all three historical stories before completing the two-question reflection."}</p></article>`),
+        reveal: () => { if (mode === "replay" && cur()?.kind === "end") { card = 0; render(true) } },
+        archiveNext: () => { if (card >= 0 && card < 3) { card++; render(true) } },
+        print: async () => { if (card !== 3) return; try { if (document.fullscreenElement) await document.exitFullscreen() } catch { } window.print() },
+        downloadSheet: () => {
+          if (card !== 3) return;
+          download(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>The Girl Next Door — reflection</title>
+      <style>body{max-width:180mm;margin:12mm auto;padding:0 6mm;font:11pt/1.45 Georgia}h2{font-size:20pt}
+      h3{font-size:13pt}.rule{height:7mm;border-bottom:1px solid #888}@page{size:A4;margin:16mm}@media print{body{margin:0;padding:0}}</style>
+      <body>${worksheet()}</body></html>`, "the-girl-next-door-reflection.html")
+        }
+      };
+      document.addEventListener("click", e => {
+        const w = e.target.closest("[data-word]"); if (w) { tip(w, true); return } hideTip();
+        const ch = e.target.closest("[data-choice]"); if (ch) { if (!ch.disabled) choose(+ch.dataset.choice); return }
+        const b = e.target.closest("[data-do]"); if (b) { if (!b.disabled) actions[b.dataset.do]?.(); return }
+        if (e.target.closest("#dialogue")) advance()
+      });
+      document.addEventListener("pointerover", e => { const w = e.target.closest(".term"); if (w && e.pointerType !== "touch") tip(w) });
+      document.addEventListener("pointerout", e => { if (!pinned && e.target.closest(".term")) hideTip() });
+      document.addEventListener("focusin", e => { const w = e.target.closest(".term"); if (w) tip(w); else hideTip() });
+      window.addEventListener("resize", hideTip);
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && !$("tip").hidden) { hideTip(); e.preventDefault(); return }
+        if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || $("modal").open || e.target.closest("input,textarea,select")) return;
+        if (e.target.closest("button,a") && [" ", "Enter"].includes(e.key)) return;
+        const k = e.key.toLowerCase(), map = { m: toggleSound, f: full };
+        if (playing) Object.assign(map, {
+          " ": advance, enter: advance, arrowright: advance, arrowleft: back,
+          "1": () => choose(0), "2": () => choose(1), "3": () => choose(2), g: words, b: actions.brief, h: log,
+          a: actions.auto, s: actions.save, l: actions.load
+        });
+        if (map[k]) { e.preventDefault(); map[k]() }
+      });
+      let wheelAt = 0, delta = 0;
+      $("game").addEventListener("wheel", e => {
+        if (!playing || $("modal").open || e.ctrlKey) return;
+        const el = e.target.closest("#panelBody,#text");
+        if (el && el.scrollHeight > el.clientHeight + 2) return;
+        e.preventDefault(); if (performance.now() - wheelAt < 400) return;
+        if (Math.sign(delta) !== Math.sign(e.deltaY)) delta = 0;
+        delta += e.deltaY * (e.deltaMode ? 16 : 1); if (Math.abs(delta) < 32) return;
+        wheelAt = performance.now(); delta < 0 ? back() : next(); delta = 0
+      }, { passive: false });
+      document.addEventListener("visibilitychange", () => {
+        clearTimeout(timer); if (master) master.gain.value = sound && !document.hidden ? .65 : 0;
+        if (document.hidden && typing) finish(); if (!document.hidden) queue()
+      });
+      window.addEventListener("pagehide", () => { if (playing) save("auto") });
+      /* ---------- Classroom reading edition ---------- */
+
+      const root = document.documentElement;
+      let language = read("storyLanguage");
+      if (!["en", "zh", "both"].includes(language)) language = "en";
+
+      const classroomCSS = `
+:root{
+  --cjk:"Noto Sans TC","Microsoft JhengHei","PingFang HK",sans-serif;
+}
+#storyLanguage{
+  width:100%;padding:10px;background:#152019;color:var(--paper);
+  border:1px solid var(--line);font:16px/1.5 var(--cjk);
+}
+#text .read-stack{display:grid;align-items:start}
+#text .measure,#text .ink{grid-area:1/1;min-width:0}
+#text .measure{visibility:hidden;pointer-events:none;user-select:none}
+.read-line{display:block}
+.read-line[lang="zh-Hant"]{
+  font-family:var(--cjk);font-style:normal;line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.read-line+.read-line{border-top:1px solid #c9aa7055;margin-top:.3em;padding-top:.3em}
+.key-event,#dialogue .key-event,#dialogue .key-event .term{
+  color:#ffaaa1;font-weight:bold;font-style:normal;
+  text-decoration:underline;text-decoration-thickness:.09em;
+  text-underline-offset:.16em;
+}
+:root[data-story-language="both"] #dialogue{
+  left:3.5%;right:3.5%;
+}
+:root[data-story-language="both"] #dialogue #text{
+  min-height:min(6em,36dvh);max-height:44dvh;
+}
+:root[data-dialogue-window="projector"] #dialogue #text,
+:root[data-dialogue-window="projector"] #panelBody .story-copy,
+:root[data-dialogue-window="projector"] #panelBody .choice{
+  font-size:max(32px,var(--dialog-size));
+}
+:root[data-dialogue-window="projector"][data-story-language="both"] #dialogue #text{
+  min-height:min(7em,42dvh);max-height:50dvh;
+}
+#panelBody .story-copy,#panelBody .choice{font-size:var(--dialog-size)}
+.choice .option-copy{min-width:0}
+#historyPhoto{
+  position:absolute;z-index:1;margin:0;left:20%;right:20%;
+  top:max(145px,18dvh);bottom:calc(80px + 28dvh + 110px);
+  text-align:center;pointer-events:none;
+}
+#historyPhoto img{height:100%;max-width:100%;object-fit:contain}
+:root[data-story-language="both"] #historyPhoto{bottom:calc(80px + 44dvh + 110px)}
+#historyPhoto[hidden]{display:none}
+#scenery.history-backdrop{background:#262820}
+#scenery.history-backdrop>*{visibility:hidden}
+@media(max-height:600px){
+  #historyPhoto{top:95px}
+  :root[data-story-language="both"] #dialogue #text{
+    min-height:min(4em,32dvh);max-height:40dvh;
+  }
+}
+`;
+      const extraStyle = document.createElement("style");
+      extraStyle.textContent = classroomCSS;
+      document.head.append(extraStyle);
+
+      const histId = asset("1933-hitler-chancellor", "history",
+        "Historical photograph · Hitler’s appointment as Chancellor, 1933",
+        "Use a verified, licensed photograph; preserve its original proportions");
+      const photo = document.createElement("figure");
+      photo.id = "historyPhoto"; photo.hidden = true;
+      const histImg = new Image();
+      histImg.alt = "Historical photograph relating to Hitler’s appointment as Chancellor in 1933";
+      photo.append(histImg); $("game").append(photo);
+      let photoSrc = "";
+      function updatePhoto(show) {
+        $("scenery").classList.toggle("history-backdrop", show);
+        photo.hidden = !show;
+        if (!show) return;
+        const src = embedded[histId] || files[histId].path;
+        if (photoSrc !== src) {
+          photoSrc = src; histImg.hidden = true;
+          histImg.onload = () => { histImg.hidden = false };
+          histImg.onerror = () => { histImg.hidden = true };
+          histImg.src = src;
+        }
+      }
+
+      /* Each English opening below identifies one original story line.
+         Longer matches take priority. The English script remains the source
+         of truth for routes and saves. */
+      const translationRows = `
+A courtyard between|兩幢住宅之間有個小院子。兩個女孩各執跳繩的一端，另一個等着跳進去。
+My name is Anna.|我叫安娜，今年五歲。爸爸以前每星期工作五天，現在有些星期只有兩天有工開。今早，他在我的鞋裏墊了一塊硬紙板，因為鞋底穿了個洞。他說，這樣可以撐到發薪那天。
+Ruth lives next door.|露絲住在隔壁。我們是同年出生的。每天早上，我們一起走去幼稚園。我們就是在那裏認識洛蒂的。
+Anna, your turn|安娜，輪到你跳了。
+Hold it lower|拿低一點！我的鞋老是掉下來。
+Then take it off|那就脫下來吧。我幫你數。
+Ruth and Lotte are Jewish|露絲和洛蒂都是猶太人，我們家不是。今天早上，我們只為一件事爭論：我到底跳了六下，還是七下？
+Many German families|經濟大蕭條期間，許多德國家庭生活艱難。納粹卻把德國的困境怪罪於猶太人，拿他們當替罪羊。留意希特拉在1933年上台後，這三個女孩的生活有甚麼改變。
+Hitler was appointed|1933年1月30日，希特拉獲任命為德國總理。4月，納粹發起抵制猶太人商店的行動。一項新法例亦迫使許多猶太裔公務員離職，當中包括教師。這些反猶政策在《紐倫堡法案》頒布前已經開始。
+The Nuremberg Laws took|《紐倫堡法案》剝奪了猶太人作為完整公民的權利。有些猶太家庭已在德國生活了好幾代，如今，非猶太鄰居仍然享有的權利，他們卻失去了。
+Ruth’s father runs|露絲的爸爸生意做得不錯。她的父母已儲夠錢離開德國，住在外國的姨母也答應讓他們一家暫住。我在樓梯上找到露絲，她正把我們的跳繩一圈圈捲起來。
+How long are you|你要去多久？
+Mama says|媽媽說，我會在那邊上學。她連我的冬天大衣也收拾好了。
+What do you say to Ruth|你會對露絲說甚麼？
+Please ask them to stay|你求求他們留下來吧。我不想你走。
+I wish you could stay|我真希望你能留下來。到了那邊，你會寫信給我嗎？
+I don’t want to leave|我也不想離開你。可是爸爸說，要趁我們還能走的時候走。
+She sits down beside|她在我旁邊坐下來。我們坐了一會兒，誰也沒有起來。
+Write your address|你把地址寫給我吧。去你家怎麼走，我當然知道，可是我從沒試過把你家的地址寫在信封上。
+I fetch a pencil|我去拿鉛筆。
+On Saturday, Ruth|星期六，露絲一家走了。星期一，我自己上學，沒有再敲她家的門。
+What could Anna decide|八歲的安娜能決定甚麼？她能決定自己要說甚麼，卻不能決定露絲一家是否離開。也不是每個家庭都像露絲一家，有錢離開，在外國又有落腳點。
+During the Night|在「水晶之夜」，猶太人的商店和猶太會堂遭到襲擊。有猶太人被殺，數以千計的人被捕。
+In Berlin, Jewish people|在柏林，年滿六歲的猶太人在公眾場所必須佩戴黃色星章。當局亦開始從柏林強制驅逐猶太人。
+I hardly see Lotte|現在我很少見到洛蒂。我們已經有好幾年不准在同一所學校讀書了。
+One evening, Father opens|一天晚上，爸爸打開門。樓梯平台站着兩兄弟。爸爸認識他們一家。他看見他們，一點也不驚訝，倒像是很害怕。
+Our parents have been|我們的父母被帶走了。你說過我們可以來這裏的。
+I know what I promised|我記得自己答應過甚麼。可是這幢樓裏有兩個人替蓋世太保做事。我們每天都在樓梯上跟他們擦身而過。
+The Gestapo were|蓋世太保是納粹德國的秘密警察。爸爸擔心的不只是有人說閒話。他相信，有權拘捕鄰居的人，就住在自己這幢樓裏。
+Father still has|爸爸的手還扶着門。兩兄弟都沒動。我還來得及說句話。
+What do you ask Father|你希望爸爸怎樣做？
+You promised them|你答應過給他們地方住的。讓他們住下來吧，我們把他們藏起來。
+Let them come in|讓他們進來吃頓飯吧。就算不能留宿，也別讓他們餓着肚子走。
+Say nothing. Let Father|甚麼也不說，讓爸爸回答。
+Father looks at Mother|爸爸望着媽媽。媽媽從櫃裏拿出兩張毯子。爸爸終於讓開了。
+Come in, both|你們倆都進來吧。可以住下來。
+The next morning|第二天早上，兩兄弟還在。一星期後，他們也還在。吃晚飯時，媽媽把以往三個人的飯菜分成五份。漸漸地，再沒有人問要擺多少副碗碟了。
+It’s an ordinary Tuesday|這是個平常的星期二。媽媽在削薯仔皮，我在擺碗碟。
+There’s a knock|有人敲門，爸爸走去應門。站在樓梯平台上的，其中一人正是爸爸提醒我們要小心的那個鄰居。
+Gestapo. We’ve had|蓋世太保。我們接到舉報，說有一對兄弟住在這個地址。
+The men come inside|那些人走進來，搜查屋子，找到了兩兄弟。爸爸正要開口，警官卻叫他去拿大衣，然後轉向媽媽。
+Who agreed to take|是誰答應收留他們的？
+Mother sets down|媽媽放下手裏的薯仔。我記得第一晚在門口，爸爸聽見的是誰的聲音。是我的。
+Do you tell the officer|你會告訴警官，是你求爸爸讓兩兄弟留下來的嗎？
+I asked him to let|是我求他讓他們留下來的。
+Stay silent.|保持沉默。
+Father says my name|爸爸叫了我一聲，但我的話已經說出口了。警官把我的話記下來，叫我也去拿大衣。我開了口，他卻沒有放走爸爸和兩兄弟。他們把我們帶下樓時，媽媽仍站在敞開的門口。
+I told them they could|是我告訴他們可以住下來的。
+The officer takes Father and the brothers away. Mother and I|警官帶走了爸爸和兩兄弟，桌旁只剩下我和媽媽。過了很久，我才告訴她，那時我想說甚麼。
+I know. I was there|我知道。那天你求我們把門打開時，我也在場。
+Father puts two more|爸爸在桌上多放了兩個碗。兩兄弟跟我們一起吃飯，但飯後爸爸告訴他們，他們不能留下過夜。我收拾碗時，還是不知道他們今晚會在哪裏睡。
+Father tells the brothers|爸爸告訴兩兄弟，他們不能留下來。他們走後，爸爸到廚房坐下。
+When I promised their father|當初我答應他們爸爸的時候，我是真心的。
+I want to ask what|我想問他，當初他以為兩兄弟真的來到門口時，會發生甚麼事。可我沒有問。
+I’m walking home|我正走在回家的路上，迎面走來一個人。我們都還沒開口，我就認出了她。
+Lotte?|洛蒂？
+Anna! I nearly|安娜！我差點就這樣走過去了。
+Once, I saw|從前我幾乎天天都見到她。現在，我連她住在哪裏也不知道。我問她是不是還住在舊居。
+No. My parents|不是了。我的父母被帶走了。我不能再回去。
+I nearly say|我差點就說：「跟我回家吧。」然後我想起去年在我家門口發生的事。
+I know Father will|我知道爸爸肯在飯桌上多擺一副碗碟。可是，我也記得收拾那兩個碗時的情景。洛蒂需要的，是吃過晚飯後還能留下來的地方。
+Last time, I waited|上次，我等爸爸回答。現在爸爸不在這裏，洛蒂正等着我回答。
+Do you offer Lotte|你會邀請洛蒂到你家住嗎？
+Come home with me|跟我回家吧。我想你住在我們家。
+I hope you find|洛蒂，我希望你找到安全的地方。我實在太害怕了，不敢帶你回家。
+Lotte walks beside|洛蒂走在我身旁。
+Do they know I’m coming|他們知道我要來嗎？
+I tell her they don’t|我告訴她，他們還不知道。爸爸打開門時，我鼓起勇氣，把心裏真正想說的話說清楚。
+This is Lotte|這是洛蒂。我們以前一起上幼稚園。我請她來住下，不只是來吃晚飯。
+Mother remembers her|媽媽認得她。
+You used to count|以前安娜跳繩，都是你替她數的。
+She opens the door wider|媽媽把門再推開一點。爸爸越過我們的肩膀，往樓梯平台望了一眼，然後讓開，讓洛蒂進來。
+That night, Lotte|那一晚，洛蒂睡在我們家。
+Lotte nods|洛蒂點點頭。離開前，她問我有沒有露絲的消息。有那麼一刻，我們又在談起大家都記得的那個女孩。接着洛蒂說，她該繼續走了。
+I walk home alone|我獨自回家。我祝她平安，但她今晚睡在哪裏，仍然沒有着落。
+The officer takes Anna|警官把安娜、爸爸和兩兄弟帶下樓。媽媽站在敞開的門口。
+The officer takes Father and the brothers away. Anna|警官帶走爸爸和兩兄弟，只剩安娜和媽媽坐在桌旁。
+Mother opens the door wider|媽媽把門推開，爸爸讓到一旁。那一晚，洛蒂睡在安娜家。
+Anna walks home alone|安娜獨自回家。洛蒂仍要為今晚找一個落腳點。
+Remember Ruth packing|還記得露絲說媽媽替她收拾了冬天大衣嗎？弗羅因德一家的道別並不一樣。1938年11月的反猶暴行後，伊利沙伯和魯道夫把三名子女送往英格蘭，夫婦倆卻要留在德國。1941年，伊利沙伯被迫勞動。同年稍後，夫婦倆逃往古巴。直到1946年，一家人才在美國團聚。樓梯上的對話是虛構的，這個家庭經歷的分離卻是真實的。
+After their parents were deported|1943年，父母被強制驅逐後，羅爾夫和阿爾弗雷德兩兄弟在柏林躲藏。「無聲英雄」紀念館記載，一位認識他們母親的女士擔心自己的孩子，不敢親自收留羅爾夫，卻帶他去見瑪麗·布爾德。瑪麗先收留了羅爾夫，後來又收留了阿爾弗雷德和他們的朋友阿圖爾·福爾丹斯基。她把自己微薄的配給口糧分給他們，又到市場撿拾被丟棄的蔬菜。戰後，兩兄弟一直與她保持聯絡，也得以反過來幫助她。安娜的爸爸，以及安娜家被搜查的情節，都是虛構的。
+Walking through Berlin|伊利沙伯·雅科比（暱稱莉洛）走在柏林街頭時，聽到有人叫她。那是她在學校認識的伊娃·卡西勒。伊利沙伯的父母已被帶走，她連一個可以安全過夜的地方也沒有。伊娃約她當晚到家裏來，說媽媽也許幫得上忙。伊娃的母親漢娜·索切克答應了。伊利沙伯以莉澤洛特·萊曼的名字在她們家生活了兩年多。照片裏的兩人是在幾十年後合照的，並不是在街上重逢的那一天。
+Elisabeth and Rudolf Freund with|約1937年，伊利沙伯與魯道夫·弗羅因德夫婦和三名子女中的兩位——烏爾蘇拉和魯道夫。攝影：U. Goebel，私人收藏。
+Marie Burde in Rolf|1945年5月以後，瑪麗·布爾德在羅爾夫·約瑟夫的住所。來源：私人收藏，由「無聲英雄」紀念館提供資料。
+Elisabeth Joseph, née Jacoby|伊利沙伯·約瑟夫（原姓雅科比）與伊娃·卡西勒，1995年攝於柏林。來源：國際拉烏爾·瓦倫貝格基金會。
+`.trim().split("\n").map(row => row.split("|"))
+        .sort((a, b) => b[0].length - a[0].length);
+
+      const labels = {
+        "Anna": "安娜", "Ruth": "露絲", "Lotte": "洛蒂", "Father": "爸爸", "Mother": "媽媽",
+        "Officer": "警官", "Older brother": "哥哥", "Teacher": "教師", "Teacher pause": "教師旁白",
+        "Decision": "抉擇", "Ending": "結局", "The courtyard": "小院子",
+        "Historical context": "歷史背景", "Anti-Jewish policies": "反猶政策",
+        "The November pogrom": "十一月反猶暴行", "The compulsory badge": "強制佩戴星章",
+        "Scene 1 · Three girls in a courtyard": "第一幕 · 小院子裏的三個女孩",
+        "Scene 2 · Ruth’s last afternoon": "第二幕 · 露絲離開前的最後一個下午",
+        "As the years pass": "歲月流逝",
+        "Scene 3 · A promise at the door": "第三幕 · 門前的承諾",
+        "Scene 4A · The knock": "第四幕甲 · 敲門聲",
+        "Scene 4B · Someone calls your name": "第四幕乙 · 有人叫你的名字",
+        "The knock": "敲門聲", "Someone calls your name": "有人叫你的名字",
+        "The suitcase": "行李箱", "The doorway": "門口", "The street": "街頭",
+        "Classroom demonstration": "課堂示範", "Post-class replay": "課後重玩",
+        "Berlin, 1932 · Age 5": "柏林，1932年 · 五歲",
+        "Berlin, autumn 1935 · Age 8": "柏林，1935年秋 · 八歲",
+        "Berlin · 1933": "柏林 · 1933年",
+        "Berlin · 9–10 November 1938": "柏林 · 1938年11月9至10日",
+        "Berlin · 1941": "柏林 · 1941年",
+        "Berlin, 1942 · Age 15": "柏林，1942年 · 十五歲",
+        "Berlin, 1943 · Age 16": "柏林，1943年 · 十六歲",
+        "Post-class replay · Historical record": "課後重玩 · 歷史記錄",
+        "The people behind the story": "故事背後的真實人物",
+        "Your three decisions": "你的三次抉擇",
+        "Discuss in pairs for about 15 seconds, then vote.": "兩人一組，討論約十五秒，然後投票。",
+        "Choose the response you want Anna to make.": "選擇你希望安娜作出的回應。",
+        "At eight, Anna could choose what to say. She could not decide whether Ruth’s family left.": "八歲的安娜可以選擇說甚麼，卻不能決定露絲一家是否離開。",
+        "At eight, Anna could choose what to say. At fifteen or sixteen, what could she change—and what was still beyond her control?": "八歲時，安娜可以選擇自己說甚麼。到了十五、十六歲，她能改變甚麼？甚麼仍然不是她所能決定的？",
+        "Stop the classroom demonstration here. The historical stories follow the student’s own post-class playthrough.": "課堂示範到此為止。學生在課後完成自己的路線後，便可閱讀真人故事。",
+        "The Girl Next Door": "隔壁的女孩",
+        "At five, Anna knows exactly where to find her friends. Ruth lives next door. Lotte is waiting in the courtyard with the rope.": "五歲的安娜總知道去哪裏找朋友。露絲就住在隔壁，洛蒂則拿着跳繩，在院子裏等她。"
+      };
+      function zh(t) {
+        return labels[t] ?? translationRows.find(([start]) => t.startsWith(start))?.[1] ?? t;
+      }
+      function short(en, z = zh(en)) {
+        return language === "en" ? en : language === "zh" ? z : en + " · " + z;
+      }
+      function lines(en, z = zh(en)) {
+        return language === "en" ? [["en", en]] :
+          language === "zh" ? [["zh-Hant", z]] : [["en", en], ["zh-Hant", z]];
+      }
+      function eventMarkup(text, lang, decorate = true) {
+        const keys = /(Hitler was appointed Chancellor|anti-Jewish policies|Nuremberg Laws|Night of Broken Glass|希特拉獲任命為德國總理|反猶政策|《紐倫堡法案》|水晶之夜)/gi;
+        return text.split(keys).map((part, i) => {
+          const html = decorate && lang === "en" ? marked(part) : esc(part);
+          return i % 2 ? `<strong class="key-event">${html}</strong>` : html;
+        }).join("");
+      }
+      function blockText(en, z = zh(en), events = false) {
+        return lines(en, z).map(([lang, t]) => `<span class="read-line" lang="${lang}">${events ? eventMarkup(t, lang) : esc(t)}</span>`).join("");
+      }
+      function storyPrefs() {
+        root.dataset.storyLanguage = language;
+        $("title").querySelector(".intro").innerHTML = blockText(
+          "At five, Anna knows exactly where to find her friends. Ruth lives next door. Lotte is waiting in the courtyard with the rope.");
+        $("title").querySelector("h1").innerHTML = language === "en" ?
+          "The Girl<br><em>Next Door.</em>" : language === "zh" ? "隔壁的女孩" :
+            'The Girl<br><em>Next Door.</em><span lang="zh-Hant" style="display:block;font-size:.46em;margin-top:.4em">隔壁的女孩</span>';
+      }
+      const baseSettings = settings;
+      settings = function () {
+        baseSettings();
+        $("body").insertAdjacentHTML("afterbegin", `
+    <label for="storyLanguage"><strong>Story language · 故事語言</strong></label>
+    <select id="storyLanguage">
+      <option value="en">English</option>
+      <option value="zh">繁體中文</option>
+      <option value="both">English + 繁體中文 · English first</option>
+    </select>`);
+        const select = $("storyLanguage");
+        select.value = language;
+        function sample() {
+          $("readingSample").innerHTML = blockText(
+            "On Monday, I walk to school without knocking on her door.",
+            "星期一，我自己上學，沒有再敲她家的門。");
+        }
+        sample();
+        select.onchange = () => {
+          language = select.value; store("storyLanguage", language); storyPrefs();
+          if (playing) render(true);
+          sample();
+        };
+      };
+      actions.settings = settings;
+
+      /* Reserve the final line geometry invisibly. Only the ink layer is ever
+         revealed. Do not put the complete visible line on screen and erase it. */
+      let writeGeneration = 0;
+      function readParts() { return lines(cur().text) }
+      function inkHTML(parts) {
+        return parts.map(([lang, t]) => `<span class="read-line" lang="${lang}">${eventMarkup(t, lang)}</span>`).join("");
+      }
+      finish = function () {
+        ++writeGeneration; cancelAnimationFrame(raf); typing = false;
+        const parts = readParts();
+        $("text").innerHTML = inkHTML(parts);
+        $("advance").textContent = short("Continue ▸", "繼續 ▸");
+        queue();
+      };
+      write = function (instant) {
+        const token = ++writeGeneration;
+        cancelAnimationFrame(raf);
+        const parts = readParts(), box = $("text");
+        $("live").textContent = $("speaker").textContent + "。" + parts.map(x => x[1]).join("\n");
+        box.scrollTop = 0;
+        if (instant || speed === 0) { finish(); return }
+        box.innerHTML = `<span class="read-stack">
+    <span class="measure" aria-hidden="true" inert>${inkHTML(parts)}</span>
+    <span class="ink">${parts.map(([lang]) => `<span class="read-line" lang="${lang}"></span>`).join("")}</span>
+  </span>`;
+        const targets = [...box.querySelector(".ink").children];
+        const total = parts.reduce((sum, p) => sum + p[1].length, 0);
+        typing = true; $("advance").textContent = short("Reveal line ▸", "顯示整句 ▸");
+        const begin = performance.now();
+        function tick(now) {
+          if (token !== writeGeneration || !typing) return;
+          let left = Math.max(0, Math.floor((now - begin) / speed));
+          if (left >= total) { finish(); return }
+          parts.forEach(([, t], i) => {
+            const visible = t.slice(0, Math.max(0, left));
+            if (targets[i].textContent !== visible) targets[i].textContent = visible;
+            left -= t.length;
+          });
+          raf = requestAnimationFrame(tick);
+        }
+        raf = requestAnimationFrame(tick);
+      };
+
+      /* A compact, route-specific worksheet. This style is shared by preview,
+         print and the standalone HTML download. */
+      const sheetCSS = `
+.sheet,.sheet h2,.sheet h3,.sheet p,.sheet table,.sheet th,.sheet td{
+  font: bold 12pt/1.3 "Times New Roman",Times,serif;color:#111;
+}
+.sheet{background:white;padding:5mm}
+.sheet .schoolhead{text-align:center;line-height:1.45}
+.sheet .schoolhead div{margin:0}
+.sheet .identity{
+  display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  font-weight:normal;margin:5mm 0;
+}
+.sheet h3{margin:4mm 0 2mm}
+.sheet .route-tag{margin:0 0 2mm}
+.sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
+.sheet th,.sheet td{border:1px solid #444;padding:2mm;vertical-align:top}
+.sheet .ending{padding:2mm;border:1px solid #444;margin:3mm 0}
+.sheet .rule{height:7mm;border-bottom:1px solid #999}
+.sheet .response,.sheet tr,.schoolhead{break-inside:avoid}
+@media print{.sheet{padding:0} .sheet .identity{flex-wrap:nowrap}}
+`;
+      const sheetStyle = document.createElement("style");
+      sheetStyle.textContent = sheetCSS; document.head.append(sheetStyle);
+
+      const journey = {
+        farewell: {
+          situation: "1935: Ruth is packing to leave Germany. Anna meets her on the stairs.",
+          choice: ["Ask Ruth to stay.", "Ask Ruth to write."],
+          result: ["They sit together before saying goodbye. Ruth’s family still leaves.",
+            "Ruth asks for Anna’s address. Her family leaves on Saturday."]
+        },
+        doorway: {
+          situation: "1942: Two brothers ask for the shelter Father promised. Gestapo employees live in the building.",
+          choice: ["Ask Father to shelter them.", "Ask Father to offer a meal.", "Let Father answer."],
+          result: ["The family takes them in and shares its food.",
+            "They eat with the family but must leave that evening.",
+            "Father turns them away. Anna does not know where they will go."]
+        },
+        knock: {
+          situation: "The Gestapo find the brothers. An officer asks who agreed to shelter them.",
+          choice: ["Tell the officer it was my request.", "Stay silent."],
+          result: ["Anna is taken away with Father and the brothers.",
+            "Father takes responsibility. Anna remains with Mother."]
+        },
+        street: {
+          situation: "1943: Anna meets Lotte in the street. Her parents have been taken away; she cannot go home.",
+          choice: ["Invite Lotte to stay.", "Wish Lotte well without offering shelter."],
+          result: ["Anna’s parents let Lotte stay the night.",
+            "Anna walks home alone. Lotte still needs shelter."]
+        }
+      };
+      worksheet = function () {
+        const taken = route.filter(n => n.key && answers[n.d] !== undefined);
+        const routeCode = taken.map(n => (n.d + 1) + String.fromCharCode(65 + answers[n.d])).join(" – ");
+        const rows = taken.map(n => {
+          const j = journey[n.key], i = answers[n.d];
+          return `<tr><td>${n.d + 1}. ${esc(j.situation)}</td>
+      <td>${esc(j.choice[i])}</td><td>${esc(j.result[i])}</td></tr>`;
+        }).join("");
+        const qs = [
+          "Looking back at your three decisions as Anna, which was the hardest for you to make, and why?",
+          "Which of the three real stories inspired or surprised you the most? Why?"
+        ];
+        return `<article class="sheet" lang="en">
+    <div class="schoolhead"><div>Kowloon True Light School</div>
+      <div>S3 History</div><div>The Girl Next Door</div></div>
+    <div class="identity"><span>Name: __________________</span>
+      <span>Class: ________ ( &nbsp; &nbsp; )</span><span>Date: ______________</span></div>
+    <h3>My decision-making journey</h3>
+    <p class="route-tag">Role: Anna &nbsp; | &nbsp; Route: ${routeCode}</p>
+    <table><colgroup><col style="width:39%"><col style="width:26%"><col style="width:35%"></colgroup>
+      <thead><tr><th>Situation</th><th>What I chose</th><th>What happened next</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    <p class="ending">My ending: ${esc(endText(answers))}</p>
+    ${qs.map((q, i) => `<section class="response"><h3>${i + 1}. ${q}</h3>
+      ${'<div class="rule"></div>'.repeat(3)}</section>`).join("")}
+  </article>`;
+      };
+      actions.downloadSheet = () => {
+        if (card !== 3) return;
+        download(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+    <title>The Girl Next Door — consolidation worksheet</title>
+    <style>*{box-sizing:border-box}body{max-width:178mm;margin:10mm auto}
+    @page{size:A4 portrait;margin:16mm}@media print{body{margin:0;max-width:none}}
+    ${sheetCSS}</style></head><body>${worksheet()}</body></html>`,
+          "the-girl-next-door-worksheet.html");
+      };
+
+      /* Translate material outside the dialogue window without changing route
+         IDs, choice indexes, artwork filenames, or the original source links. */
+      function translatedRecord() {
+        return `<ol>${route.filter(n => n.key && answers[n.d] !== undefined).map(n =>
+          `<li>${blockText(decisions[n.key][1][answers[n.d]])}</li>`).join("")}</ol>`;
+      }
+      const baseRender = render;
+      render = function (instant = false) {
+        baseRender(instant);
+        const n = cur(), p = $("panelBody");
+        updatePhoto(card < 0 && !!n.eventPhoto);
+        $("chapter").textContent = card >= 0 ? short("Post-class replay · Historical record") :
+          short(modeName(mode)) + " · " + short(n.chapter);
+        $("where").textContent = card >= 0 ? short("The people behind the story") : short(n.date);
+        if (card < 0 && !["end", "choice"].includes(n.kind)) {
+          const who = n.kind === "pause" ? "Teacher pause" : person(n);
+          $("speaker").textContent = short(who);
+          $("speaker").classList.toggle("key-event", !!n.eventPhoto);
+          $("live").textContent = short(who) + ": " + readParts().map(x => x[1]).join("\n");
+        } else if (card < 0 && n.kind === "choice") {
+          p.querySelector("h2").innerHTML = blockText(n.text);
+          const note = p.querySelector("p.small");
+          note.textContent = short(note.textContent);
+          p.querySelectorAll("[data-choice]").forEach((el, i) => {
+            const letter = el.querySelector("small");
+            const body = document.createElement("span"); body.className = "option-copy";
+            body.innerHTML = blockText(decisions[n.key][1][i]);
+            el.replaceChildren(letter, body);
+          });
+        } else if (card < 0 && n.kind === "end") {
+          const h = p.querySelector("h2"); h.textContent = short(h.textContent);
+          const paras = [...p.querySelectorAll("p")];
+          paras.forEach(el => {
+            el.innerHTML = blockText(el.textContent); el.classList.add("story-copy");
+          });
+          p.querySelector(".record").innerHTML = `<strong>${short("Your three decisions")}</strong>${translatedRecord()}`;
+        } else if (card >= 0 && card < 3) {
+          const c = archive[card];
+          p.querySelector("h2").textContent = short(c.title);
+          p.querySelector("figcaption").innerHTML = blockText(c.caption);
+          const copy = p.querySelector("figure+p");
+          copy.className = "story-copy"; copy.innerHTML = blockText(c.text, zh(c.text), true);
+        }
+      };
+      actions.log = () => {
+        modal("Story log · 故事記錄", route.slice(0, pos + 1).map(n => `
+    <article class="card"><strong>${esc(short(n.key ? "Decision" : person(n)))}</strong>
+      <p>${blockText(n.text)}</p>${n.key && answers[n.d] !== undefined ?
+            `<p>✓ ${blockText(decisions[n.key][1][answers[n.d]])}</p>` : ""}
+    </article>`).join(""));
+        $("body").scrollTop = $("body").scrollHeight;
+      };
+      const baseHome = home;
+      home = function () { baseHome(); updatePhoto(false); storyPrefs() };
+      actions.home = home;
+
+      /* Migrate the position in older saves: one new node was inserted before
+         the first 1935 line. The choices themselves have not changed. */
+      for (const slot of ["auto", "manual"]) {
+        const v = read(slot);
+        if (!v || v.edition1933 || !Array.isArray(v.answers) || !Number.isInteger(v.pos)) continue;
+        const inserted = makeStory([]).findIndex(n => n.eventPhoto);
+        if (inserted >= 0 && v.pos >= inserted) v.pos++;
+        v.edition1933 = true; store(slot, v);
+      }
+      save = function (slot) {
+        return playing && store(slot, { mode, answers: [...answers], pos, card, edition1933: true });
+      };
+
+      /* ===== Revised classroom and worksheet edition ===== */
+
+      /* 1. Keep the existing branches and decisions, but remove the teacher
+         interruptions. Reuse the historical cards rather than adding screens. */
+      const previousStoryBuilder = makeStory;
+
+      const revisedHistory = {
+        h1933: {
+          en: "The rise of Hitler changed life for Jewish families in Germany. Hitler became Chancellor on 30 January 1933. In April, the Nazis organised a boycott of Jewish-owned shops, and a new law forced many Jewish teachers and other civil servants out of their jobs.",
+          zh: "希特拉上台後，德國猶太家庭的生活開始改變。1933年1月30日，希特拉出任德國總理。4月，納粹發起抵制猶太人商店的行動。一項新法例亦迫使許多猶太教師和其他公務員離職。",
+          term: "The rise of Hitler"
+        },
+        h1935: {
+          en: "One Nuremberg Law, the Reich Citizenship Law of 1935, denied Jewish people full citizenship. Ruth’s family had lived in Germany for generations. Under the new law, they no longer had the same rights as their neighbours.",
+          zh: "1935年頒布的《紐倫堡法案》中，其中一項是《帝國公民法》。它剝奪了猶太人的完整公民權。露絲一家已在德國生活了好幾代，如今卻不再享有與鄰居相同的權利。",
+          term: "Nuremberg Law"
+        },
+        h1938: {
+          en: "On 9–10 November 1938, during the Night of Broken Glass, attackers smashed Jewish shop windows and set synagogues on fire. Jewish people were killed, and thousands were arrested.",
+          zh: "1938年11月9日至10日的「水晶之夜」，施襲者打碎猶太人商店的櫥窗，並縱火焚燒猶太會堂。有猶太人被殺，亦有數以千計的人被捕。",
+          term: "Night of Broken Glass"
+        }
+      };
+
+      const annaGoodbye =
+        "I could tell Ruth I wanted her to stay. I couldn’t make that happen. On the stairs this morning, I still stopped outside her door.";
+
+      for (const item of Object.values(revisedHistory)) {
+        labels[item.en] = item.zh;
+      }
+      labels[annaGoodbye] =
+        "我可以告訴露絲，我想她留下來。可是我沒辦法讓她留下。今早走下樓梯時，我還是在她家門前停了下來。";
+
+      function revisedNode(n) {
+        if (n.kind === "pause") {
+          if (n.text.startsWith("The Nuremberg Laws took")) {
+            return {
+              ...n, kind: "timeline", who: "Historical context", cast: [],
+              text: revisedHistory.h1935.en, redPhrase: revisedHistory.h1935.term
+            };
+          }
+          if (n.text.startsWith("What could Anna decide")) {
+            return {
+              ...n, kind: "line", who: "anna-08", cast: [null, "anna-08"],
+              text: annaGoodbye
+            };
+          }
+          return null;
+        }
+        if (n.eventPhoto) {
+          return {
+            ...n, who: "Historical context",
+            text: revisedHistory.h1933.en, redPhrase: revisedHistory.h1933.term
+          };
+        }
+        if (n.kind === "timeline" && n.text.startsWith("During the Night")) {
+          return {
+            ...n, who: "Historical context",
+            text: revisedHistory.h1938.en, redPhrase: revisedHistory.h1938.term
+          };
+        }
+        if (n.kind === "line" && n.who === "The courtyard") {
+          // Start with Anna rather than a separate narrator describing the picture.
+          return null;
+        }
+        return n;
+      }
+
+      makeStory = function (a) {
+        return previousStoryBuilder(a).map(revisedNode).filter(Boolean);
+      };
+
+      /* Move existing saves to their corresponding lines in the shorter story.
+         If a save was on a deleted interruption, continue at the next line. */
+      for (const slot of ["auto", "manual"]) {
+        const v = read(slot);
+        if (!v || v.classroomRevision === 2 || !Array.isArray(v.answers) ||
+          !Number.isInteger(v.pos)) continue;
+        try {
+          const oldRoute = previousStoryBuilder(v.answers);
+          if (!oldRoute[v.pos]) continue;
+          let index = v.pos;
+          while (index < oldRoute.length && !revisedNode(oldRoute[index])) index++;
+          v.pos = oldRoute.slice(0, index).filter(n => revisedNode(n)).length;
+          v.pos = Math.min(v.pos, makeStory(v.answers).length - 1);
+          v.classroomRevision = 2;
+          store(slot, v);
+        } catch {
+          // An invalid old save is still checked by the game's normal validator.
+        }
+      }
+      save = function (slot) {
+        return playing && store(slot, {
+          mode, answers: [...answers], pos, card,
+          edition1933: true, classroomRevision: 2
+        });
+      };
+
+      /* 2. Classroom language is a preference, not a replay setting. */
+      function inClassroom() {
+        return playing && mode === "classroom";
+      }
+      function displayLanguage() {
+        return inClassroom() ? language : "en";
+      }
+      short = function (en, z = zh(en)) {
+        const lang = displayLanguage();
+        return lang === "en" ? en : lang === "zh" ? z : en + " · " + z;
+      };
+      lines = function (en, z = zh(en)) {
+        const lang = displayLanguage();
+        if (lang === "en") return [["en", en]];
+        if (lang === "zh") return [["zh-Hant", z]];
+        return [["en", en], ["zh-Hant", z]];
+      };
+
+      storyPrefs = function () {
+        root.dataset.storyLanguage = displayLanguage();
+        $("title").querySelector("h1").innerHTML = "The Girl<br><em>Next Door.</em>";
+        $("title").querySelector(".intro").textContent =
+          "At five, Anna knows exactly where to find her friends. Ruth lives next door. Lotte is waiting in the courtyard with the rope.";
+      };
+
+      settings = function () {
+        baseSettings();
+        const sample = $("readingSample");
+        const en = "On Monday, I walk to school without knocking on her door.";
+        const cn = "星期一上學時，我經過她家門口，沒有再敲門。";
+
+        if (playing && mode === "replay") {
+          sample.textContent = en;
+          $("body").insertAdjacentHTML("afterbegin",
+            '<p class="small">Post-class replay is in English.</p>');
+          return;
+        }
+
+        $("body").insertAdjacentHTML("afterbegin", `
+    <label for="storyLanguage"><strong>Classroom demonstration language</strong></label>
+    <select id="storyLanguage">
+      <option value="en">English</option>
+      <option value="zh">繁體中文</option>
+      <option value="both">English + 繁體中文 · simultaneous subtitles</option>
+    </select>`);
+
+        const select = $("storyLanguage");
+        select.value = language;
+        function preview() {
+          const samples = language === "en" ? [["en", en]]
+            : language === "zh" ? [["zh-Hant", cn]] : [["en", en], ["zh-Hant", cn]];
+          sample.innerHTML = samples.map(([l, t]) =>
+            `<span class="read-line" lang="${l}">${esc(t)}</span>`).join("");
+        }
+        select.onchange = () => {
+          language = select.value;
+          store("storyLanguage", language);
+          storyPrefs();
+          if (playing) render(true);
+          preview();
+        };
+        preview();
+      };
+      actions.settings = settings;
+
+      /* Replay's optional word help is also English only. */
+      const classroomWords = words;
+      words = function () {
+        if (!playing || mode !== "replay") return classroomWords();
+        modal("Word help", `
+    <div class="row">${btn("currentWords", "This scene")}${btn("allWords", "All words")}</div>
+    <label>Search words or meanings<input type="search" id="search"></label>
+    <div id="wordList"></div>`);
+        let all = false;
+        function list() {
+          const q = $("search").value.toLowerCase();
+          $("wordList").innerHTML = glossary
+            .filter(([w, , d]) =>
+              (all || sceneText().toLowerCase().includes(w.toLowerCase())) &&
+              (w + " " + d).toLowerCase().includes(q))
+            .map(([w, , d]) =>
+              `<article class="card"><strong>${esc(w)}</strong><p>${esc(d)}</p></article>`)
+            .join("") || "<p>No matching words. Try All words.</p>";
+        }
+        $("body").querySelector('[data-do="currentWords"]').onclick = () => { all = false; list() };
+        $("body").querySelector('[data-do="allWords"]').onclick = () => { all = true; list() };
+        $("search").oninput = list;
+        list();
+      };
+      actions.words = words;
+
+      const originalTip = tip;
+      tip = function (el, pin = false) {
+        if (pinned && !pin) return;
+        originalTip(el, pin);
+        if (playing && mode === "replay" && !$("tip").hidden) {
+          const [w, , d] = glossary[Number(el.dataset.word)];
+          $("tip").innerHTML = `<strong>${esc(w)}</strong><br>${esc(d)}`;
+        }
+      };
+
+      actions.log = function () {
+        modal(short("Story log", "故事記錄"), route.slice(0, pos + 1).map(n => `
+    <article class="card">
+      <strong>${esc(short(n.key ? "Decision" : person(n)))}</strong>
+      <p>${blockText(n.text)}</p>
+      ${n.key && answers[n.d] !== undefined
+            ? `<p>✓ ${blockText(decisions[n.key][1][answers[n.d]])}</p>` : ""}
+    </article>`).join(""));
+        $("body").scrollTop = $("body").scrollHeight;
+      };
+      log = actions.log;
+
+      /* 3. No automatic red keyword matching. Outside the three designated
+         dialogue lines, ordinary glossary words keep their normal appearance. */
+      eventMarkup = function (text, lang) {
+        return lang === "en" ? marked(text) : esc(text);
+      };
+
+      const readingFixStyle = document.createElement("style");
+      readingFixStyle.textContent = `
+  #text .subtitle-track{display:grid;align-items:start}
+  #text .subtitle-track > .reserve,
+  #text .subtitle-track > .visible-copy{
+    grid-area:1/1;min-width:0;overflow-wrap:break-word;
+  }
+  #text .reserve{visibility:hidden;pointer-events:none;user-select:none}
+  #text .event-red{color:#ff8181;font-weight:700;font-style:normal}
+  #text .read-line[lang="zh-Hant"]{line-height:1.55}
+`;
+      document.head.append(readingFixStyle);
+
+      function partsOfLine(text, lang, phrase) {
+        const start = lang === "en" && phrase ? text.indexOf(phrase) : -1;
+        if (start < 0) return [[text, false]];
+        return [
+          [text.slice(0, start), false],
+          [phrase, true],
+          [text.slice(start + phrase.length), false]
+        ].filter(([s]) => s.length);
+      }
+      function completeLine(text, lang, phrase) {
+        return partsOfLine(text, lang, phrase).map(([s, red]) => red
+          ? `<span class="event-red">${esc(s)}</span>`
+          : eventMarkup(s, lang)).join("");
+      }
+
+      finish = function () {
+        ++writeGeneration;
+        cancelAnimationFrame(raf);
+        typing = false;
+        const phrase = cur().redPhrase;
+        $("text").innerHTML = readParts().map(([lang, t]) =>
+          `<span class="read-line" lang="${lang}">${completeLine(t, lang, phrase)}</span>`
+        ).join("");
+        $("advance").textContent = short("Continue ▸", "繼續 ▸");
+        queue();
+      };
+
+      write = function (instant) {
+        const token = ++writeGeneration;
+        cancelAnimationFrame(raf);
+        const box = $("text"), parts = readParts(), phrase = cur().redPhrase;
+        box.replaceChildren();
+        box.scrollTop = 0;
+        if (instant || speed === 0) { finish(); return; }
+
+        // Each language reserves its OWN final height. The Chinese line starts
+        // below the English line and stays there as the English text wraps.
+        const tracks = parts.map(([lang, t]) => {
+          const row = document.createElement("span");
+          row.className = "read-line subtitle-track";
+          row.lang = lang;
+
+          const reserve = document.createElement("span");
+          reserve.className = "reserve";
+          reserve.setAttribute("aria-hidden", "true");
+          reserve.setAttribute("inert", "");
+          reserve.innerHTML = completeLine(t, lang, phrase);
+
+          const ink = document.createElement("span");
+          ink.className = "visible-copy";
+          const segments = partsOfLine(t, lang, phrase).map(([s, red]) => {
+            const span = document.createElement("span");
+            if (red) span.className = "event-red";
+            const node = document.createTextNode("");
+            span.append(node); ink.append(span);
+            return { chars: Array.from(s), node };
+          });
+          row.append(reserve, ink); box.append(row);
+          return { length: Array.from(t).length, segments };
+        });
+
+        const longest = Math.max(1, ...tracks.map(t => t.length));
+        const delay = speed;
+        const begin = performance.now();
+        typing = true;
+        $("advance").textContent = short("Reveal line ▸", "顯示整句 ▸");
+
+        function tick(now) {
+          if (!typing || token !== writeGeneration) return;
+          const steps = Math.max(0, Math.floor((now - begin) / delay));
+          if (steps >= longest) { finish(); return; }
+
+          // Both subtitles get their first character on the same tick.
+          // Both reach the end together rather than typing one after the other.
+          for (const track of tracks) {
+            let count = steps === 0 ? 0 :
+              Math.min(track.length, Math.ceil(steps * track.length / longest));
+            for (const part of track.segments) {
+              const n = Math.min(Math.max(count, 0), part.chars.length);
+              const visible = part.chars.slice(0, n).join("");
+              if (part.node.data !== visible) part.node.data = visible;
+              count -= n;
+            }
+          }
+          raf = requestAnimationFrame(tick);
+        }
+        raf = requestAnimationFrame(tick);
+      };
+
+      /* 4. The worksheet. Print and standalone download use the SAME HTML
+         and stylesheet. Unused vertical space goes to the answer lines. */
+      const worksheetTitle =
+        "Anti-Semitism in Nazi Germany – the persecution of Jews and the Holocaust";
+
+      const newSheetCSS = `
+  @page {size:A4 portrait;margin:12mm 13mm}
+  .sheet,.sheet *{box-sizing:border-box}
+  .sheet{
+    color-scheme:light;background:white;color:#111;
+    font:normal 12pt/1.3 "Times New Roman",Times,serif;
+    width:100%;max-width:184mm;min-height:272mm;margin:0 auto;
+    display:flex;flex-direction:column;padding:0;
+  }
+  .sheet h2,.sheet h3,.sheet p,.sheet table,.sheet th,.sheet td{
+    margin:0;font:inherit;color:inherit;
+  }
+  .sheet .schoolhead{
+    text-align:center;font-weight:700;line-height:1.32;
+    padding:0 0 3mm;border-bottom:1.2pt solid #333;
+  }
+  .sheet .schoolhead .topic{margin:2mm 0 .8mm}
+  .sheet .identity{
+    display:grid;grid-template-columns:1.3fr 1fr 1fr;
+    gap:7mm;align-items:baseline;margin:5mm 0 6mm;font-weight:400;
+  }
+  .sheet .field{display:flex;gap:1.5mm;align-items:baseline;white-space:nowrap}
+  .sheet .fill{flex:1;border-bottom:.6pt solid #444;min-width:5mm}
+  .sheet .journey-head{
+    display:flex;align-items:baseline;justify-content:space-between;
+    gap:3mm;margin:0 0 2.5mm;flex-wrap:wrap;
+  }
+  .sheet h3,.sheet .schoolhead h2,.sheet th{font-weight:700}
+  .sheet .journey-head p{font-weight:400}
+  .sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .sheet th,.sheet td{
+    border:.6pt solid #777;padding:2.4mm 2.8mm;vertical-align:top;
+    text-align:left;line-height:1.28;
+  }
+  .sheet th{border-bottom:1pt solid #444}
+  .sheet td{font-weight:400}
+  .sheet .ending{
+    border:0;border-left:2pt solid #555;padding:1mm 0 1mm 3mm;
+    margin:3mm 0 5mm;font-weight:400;
+  }
+  .sheet .responses{flex:1;display:flex;flex-direction:column;gap:5mm}
+  .sheet .response{flex:1;display:flex;flex-direction:column;break-inside:avoid}
+  .sheet .question{font-weight:400;margin:0 0 1mm}
+  .sheet .answer-space{flex:1;display:flex;flex-direction:column}
+  .sheet .answer-line{flex:1;min-height:6.5mm;border-bottom:.5pt solid #888}
+  .sheet tr,.sheet .schoolhead{break-inside:avoid}
+  @media screen{
+    #panelBody:has(.sheet){width:min(940px,100%)}
+    #panelBody .sheet{padding:8mm;max-width:200mm;margin:4mm auto}
+  }
+  /* Give all four heading lines the same spacing. No rule below the title. */
+  .sheet .schoolhead{
+    display:grid;
+    gap:0.6mm;
+    line-height:1.25;
+    padding:0;
+    border:0;
+  }
+  .sheet .schoolhead > div,
+  .sheet .schoolhead .topic{
+    margin:0;
+    padding:0;
+    line-height:inherit;
+  }
+  .sheet .identity{margin:5mm 0}
+
+  /* Keep writing lines at a fixed distance instead of stretching to fill A4. */
+  .sheet .responses{
+    flex:none;
+    display:grid;
+    gap:5mm;
+  }
+  .sheet .response,
+  .sheet .answer-space{
+    display:block;
+  }
+  .sheet .question{margin:0 0 0.8mm}
+  .sheet .answer-line{
+    height:8mm;
+    min-height:0;
+    border-bottom:0.5pt solid #888;
+  }
+
+  @media print{
+    html,body{margin:0!important;padding:0!important;height:auto!important}
+    .sheet{width:100%;max-width:none;margin:0;padding:0;min-height:0}
+  }
+`;
+      sheetStyle.textContent = newSheetCSS;
+
+      /* While dialogue is visible, dragging must not select the text, portraits,
+         or header. Normal clicks, glossary buttons and scrolling still work. */
+      const dialogueSelectionStyle = document.createElement("style");
+      dialogueSelectionStyle.textContent = `
+  #game:has(#dialogue:not([hidden])),
+  #game:has(#dialogue:not([hidden])) *{
+    -webkit-user-select:none;
+    user-select:none;
+  }
+  #game:has(#dialogue:not([hidden])) img{
+    -webkit-user-drag:none;
+  }
+`;
+      document.head.append(dialogueSelectionStyle);
+
+      worksheet = function () {
+        const taken = route.filter(n => n.key && answers[n.d] !== undefined);
+        const code = taken.map(n =>
+          (n.d + 1) + String.fromCharCode(65 + answers[n.d])).join(" – ");
+        const rows = taken.map(n => {
+          const j = journey[n.key], i = answers[n.d];
+          return `<tr>
+      <td>${n.d + 1}. ${esc(j.situation)}</td>
+      <td>${esc(j.choice[i])}</td><td>${esc(j.result[i])}</td>
+    </tr>`;
+        }).join("");
+        const qs = [
+          "Looking back at your three decisions as Anna, which was the hardest for you to make, and why?",
+          "Which of the three real stories inspired or surprised you the most? Why?"
+        ];
+        return `<article class="sheet" lang="en">
+    <div class="schoolhead">
+      <div>Kowloon True Light School</div>
+      <div>S3 History</div>
+      <h2 class="topic">${esc(worksheetTitle)}</h2>
+      <div>Consolidation Worksheet</div>
+    </div>
+    <div class="identity">
+      <span class="field">Name: <span class="fill"></span></span>
+      <span class="field">Class: <span class="fill"></span> ( &nbsp; &nbsp; )</span>
+      <span class="field">Date: <span class="fill"></span></span>
+    </div>
+    <div class="journey-head">
+      <h3>My decision-making journey</h3>
+      <p>Role: Anna &nbsp; | &nbsp; Route: ${esc(code)}</p>
+    </div>
+    <table>
+      <colgroup><col style="width:39%"><col style="width:26%"><col style="width:35%"></colgroup>
+      <thead><tr><th scope="col">Situation</th><th scope="col">What I chose</th>
+        <th scope="col">What happened next</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p class="ending"><strong>My ending:</strong> ${esc(endText(answers))}</p>
+    <div class="responses">${qs.map((q, i) => `
+      <section class="response">
+        <p class="question">${i + 1}. ${esc(q)}</p>
+        <div class="answer-space" aria-hidden="true">
+${'<div class="answer-line"></div>'.repeat(5)}
+        </div>
+      </section>`).join("")}</div>
+  </article>`;
+      };
+
+      actions.downloadSheet = function () {
+        if (card !== 3) return;
+        download(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(worksheetTitle)} — Consolidation Worksheet</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:white}
+  @media screen{body{padding:12mm 5mm}}
+  ${newSheetCSS}
+</style></head><body>${worksheet()}</body></html>`,
+          "anti-semitism-in-nazi-germany-consolidation-worksheet.html");
+      };
+
+      /* 5. Apply the effective language before every render, including Load
+         and Continue. Remove the old red styling from the speaker label. */
+      const renderBeforeRevision = render;
+      render = function (instant = false) {
+        root.dataset.storyLanguage = displayLanguage();
+        renderBeforeRevision(instant);
+        $("speaker").classList.remove("key-event");
+        if (card >= 0 && card < 3) {
+          const tag = $("panelBody").querySelector(".eyebrow");
+          if (tag) tag.textContent = `Historical story ${card + 1} of 3`;
+          if (card === 2) {
+            const b = $("panelBody").querySelector('[data-do="archiveNext"]');
+            if (b) b.textContent = "Open my consolidation worksheet →";
+          }
+        } else if (card === 3) {
+          const h = $("panelBody").querySelector("h2");
+          if (h) h.textContent = "Consolidation Worksheet";
+        } else if (card < 0 && cur().kind === "end" && mode === "classroom") {
+          // End on the story and decision record; the teacher leads discussion.
+          $("panelBody").querySelectorAll(".record ~ p").forEach(el => el.remove());
+        }
+      };
+
+      /* Keep Help consistent with the shorter story and English-only replay. */
+      const beforeRevisionHelp = help;
+      help = function () {
+        beforeRevisionHelp();
+        for (const p of $("body").querySelectorAll("p")) {
+          if (p.textContent.startsWith("Auto pauses"))
+            p.textContent = "Auto pauses at historical cards and decisions. Save / Load uses a manual slot; Continue uses automatic progress.";
+          if (playing && mode === "replay" && p.textContent.startsWith("Hover, focus"))
+            p.textContent = "Hover, focus or tap an underlined word for its English definition. Tap elsewhere or press Escape to dismiss. Words opens the searchable glossary.";
+        }
+      };
+actions.help = help;
+
+      /* =====================================================================
+         VISUAL POLISH EDITION
+         Bigger labels · year cards · entrances · shocked reactions ·
+         step-by-step real stories
+         ===================================================================== */
+
+      let cinematic = read("cinematic");
+      if (typeof cinematic !== "boolean") cinematic = true;
+      const fxOn = () => cinematic && !reduce;
+
+      const polishStyle = document.createElement("style");
+      polishStyle.textContent = `
+#game #hud{top:88px}
+#game #hud > div:first-child{padding:8px 18px 10px 14px;border-left:3px solid var(--gold);
+  background:linear-gradient(90deg,#0b120ee6,#0b120e99 70%,transparent)}
+#game #chapter{font-size:clamp(13px,1.15vw,18px);letter-spacing:.12em;color:#e8c991}
+#game #where{font-size:clamp(22px,2.4vw,38px);line-height:1.15;margin-top:4px;color:#f6ecd6}
+#game #where .yr{color:#ffd68f;font-weight:bold}
+#game #count{font-size:clamp(12px,1vw,16px);padding:9px 14px}
+#game header button,#game nav button{font-size:clamp(12px,1vw,15px)}
+#game nav button{padding:9px 11px}
+#game .brand small{font-size:11px}
+#game .keyhint{font-size:13px}
+#game #advance{font:bold clamp(13px,1.05vw,17px) "Trebuchet MS",Arial,sans-serif;letter-spacing:.08em}
+#game #dialogue .foot .small{font-size:clamp(12px,.95vw,15px)}
+#game .choice small{font-size:17px}
+#game #panelBody .eyebrow{font-size:14px}
+#tip{font-size:16px}
+.fx-toggle input{width:auto;margin-right:8px;accent-color:var(--gold)}
+
+#game #dialogue{padding-top:calc(var(--vn-pad) + 14px)}
+#game #dialogue:before{display:none}
+#game #dialogue #speaker{position:absolute;top:0;left:clamp(14px,2.2vw,34px);transform:translateY(-58%);
+  margin:0;display:flex;align-items:baseline;gap:.55em;white-space:nowrap;max-width:calc(100% - 28px);overflow:hidden;
+  font:bold max(22px,calc(var(--dialog-size) * .95))/1.1 Georgia,"Times New Roman",serif;
+  letter-spacing:.02em;text-transform:none;color:#f2d498;padding:.32em .95em .38em;
+  background:linear-gradient(180deg,#25392d,#142119);border:1px solid #d4b77d;box-shadow:0 6px 20px #000a}
+#game #dialogue #speaker .age{font:bold .6em "Trebuchet MS",Arial,sans-serif;letter-spacing:.14em;
+  text-transform:uppercase;color:#d5c7a5}
+#game #dialogue #text{margin-top:.35em}
+#game #dialogue.timeline #speaker{font-family:"Trebuchet MS",Arial,sans-serif;text-transform:uppercase;
+  letter-spacing:.1em;font-size:max(18px,calc(var(--dialog-size) * .8));color:#ffdca8;
+  background:linear-gradient(180deg,#4a3320,#2a1d12);border-color:#e3ad6e}
+#game #dialogue[data-who^="ruth"] #speaker{color:#bcd8f5;border-color:#7fa6cf}
+#game #dialogue[data-who^="lotte"] #speaker{color:#f5c6d8;border-color:#c987a2}
+#game #dialogue[data-who="father"] #speaker{color:#d3e2b0;border-color:#93a86b}
+#game #dialogue[data-who="mother"] #speaker{color:#f0d2b0;border-color:#c39a6d}
+#game #dialogue[data-who="brothers-pair"] #speaker{color:#dccbf0;border-color:#9b86ba}
+#game #dialogue[data-who="officer"] #speaker{color:#ff9d90;border-color:#b0443a;
+  background:linear-gradient(180deg,#3a1714,#1c0b09)}
+#game #dialogue[data-who="narrator"] #speaker{color:#efe2c4;border-color:#bca77a;
+  background:linear-gradient(180deg,#3a3222,#1f1a11)}
+#game #dialogue.archive-story{background:linear-gradient(115deg,#1d1912fa,#242018f7);border-color:#bca77a99}
+
+#game #dialogue.arrive{animation:dlgIn .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes dlgIn{from{opacity:0;translate:0 22px}to{opacity:1;translate:0 0}}
+#game #dialogue.fx-urgent{animation:urgent .8s ease-out}
+@keyframes urgent{0%{border-color:#ff7a6a;box-shadow:0 0 0 3px #ff7a6a66,0 12px 50px #0008}}
+#game.interlude-on #dialogue,#game.interlude-on #actors,
+#game.interlude-on #historyPhoto,#game.interlude-on #storyPhoto{visibility:hidden}
+
+#scenery img{scale:1.04}
+.actor .mount{transform-origin:50% 100%}
+.actor.enter-slide.left .mount{animation:enterL .75s cubic-bezier(.2,.8,.2,1) both}
+.actor.enter-slide.right .mount{animation:enterR .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes enterL{from{opacity:0;transform:translateX(-16%)}to{opacity:1;transform:none}}
+@keyframes enterR{from{opacity:0;transform:translateX(16%)}to{opacity:1;transform:none}}
+.actor.enter-skip .mount{animation:enterSkip .85s ease-out both}
+@keyframes enterSkip{0%{opacity:0;transform:translateY(14%) scale(.95)}50%{opacity:1;transform:translateY(-5%)}
+  72%{transform:translateY(1.5%)}100%{opacity:1;transform:none}}
+.actor.enter-shadow .mount{animation:enterShadow 1.9s ease-out both}
+@keyframes enterShadow{0%{opacity:0;filter:brightness(0) blur(4px);transform:scale(.97)}
+  40%{opacity:1;filter:brightness(.15) blur(1px)}100%{opacity:1;filter:none;transform:none}}
+.actor.enter-menace .mount{animation:enterMenace .6s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes enterMenace{0%{opacity:0;transform:translateY(-6%) scale(1.14);filter:brightness(2.4) contrast(1.4)}
+  60%{opacity:1;filter:brightness(.7)}100%{opacity:1;transform:none;filter:none}}
+.actor.enter-recognise .mount{animation:enterRecognise 1.7s ease-out both}
+@keyframes enterRecognise{0%{opacity:0;filter:blur(16px) saturate(.2)}50%{opacity:.85;filter:blur(5px) saturate(.6)}
+  100%{opacity:1;filter:none}}
+.actor.enter-fade .mount{animation:enterFade .35s both}
+@keyframes enterFade{from{opacity:0}to{opacity:1}}
+
+.actor.fx-jolt{animation:fxJolt .65s cubic-bezier(.2,.9,.3,1)}
+@keyframes fxJolt{0%{translate:0 0}15%{translate:0 -8%}30%{translate:0 -5.5%}50%{translate:0 0}
+  62%{translate:-1.2% 0}74%{translate:1.2% 0}86%{translate:-.6% 0}100%{translate:0 0}}
+.actor.fx-hop{animation:fxHop .75s ease-out}
+@keyframes fxHop{0%,40%,80%,100%{translate:0 0}20%{translate:0 -6%}60%{translate:0 -3.5%}}
+.actor.fx-tremble{animation:fxTremble .9s linear}
+@keyframes fxTremble{0%,100%{translate:0 0}10%,30%,50%,70%,90%{translate:-.7% 0}20%,40%,60%,80%{translate:.7% 0}}
+.actor.fx-tense{animation:fxTense 1s ease-in-out}
+@keyframes fxTense{0%,100%{translate:0 0;scale:1}25%{translate:0 -1%;scale:1.025}
+  45%{translate:.5% -1%;scale:1.025}65%{translate:-.5% -1%;scale:1.02}}
+.actor.left.fx-lunge{animation:fxLungeL .6s cubic-bezier(.3,1.5,.5,1)}
+.actor.right.fx-lunge{animation:fxLungeR .6s cubic-bezier(.3,1.5,.5,1)}
+@keyframes fxLungeL{0%,100%{translate:0 0;scale:1}35%{translate:7% -1%;scale:1.08}}
+@keyframes fxLungeR{0%,100%{translate:0 0;scale:1}35%{translate:-7% -1%;scale:1.08}}
+.actor.left.fx-step{animation:fxStepL .9s ease-in-out}
+.actor.right.fx-step{animation:fxStepR .9s ease-in-out}
+@keyframes fxStepL{0%,100%{translate:0 0}40%,60%{translate:3.5% -1%}}
+@keyframes fxStepR{0%,100%{translate:0 0}40%,60%{translate:-3.5% -1%}}
+.actor.fx-recoil{animation:fxRecoil .75s ease-out}
+@keyframes fxRecoil{0%,100%{translate:0 0;scale:1}25%{translate:0 4%;scale:.97}}
+.actor.fx-slump{animation:fxSlump 1.7s ease-in-out}
+@keyframes fxSlump{0%,100%{translate:0 0;rotate:0deg}35%,70%{translate:0 3%;rotate:-1deg}}
+.actor.fx-heartbeat{animation:fxBeat 1.4s ease-in-out}
+@keyframes fxBeat{0%,30%,60%,100%{scale:1}15%,45%{scale:1.035}}
+.actor.fx-nod{animation:fxNod .7s ease-in-out}
+@keyframes fxNod{0%,60%,100%{translate:0 0}30%{translate:0 2%}75%{translate:0 1%}}
+
+#fxFlash{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:#000}
+#fxFlash.dark{animation:flashDark .7s ease-out}
+@keyframes flashDark{0%{opacity:0}15%{opacity:.5}100%{opacity:0}}
+#game.fx-shake #scenery,#game.fx-shake #actors,#game.fx-shake #historyPhoto{animation:shake .55s}
+@keyframes shake{0%,100%{translate:0 0}15%{translate:-12px 5px}30%{translate:10px -6px}
+  45%{translate:-8px 3px}60%{translate:6px -2px}80%{translate:-3px 1px}}
+#game.fx-knock #scenery,#game.fx-knock #actors{animation:knock .25s}
+@keyframes knock{0%,100%{translate:0 0}30%{translate:0 5px}60%{translate:0 -2px}}
+
+#interlude{position:absolute;inset:0;z-index:12;display:grid;place-items:center;text-align:center;padding:5%;
+  background:radial-gradient(ellipse at 50% 46%,#1b2720f0,#060a08fc 72%);opacity:0;pointer-events:none;
+  transition:opacity .55s ease;cursor:pointer;overflow:hidden}
+#interlude.show{opacity:1;pointer-events:auto}
+#interlude.major{background:radial-gradient(ellipse at 50% 46%,#2c1714f2,#060303fd 72%)}
+#interlude.glass{background:radial-gradient(ellipse at 50% 46%,#36140ff2,#050202fd 72%)}
+#interlude.archive{background:radial-gradient(ellipse at 50% 46%,#2e281bf2,#0a0805fd 72%)}
+#interlude .il-inner{position:relative;max-width:92vw}
+#interlude .il-kicker{font:bold clamp(14px,1.4vw,21px) "Trebuchet MS",Arial,sans-serif;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--gold);animation:ilUp .8s .15s both}
+#interlude .il-year{font-family:Georgia,"Times New Roman",serif;font-size:min(17vw,32vh,250px);line-height:1;
+  letter-spacing:-.03em;color:#f5ead0;text-shadow:0 8px 50px #000;font-variant-numeric:tabular-nums;
+  margin-top:.08em;animation:ilYear 1.1s cubic-bezier(.2,.8,.2,1) both}
+#interlude .il-title{font-family:Georgia,serif;font-size:clamp(44px,7vw,110px);line-height:1.05;
+  letter-spacing:-.03em;color:#f5ead0;margin-top:.15em;animation:ilYear 1s cubic-bezier(.2,.8,.2,1) both}
+#interlude .il-rule{height:2px;width:0;margin:18px auto;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:ilRule 1s .45s forwards}
+#interlude .il-place{font-family:Georgia,serif;font-size:clamp(20px,2.4vw,36px);color:#ece1c8;animation:ilUp .8s .65s both}
+#interlude .il-gap{font-family:Georgia,serif;font-style:italic;font-size:clamp(17px,1.8vw,26px);color:#c9cbb9;
+  margin-top:8px;animation:ilUp .8s .95s both}
+#interlude .il-event{margin-top:26px;font-family:Georgia,serif;font-weight:bold;font-size:clamp(24px,3.3vw,50px);
+  color:#ff8d80;text-shadow:0 0 30px #ff3b2a55;animation:ilEvent 1.1s 1.15s both}
+#interlude .il-skip{position:absolute;left:0;right:0;bottom:30px;font:12px "Trebuchet MS",Arial,sans-serif;
+  letter-spacing:.16em;text-transform:uppercase;color:#b5b9a9aa;animation:ilUp .6s 1.4s both}
+#interlude .il-flash{position:absolute;inset:0;background:#ff4a30;opacity:0;pointer-events:none}
+#interlude .il-cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#interlude.glass .il-cracks{display:block}
+#interlude.glass .il-cracks path{fill:none;stroke:#f6ece0d0;stroke-width:1.6;stroke-dasharray:1;
+  stroke-dashoffset:1;animation:crack .45s 1.1s forwards}
+#interlude.glass .il-flash{animation:redFlash 1.2s 1.1s}
+#interlude.glass .il-inner{animation:ilShake .6s 1.1s}
+@keyframes ilUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes ilYear{from{opacity:0;transform:scale(1.22);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+@keyframes ilRule{to{width:min(360px,60vw)}}
+@keyframes ilEvent{0%{opacity:0;transform:scale(.88);letter-spacing:.32em}100%{opacity:1;transform:none;letter-spacing:.01em}}
+@keyframes crack{to{stroke-dashoffset:0}}
+@keyframes redFlash{0%{opacity:0}8%{opacity:.5}100%{opacity:0}}
+@keyframes ilShake{0%,100%{translate:0 0}12%{translate:-14px 6px}25%{translate:12px -7px}
+  40%{translate:-9px 4px}55%{translate:6px -3px}75%{translate:-3px 1px}}
+
+#storyPhoto{position:absolute;z-index:2;margin:0;left:6%;right:6%;top:max(150px,19dvh);
+  bottom:calc(79px + var(--vn-text-limit) + 92px);display:flex;flex-direction:column;align-items:center;
+  gap:10px;pointer-events:none}
+#storyPhoto[hidden]{display:none}
+#storyPhoto .sp-frame{position:relative;flex:1;min-height:60px;width:100%}
+#storyPhoto img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;
+  padding:10px 10px 14px;background:#efe6d2;box-shadow:0 22px 60px #000c;rotate:-1deg}
+#storyPhoto .sp-missing{position:absolute;inset:0;margin:auto;width:min(520px,100%);display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
+  border:1px dashed #c9aa70aa;background:#1a1710cc;color:#e9dfc6;padding:12px}
+#storyPhoto .sp-missing b{font:normal clamp(18px,2vw,28px) Georgia,serif}
+#storyPhoto .sp-missing code{font:12px/1.4 monospace;color:#e2d6b8}
+#storyPhoto figcaption{font:clamp(13px,1vw,16px)/1.5 "Trebuchet MS",Arial,sans-serif;color:#dcd4c0;
+  text-align:center;max-width:920px;text-shadow:0 1px 4px #000;pointer-events:auto}
+#storyPhoto.develop img,#historyPhoto.develop img{animation:develop 2.3s ease-out both}
+@keyframes develop{0%{opacity:0;filter:sepia(1) brightness(1.9) blur(8px);scale:1.05}
+  35%{opacity:1}100%{opacity:1;filter:none;scale:1}}
+
+@media(max-width:530px){
+  #game #hud{top:70px}
+  #game #chapter{font-size:10px}
+  #game #where{font-size:17px}
+  #game nav button{font-size:11px;padding:7px 5px}
+  #game #dialogue #speaker{font-size:18px}
+  #storyPhoto{top:120px;bottom:calc(100px + var(--vn-text-limit) + 80px)}
+  #storyPhoto figcaption{font-size:11px}
+}
+@media(max-height:550px) and (min-width:531px){
+  #game #hud{top:48px}
+  #game #where{font-size:19px}
+}
+`;
+      document.head.append(polishStyle);
+
+      const flash = document.createElement("div");
+      flash.id = "fxFlash";
+      $("game").append(flash);
+
+      const il = document.createElement("div");
+      il.id = "interlude";
+      il.setAttribute("role", "status");
+      $("game").append(il);
+
+      const storyPhoto = document.createElement("figure");
+      storyPhoto.id = "storyPhoto";
+      storyPhoto.hidden = true;
+      storyPhoto.innerHTML = '<div class="sp-frame"><div class="sp-missing"></div><img alt="" hidden></div><figcaption></figcaption>';
+      $("game").append(storyPhoto);
+
+      function restartClass(el, cls, ms) {
+        if (!el) return;
+        clearTimeout(el["_fx_" + cls]);
+        el.classList.remove(cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+        if (ms) el["_fx_" + cls] = setTimeout(() => el.classList.remove(cls), ms);
+      }
+
+      function sfx(kind) {
+        if (!sound || !audio || !master || document.hidden) return;
+        const t = audio.currentTime;
+        const tone = (f, at, dur, vol, type = "sine", f2 = 0) => {
+          const o = audio.createOscillator(), g = audio.createGain();
+          o.type = type; o.frequency.setValueAtTime(f, t + at);
+          if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + at + dur);
+          g.gain.setValueAtTime(.0001, t + at);
+          g.gain.exponentialRampToValueAtTime(vol, t + at + .015);
+          g.gain.exponentialRampToValueAtTime(.0001, t + at + dur);
+          o.connect(g); g.connect(master); o.start(t + at); o.stop(t + at + dur + .05);
+          o.onended = () => { o.disconnect(); g.disconnect() };
+        };
+        if (kind === "chime") { tone(392, 0, 1.8, .06); tone(587.33, .18, 2, .045) }
+        else if (kind === "thud") tone(95, 0, .7, .32, "sine", 38);
+        else if (kind === "knock") { tone(150, 0, .13, .35, "triangle", 70); tone(150, .32, .13, .35, "triangle", 70) }
+        else if (kind === "glass") {
+          tone(70, 0, .9, .3, "sine", 32);
+          const len = Math.floor(audio.sampleRate * 1.1);
+          const buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+          const src = audio.createBufferSource(), hp = audio.createBiquadFilter(), g = audio.createGain();
+          src.buffer = buf; hp.type = "highpass"; hp.frequency.value = 2600; g.gain.value = .3;
+          src.connect(hp); hp.connect(g); g.connect(master); src.start();
+          src.onended = () => { src.disconnect(); hp.disconnect(); g.disconnect() };
+        }
+      }
+
+      function screenFx(kind) {
+        const g = $("game");
+        if (kind === "shake") { restartClass(g, "fx-shake", 600); sfx("thud") }
+        else if (kind === "thud") { restartClass(g, "fx-shake", 600); restartClass(flash, "dark", 750); sfx("thud") }
+        else if (kind === "knock") {
+          restartClass(g, "fx-knock", 270); sfx("knock");
+          setTimeout(() => restartClass(g, "fx-knock", 270), 320);
+        }
+      }
+
+      /* ---------- Centre-screen year and event cards ---------- */
+      const yearOf = s => { const m = String(s || "").match(/\b(1[89]\d\d)\b/); return m ? Number(m[1]) : 0 };
+      const majorEvents = {
+        1933: { en: "Hitler becomes Chancellor", zh: "希特拉出任德國總理", style: "major" },
+        1935: { en: "The Nuremberg Laws", zh: "《紐倫堡法案》", style: "major" },
+        1938: { en: "The Night of Broken Glass", zh: "水晶之夜", style: "glass" },
+        1941: { en: "The yellow star · Deportations begin", zh: "黃色星章 · 強制驅逐開始", style: "major" }
+      };
+      const CRACKS = [
+        "M560 250 L640 190 L700 175 L790 90 L880 30", "M560 250 L620 280 L720 300 L830 360 L990 400",
+        "M560 250 L540 330 L560 420 L520 520 L540 600", "M560 250 L470 220 L380 240 L260 170 L120 150",
+        "M560 250 L500 300 L420 380 L300 430 L180 560", "M560 250 L580 160 L550 80 L590 0",
+        "M640 190 L660 120 L650 60", "M720 300 L760 240 L840 220", "M420 380 L360 340 L280 330",
+        "M530 240 L555 225 L585 238 L590 262 L565 278 L535 270 Z"
+      ].map(d => `<path pathLength="1" d="${d}"/>`).join("");
+
+      const fx = { busy: false, leaving: false, timer: 0, roll: 0, done: null };
+
+      function rollYear(el, from, to) {
+        if (!from || from === to) { el.textContent = to; return }
+        el.textContent = from;
+        const start = performance.now() + 350, dur = Math.min(1400, 450 + Math.abs(to - from) * 40);
+        const step = now => {
+          const k = Math.min(1, Math.max(0, (now - start) / dur)), e = 1 - Math.pow(1 - k, 3);
+          el.textContent = Math.round(from + (to - from) * e);
+          if (k < 1) fx.roll = requestAnimationFrame(step);
+        };
+        fx.roll = requestAnimationFrame(step);
+      }
+      function cancelInterlude() {
+        clearTimeout(fx.timer); cancelAnimationFrame(fx.roll);
+        fx.busy = false; fx.leaving = false; fx.done = null;
+        il.classList.remove("show"); $("game").classList.remove("interlude-on");
+      }
+      function playInterlude(o, done) {
+        cancelInterlude();
+        fx.busy = true; fx.done = done;
+        ++writeGeneration; cancelAnimationFrame(raf); typing = false;
+        $("text").replaceChildren();
+        $("game").classList.add("interlude-on");
+        il.className = o.style || "";
+        il.innerHTML = `<div class="il-flash"></div>
+          <svg class="il-cracks" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">${CRACKS}</svg>
+          <div class="il-inner">
+            ${o.kicker ? `<div class="il-kicker">${esc(o.kicker)}</div>` : ""}
+            ${o.year ? `<div class="il-year">${o.from || o.year}</div>` : `<div class="il-title">${esc(o.title || "")}</div>`}
+            <div class="il-rule"></div>
+            ${o.place ? `<div class="il-place">${esc(o.place)}</div>` : ""}
+            ${o.gap ? `<div class="il-gap">${esc(o.gap)}</div>` : ""}
+            ${o.event ? `<div class="il-event">${esc(o.event)}</div>` : ""}
+          </div>
+          <div class="il-skip">Click or press Space to continue</div>`;
+        void il.offsetWidth;
+        il.classList.add("show");
+        const y = il.querySelector(".il-year");
+        if (y) rollYear(y, o.from, o.year);
+        if (o.sound) setTimeout(() => { if (fx.busy) sfx(o.sound) }, o.soundAt || 300);
+        fx.timer = setTimeout(endInterlude, o.duration || 2700);
+      }
+      function endInterlude() {
+        if (!fx.busy || fx.leaving) return;
+        fx.leaving = true; clearTimeout(fx.timer);
+        il.classList.remove("show");
+        fx.timer = setTimeout(() => {
+          const d = fx.done;
+          fx.busy = false; fx.leaving = false; fx.done = null;
+          $("game").classList.remove("interlude-on");
+          if (d) d();
+        }, 320);
+      }
+      il.addEventListener("click", e => { e.stopPropagation(); endInterlude() });
+      window.addEventListener("keydown", e => {
+        if (!fx.busy || $("modal").open) return;
+        if ([" ", "Enter", "ArrowRight"].includes(e.key)) {
+          e.preventDefault(); e.stopImmediatePropagation(); endInterlude();
+        }
+      }, true);
+
+      function mainCard(n, prevDate, dateChanged) {
+        if (!dateChanged) {
+          return { style: "", kicker: short(n.date), title: short(n.chapter), duration: 2300, sound: "chime" };
+        }
+        const year = yearOf(n.date), from = yearOf(prevDate), diff = from && year ? year - from : 0;
+        const ev = majorEvents[year];
+        return {
+          style: ev ? ev.style : "",
+          kicker: short(n.chapter), year, from: diff > 0 ? from : 0, place: short(n.date),
+          gap: diff > 0 ? short(`${diff} year${diff > 1 ? "s" : ""} later`, `${diff}年後`) : "",
+          event: ev ? short(ev.en, ev.zh) : "",
+          sound: ev ? (ev.style === "glass" ? "glass" : "thud") : "chime",
+          soundAt: ev ? 1150 : 300,
+          duration: ev ? (ev.style === "glass" ? 4500 : 3900) : prevDate ? 2900 : 3300
+        };
+      }
+
+      /* ---------- Character entrances and reactions ---------- */
+      let newFigs = [], lastFxKey = "";
+      const portraitsBeforeFx = portraits;
+      portraits = function (n) {
+        const before = new Set($("actors").children);
+        portraitsBeforeFx(n);
+        for (const f of $("actors").children) if (!before.has(f)) newFigs.push(f);
+      };
+      const enterMs = { slide: 750, skip: 850, shadow: 1900, menace: 600, recognise: 1700, fade: 350 };
+      function playEntrance(fig, instant) {
+        const id = fig.dataset.id;
+        const kind = instant ? "fade" : id === "officer" ? "menace" : id === "brothers-pair" ? "shadow"
+          : id === "lotte-16" ? "recognise" : /-05$/.test(id) ? "skip" : "slide";
+        for (const k of Object.keys(enterMs)) fig.classList.remove("enter-" + k);
+        restartClass(fig, "enter-" + kind, enterMs[kind] + 80);
+        fig.dataset.enterEnd = performance.now() + enterMs[kind];
+        if (kind === "menace") screenFx("thud");
+      }
+      const fxMs = { jolt: 700, hop: 800, tremble: 950, tense: 1050, lunge: 650, step: 950, recoil: 800, slump: 1750, heartbeat: 1450, nod: 750 };
+      const lineFx = [
+        ["Anna, your turn", { left: "hop" }],
+        ["Hold it lower", { right: "hop" }],
+        ["Then take it off", { left: "hop" }],
+        ["Our parents have been", { left: "tremble", urgent: true }],
+        ["I know what I promised", { left: "tense" }],
+        ["a knock, and Father goes", { screen: "knock", right: "jolt", urgent: true }],
+        ["had a report about two brothers", { right: "jolt", urgent: true }],
+        ["The men come inside", { screen: "shake", right: "tremble", urgent: true }],
+        ["Who agreed to take", { left: "lunge", right: "jolt", urgent: true }],
+        ["Mother sets down the potato", { right: "heartbeat" }],
+        ["I asked him to let them stay", { right: "step", urgent: true }],
+        ["Father says my name", { right: "tremble" }],
+        ["I told them they could stay", { left: "step" }],
+        ["Come in, both of you", { left: "step" }],
+        ["When I promised their father", { left: "slump" }],
+        ["Lotte?", { right: "jolt" }],
+        ["Anna! I nearly", { left: "hop" }],
+        ["No. My parents have been taken away", { left: "tremble", right: "recoil", urgent: true }],
+        ["Do they know I", { left: "tremble" }],
+        ["This is Lotte. We went", { right: "step" }],
+        ["You used to count", { left: "nod" }]
+      ];
+      function runLineFx() {
+        const key = pos + "|" + answers.join(",");
+        if (key === lastFxKey) return;
+        lastFxKey = key;
+        const t = cur().text, hit = lineFx.find(([s]) => t.includes(s));
+        if (!hit) return;
+        const f = hit[1];
+        if (f.screen) screenFx(f.screen);
+        if (f.urgent) restartClass($("dialogue"), "fx-urgent", 850);
+        for (const side of ["left", "right"]) {
+          if (!f[side]) continue;
+          const fig = $("actors").querySelector(".actor." + side);
+          if (!fig) continue;
+          const wait = Math.max(60, (Number(fig.dataset.enterEnd) || 0) - performance.now());
+          setTimeout(() => restartClass(fig, "fx-" + f[side], fxMs[f[side]]), wait);
+        }
+      }
+      function revealExtras(instant, all) {
+        if (!fxOn()) return;
+        const figs = all ? [...$("actors").children] : newFigs;
+        figs.forEach(f => playEntrance(f, instant));
+        if (instant) { lastFxKey = ""; return }
+        runLineFx();
+        if (cur().eventPhoto) restartClass(photo, "develop", 2400);
+      }
+      function decorateHud() {
+        const w = $("where");
+        w.innerHTML = esc(w.textContent).replace(/(1[89]\d\d)/, '<b class="yr">$1</b>');
+      }
+      function decorateSpeaker(n) {
+        const d = $("dialogue");
+        if (d.hidden) return;
+        d.dataset.who = n.kind === "timeline" ? "history" : n.who;
+        const m = (names[n.who] || "").match(/age (\d+)/);
+        if (!m) return;
+        const lang = displayLanguage();
+        const age = lang === "zh" ? m[1] + "歲" : lang === "both" ? `Age ${m[1]} · ${m[1]}歲` : `Age ${m[1]}`;
+        $("speaker").insertAdjacentHTML("beforeend", ` <span class="age">${esc(age)}</span>`);
+      }
+
+      /* ---------- The three real stories, step by step ---------- */
+      const realStories = [
+        {
+          people: "The Freund family", span: "Germany · 1938–1946", photoAt: 1, beats: [
+            { year: 1938, when: "Germany · November 1938", text: "Remember Ruth packing her winter coat? Ruth’s family left Germany together. The Freund family faced a different goodbye." },
+            { text: "After the November pogrom, Elisabeth and Rudolf Freund sent their three children to England." },
+            { text: "Elisabeth and Rudolf stayed behind in Germany, without their children." },
+            { year: 1941, when: "Germany · 1941", text: "In 1941, Elisabeth was subjected to forced labour." },
+            { text: "Later that year, she and Rudolf escaped to Cuba." },
+            { year: 1946, when: "United States · 1946", card: "Reunited", text: "In 1946, the family was reunited in the United States." },
+            { text: "The conversation on the stairs in Anna’s story is invented. The separation was real." }
+          ]
+        },
+        {
+          people: "Marie Burde", span: "Berlin · 1943–1945", photoAt: 2, beats: [
+            { year: 1943, when: "Berlin · 1943", text: "In 1943, Rolf and Alfred Joseph’s parents were deported. The two brothers went into hiding in Berlin." },
+            { text: "A woman who knew their mother was afraid for her own children. She would not shelter Rolf herself." },
+            { text: "Instead, she took him to Marie Burde." },
+            { text: "Marie took Rolf in. Later, she also took in Alfred and their friend Arthur Fordanski." },
+            { text: "She shared her small food ration with them, and collected vegetables that had been thrown away at markets." },
+            { year: 1945, when: "Berlin · after May 1945", card: "After the war", text: "After the war, the brothers kept in touch with Marie and were able to help her in return." },
+            { text: "This is how the Silent Heroes Memorial Center records their story. Anna’s father and the search of Anna’s flat are part of the fictional story." }
+          ]
+        },
+        {
+          people: "Elisabeth Jacoby and Eva Cassirer", span: "Berlin · during the deportations", photoAt: 6, beats: [
+            { when: "Berlin · during the deportations", text: "Elisabeth Jacoby, known as Lilo, was walking through Berlin when she heard someone call her name." },
+            { text: "It was Eva Cassirer, whom she knew from school." },
+            { text: "Elisabeth’s parents had been taken away. She had nowhere safe to spend the night." },
+            { text: "Eva invited her to come to the house that evening. Her mother might be able to help." },
+            { text: "Hannah Sotschek, Eva’s mother, agreed." },
+            { text: "Elisabeth lived in their household for more than two years under the name Liselotte Lehmann." },
+            { year: 1995, when: "Berlin · 1995", card: "Decades later", text: "This photograph shows Elisabeth and Eva together in Berlin in 1995, decades later. It was not taken on the day they met." }
+          ]
+        }
+      ];
+      let beat = 0, beatCard = -9, beatPending = null, archiveDir = 1, lastStoryKey = "";
+      let shownDate = null, shownChapter = null;
+      const whenOf = (s, i) => { let w = s.span; for (let k = 0; k <= i; k++) if (s.beats[k].when) w = s.beats[k].when; return w };
+      const yearAt = (s, i) => { let y = 0; for (let k = 0; k <= i; k++) if (s.beats[k].year) y = s.beats[k].year; return y };
+
+      function showStoryPhoto(c, visible, develop) {
+        if (!visible) { storyPhoto.hidden = true; return }
+        const a = archive[c], img = storyPhoto.querySelector("img"), miss = storyPhoto.querySelector(".sp-missing");
+        const src = embedded[a.id] || files[a.id].path;
+        if (img.dataset.src !== src) {
+          img.dataset.src = src; img.hidden = true; miss.hidden = false;
+          miss.innerHTML = `<span class="eyebrow">Archival photograph goes here</span><b>${esc(a.title)}</b><code>${esc(files[a.id].path)}</code>`;
+          img.alt = a.caption;
+          img.onload = () => { img.hidden = false; miss.hidden = true };
+          img.onerror = () => { img.hidden = true; miss.hidden = false };
+          img.src = src;
+        }
+        storyPhoto.querySelector("figcaption").innerHTML = esc(a.caption) + "<br>" + links(a);
+        storyPhoto.hidden = false;
+        if (develop) restartClass(storyPhoto, "develop", 2400);
+      }
+
+      const readPartsBeforeStories = readParts;
+      readParts = function () {
+        if (card >= 0 && card < 3) return [["en", realStories[card].beats[beat].text]];
+        return readPartsBeforeStories();
+      };
+      const finishBeforeStories = finish;
+      finish = function () {
+        finishBeforeStories();
+        if (card >= 0 && card < 3 && beat === realStories[card].beats.length - 1)
+          $("advance").textContent = card < 2 ? "Next real story ▸" : "Open my worksheet ▸";
+      };
+
+      function renderStoryBeat(dir) {
+        const s = realStories[card], b = s.beats[beat], key = card + ":" + beat;
+        const fresh = key !== lastStoryKey; lastStoryKey = key;
+        $("panel").hidden = true; $("dialogue").hidden = false;
+        $("dialogue").className = "archive-story"; $("dialogue").dataset.who = "narrator";
+        $("speaker").innerHTML = `Narrator <span class="age">Real story ${card + 1} of 3</span>`;
+        $("chapter").textContent = `Post-class replay · Real story ${card + 1} of 3 · ${archive[card].title}`;
+        $("where").textContent = whenOf(s, beat); decorateHud();
+        $("scenery").classList.add("history-backdrop");
+        $("live").textContent = "Narrator: " + b.text;
+        $("progress").firstChild.style.width = ((card + (beat + 1) / s.beats.length) / 3 * 100) + "%";
+        const showPh = beat >= s.photoAt;
+        const develop = fresh && dir > 0 && beat === s.photoAt && fxOn();
+        let cardOpts = null;
+        if (fresh && dir > 0 && fxOn()) {
+          const prev = beat > 0 ? yearAt(s, beat - 1) : 0, diff = prev && b.year ? b.year - prev : 0;
+          if (beat === 0) {
+            cardOpts = { style: "archive", kicker: `Real story ${card + 1} of 3`, title: archive[card].title,
+              place: s.people, gap: s.span, duration: 3000, sound: "chime" };
+          } else if (b.year && b.year !== prev) {
+            cardOpts = { style: "archive", kicker: b.card || s.people, year: b.year, from: diff > 0 ? prev : 0,
+              place: b.when || "", gap: diff > 0 ? `${diff} year${diff > 1 ? "s" : ""} later` : "",
+              duration: 2600, sound: "chime" };
+          }
+        }
+        if (cardOpts) {
+          showStoryPhoto(card, showPh, false);
+          playInterlude(cardOpts, () => {
+            restartClass($("dialogue"), "arrive", 600); write(false);
+            if (develop) showStoryPhoto(card, true, true);
+          });
+        } else {
+          showStoryPhoto(card, showPh, develop);
+          write(!fresh || dir < 0);
+        }
+      }
+
+      /* ---------- Hook everything into the game ---------- */
+      const renderBeforeFx = render;
+      render = function (instant = false) {
+        cancelInterlude();
+        newFigs = [];
+        if (card >= 0 && card < 3) {
+          if (card !== beatCard) {
+            beat = beatPending === "last" ? realStories[card].beats.length - 1 : 0;
+            beatCard = card;
+          }
+        } else beatCard = -9;
+        beatPending = null;
+        const dir = archiveDir; archiveDir = 1;
+        if (card < 0 && pos === 0 && !instant) { shownDate = null; shownChapter = null }
+
+        renderBeforeFx(instant);
+
+        if (card >= 0 && card < 3) { renderStoryBeat(dir); return }
+        storyPhoto.hidden = true; lastStoryKey = "";
+        if (card >= 0) return;
+
+        const n = cur();
+        decorateHud(); decorateSpeaker(n);
+        const prevDate = shownDate, prevChapter = shownChapter;
+        shownDate = n.date; shownChapter = n.chapter;
+        const dateChanged = prevDate !== n.date;
+        const chapterChanged = prevChapter !== n.chapter && /^Scene/.test(n.chapter);
+        if (!$("dialogue").hidden && !instant && fxOn() && (dateChanged || chapterChanged)) {
+          playInterlude(mainCard(n, prevDate, dateChanged), () => {
+            restartClass($("dialogue"), "arrive", 600);
+            if (!$("dialogue").hidden) write(false);
+            revealExtras(false, true);
+          });
+        } else revealExtras(instant, false);
+      };
+
+      const advanceBeforeStories = advance;
+      advance = function () {
+        if (!playing || $("modal").open) return;
+        if (fx.busy) { endInterlude(); return }
+        if (card >= 0 && card < 3) {
+          if (typing) { finish(); return }
+          if (beat < realStories[card].beats.length - 1) beat++; else card++;
+          archiveDir = 1; render(true); return;
+        }
+        advanceBeforeStories();
+      };
+      const backBeforeStories = back;
+      back = function () {
+        if (!playing) return;
+        if (card >= 0 && card <= 3) {
+          stop();
+          if (card === 3) { card = 2; beatPending = "last" }
+          else if (beat > 0) beat--;
+          else if (card > 0) { card--; beatPending = "last" }
+          else card = -1;
+          archiveDir = -1; render(true); return;
+        }
+        backBeforeStories();
+      };
+      actions.advance = advance;
+      actions.back = back;
+
+      const settingsBeforeFx = settings;
+      settings = function () {
+        settingsBeforeFx();
+        $("body").insertAdjacentHTML("beforeend", `
+          <label class="fx-toggle"><input type="checkbox" id="fxToggle" ${cinematic ? "checked" : ""}>
+          <strong>Cinematic effects</strong> — year cards, character entrances and shocked reactions</label>`);
+        $("fxToggle").onchange = e => { cinematic = e.target.checked; store("cinematic", cinematic) };
+      };
+      actions.settings = settings;
+
+      const homeBeforeFx = home;
+      home = function () {
+        cancelInterlude(); storyPhoto.hidden = true;
+        shownDate = null; shownChapter = null; lastFxKey = ""; lastStoryKey = ""; beatCard = -9;
+        homeBeforeFx();
+      };
+      actions.home = home;
+
+      /* =====================================================================
+         SOUND AND MUSIC EDITION · REVISED TRADITIONAL CHINESE (HK)
+         ===================================================================== */
+
+      /* ---------- 1. Revised Traditional Chinese ---------- */
+      const zhFix = `
+My name is Anna.|我叫安娜，今年五歲。爸爸以前每星期上班五天，現在有些星期只有兩天有工作。今天早上，因為我的鞋底穿了個洞，爸爸在鞋裏墊了一塊硬紙皮。他說，這樣可以撐到發薪水那天。
+Ruth lives next door.|露絲住在隔壁，我們同年出生。每天早上，我們都一起走路上幼稚園。我們的好朋友洛蒂，就是在那裏認識的。
+Anna, your turn|安娜，輪到你跳了！
+Hold it lower|繩子放低一點！我的鞋子老是掉下來。
+Then take it off|那就把鞋子脫掉吧，我替你數。
+Ruth and Lotte are Jewish|露絲和洛蒂是猶太人，我們家不是。今天早上，我們唯一爭論的，就是我到底跳了六下還是七下。
+The rise of Hitler changed|希特拉上台，改變了德國猶太家庭的生活。1933年1月30日，希特拉出任德國總理。同年4月，納粹發起杯葛猶太人商店的行動，又頒布新法例，迫使許多猶太教師和其他猶太公務員失去工作。
+One Nuremberg Law|1935年，《紐倫堡法案》中的《帝國公民法》剝奪了猶太人的完整公民權。露絲一家世世代代在德國生活，但根據這條新法例，他們再也不能享有和鄰居一樣的權利。
+Ruth’s father runs|露絲的爸爸生意做得很成功。她的父母已經存夠了錢，可以離開德國；住在外國的姨母也答應讓他們暫住。我在樓梯上找到露絲，她正把我們的跳繩一圈一圈地捲起來。
+How long are you|你要去多久？
+Mama says|媽媽說，我會在那邊上學。她連我的冬季大衣也收拾好了。
+What do you say to Ruth|你會對露絲說甚麼？
+Please ask them to stay|求求你，叫你爸媽留下來吧。我不想你走。
+I wish you could stay|我真希望你可以留下來。你到了那邊，會寫信給我嗎？
+I don’t want to leave|我也捨不得你。可是爸爸想趁我們還走得了，早點離開。
+She sits down beside|她在我身旁坐下。好一會兒，我們誰也沒有站起來。
+Write your address|你把地址寫給我吧。我認得走到你家門口的路，卻從沒試過把你家的地址寫在信封上。
+I fetch a pencil|我跑去拿鉛筆。
+On Saturday, Ruth|星期六，露絲一家走了。星期一上學時，我經過她家門口，沒有再敲門。
+I could tell Ruth|我可以告訴露絲，我想她留下來，卻沒有辦法讓她留下。今天早上下樓梯時，我還是在她家門前停了下來。
+On 9|1938年11月9日至10日的「水晶之夜」，暴徒砸碎猶太人商店的櫥窗，又縱火焚燒猶太會堂。有猶太人遇害，數以千計的人被捕。
+In Berlin, Jewish people|在柏林，所有六歲或以上的猶太人，在公眾地方都必須佩戴黃色星章。當局亦開始把柏林的猶太人強制遣送離開。
+I hardly see Lotte|現在我很少見到洛蒂了。好幾年前，我們已經不准在同一所學校上學。
+One evening, Father opens|一天晚上，爸爸打開門，樓梯平台上站着兩兄弟。爸爸認識他們一家。看見他們，爸爸並不驚訝，只是一臉驚恐。
+Our parents have been|我們的爸爸媽媽被帶走了。你說過，我們可以來這裏的。
+I know what I promised|我記得自己答應過甚麼。可是這幢樓裏住着兩個替蓋世太保辦事的人，我們每天都在這樓梯上和他們擦身而過。
+Father still has|爸爸的手仍然按在門上，兩兄弟一動不動。我還來得及說點甚麼。
+What do you ask Father|你會請爸爸怎樣做？
+You promised them|你答應過讓他們有個落腳的地方。讓他們住下來吧，我們把他們藏起來。
+Let them come in|讓他們進來吃頓飯吧。就算不能留下，也別讓他們餓着肚子走。
+Say nothing. Let Father|不作聲，讓爸爸回答。
+Father looks at Mother|爸爸望向媽媽。媽媽從櫃裏拿出兩張毛毯。爸爸終於側身讓開。
+Come in, both|你們兩個都進來吧，留下來住。
+The next morning|第二天早上，兩兄弟還在。一星期後，他們仍然在。吃晚飯時，媽媽把原本三人份的飯菜分成五份。過了一段日子，再沒有人問要擺幾副碗碟了。
+It’s an ordinary Tuesday|這天是個平常的星期二。媽媽在削馬鈴薯，我在擺碗碟。
+There’s a knock|有人敲門，爸爸走去開門。樓梯平台上的其中一人，正是爸爸提醒過我們要提防的那個鄰居。
+Gestapo. We|蓋世太保。我們接到舉報，說有兩兄弟住在這個地址。
+The men come inside|那些人走進屋裏，搜遍整個單位，找到了兩兄弟。爸爸正想開口，警官卻叫他去拿大衣，然後轉身望向媽媽。
+Who agreed to take|是誰答應收留他們的？
+Mother sets down|媽媽放下手中的馬鈴薯。我記得那天晚上，爸爸在門口聽到的是誰的聲音——是我的。
+Do you tell the officer|你會告訴警官，是你求爸爸讓兩兄弟留下來的嗎？
+I asked him to let|是我求爸爸讓他們留下來的。
+Stay silent.|保持沉默。
+Father says my name|爸爸喊了我的名字，可是話已經說出口了。警官把我的話記下來，叫我也去拿大衣。我站了出來，他卻沒有因此放走爸爸和兩兄弟。他們押着我們下樓時，媽媽站在敞開的門口。
+I told them they could|是我讓他們留下來的。
+The officer takes Father and the brothers away. Mother and I|警官帶走了爸爸和兩兄弟，桌旁只剩下我和媽媽。過了很久，我才告訴媽媽，那時我想說甚麼。
+I know. I was there|我知道。那天你求我們開門讓他們進來，我也在場。
+Father puts two more|爸爸在桌上多放了兩個碗。兩兄弟和我們一起吃了飯，但飯後爸爸告訴他們，不能留下過夜。我收拾他們的碗時，仍然不知道他們今晚會睡在哪裏。
+Father tells the brothers|爸爸告訴兩兄弟，他們不能留下。他們走後，爸爸在廚房裏坐了下來。
+When I promised their father|我答應他們爸爸的時候，是真心的。
+I want to ask what|我想問爸爸：當初他以為，他們真的找上門時會怎樣？可是我沒有問出口。
+I’m walking home|我在回家路上，迎面走來一個人。我們還沒開口，我已經認出了她。
+Lotte?|洛蒂？
+Anna! I nearly|安娜！我差點就跟你擦身而過了。
+Once, I saw|以前，我幾乎每天都見到她；現在，我連她住在哪裏也不知道。我問她是不是還住在原來的地方。
+No. My parents|不是了。我爸爸媽媽被帶走了，我不能再回去。
+I nearly say|我差點脫口而出：「跟我回家吧。」可是我想起了去年在我家門口發生的事。
+I know Father will|我知道爸爸會在飯桌上多擺一副碗碟。可是我記得收拾那兩個碗時的情景。洛蒂需要的，是一個吃過晚飯後還可以留下來的地方。
+Last time, I waited|上一次，我等爸爸回答。這一次爸爸不在，洛蒂在等我開口。
+Do you offer Lotte|你會讓洛蒂到你家住嗎？
+Come home with me|跟我回家吧。我想你留在我們家。
+I hope you find|洛蒂，希望你找到安全的地方。我太害怕了，不敢帶你回家。
+Lotte walks beside|洛蒂走在我身旁。
+Do they know I’m coming|你爸媽知道我要來嗎？
+I tell her they|我告訴她，他們還不知道。爸爸一開門，我就逼自己把心裏的話清清楚楚地說出來。
+This is Lotte|這是洛蒂，我們以前一起上幼稚園。我請她來住，不只是來吃一頓晚飯。
+Mother remembers her|媽媽還記得她。
+You used to count|以前安娜跳繩，都是你替她數的。
+She opens the door wider|媽媽把門再拉開一點。爸爸越過我們，望了望樓梯平台，然後側身讓洛蒂進來。
+That night, Lotte|那天晚上，洛蒂在我們家過夜。
+Lotte nods|洛蒂點點頭。臨走前，她問我有沒有露絲的消息。那一刻，我們又談起了那個大家都記得的女孩。然後洛蒂說，她得走了。
+I walk home alone|我獨自走回家。我祝她平安，可是她今晚仍然要找地方過夜。
+The officer takes Anna|警官把安娜、爸爸和兩兄弟押下樓。媽媽站在敞開的門口。
+The officer takes Father and the brothers away. Anna|警官帶走了爸爸和兩兄弟，只剩下安娜和媽媽坐在桌旁。
+Mother opens the door wider|媽媽把門拉開，爸爸側身讓開。那天晚上，洛蒂在安娜家過夜。
+Anna walks home alone|安娜獨自回家。洛蒂仍然要找地方過夜。
+`.trim().split("\n").map(r => r.split("|")).sort((a, b) => b[0].length - a[0].length);
+
+      const labelFix = {
+        "The compulsory badge": "黃色星章",
+        "Scene 1 · Three girls in a courtyard": "第一幕 · 院子裏的三個女孩",
+        "Scene 2 · Ruth’s last afternoon": "第二幕 · 露絲臨別的下午",
+        "Scene 4A · The knock": "第四幕（甲）· 敲門聲",
+        "Scene 4B · Someone calls your name": "第四幕（乙）· 有人叫住了你",
+        "Someone calls your name": "有人叫住了你",
+        "Your three decisions": "你的三個抉擇",
+        "Discuss in pairs for about 15 seconds, then vote.": "兩人一組討論約十五秒，然後舉手投票。",
+        "Choose the response you want Anna to make.": "選出你希望安娜作出的回應。"
+      };
+      const zhBefore = zh;
+      zh = function (t) {
+        if (labelFix[t]) return labelFix[t];
+        const hit = zhFix.find(([s]) => t.startsWith(s));
+        return hit ? hit[1] : zhBefore(t);
+      };
+      majorEvents[1941].zh = "強制佩戴黃星 · 遣送行動展開";
+
+      /* ---------- 2. Background music and sound effects ---------- */
+      const mixPref = read("audioMix") || {};
+      let musicVol = Number.isFinite(mixPref.music) ? mixPref.music : .7;
+      let sfxVol = Number.isFinite(mixPref.sfx) ? mixPref.sfx : .85;
+      let auMusic = null, auSfx = null, auWhite = null, auBrown = null;
+      let auBars = [], auBarTimer = 0, auBarNo = 0, auLastNote = 72, curMood = "title";
+      let bedKind = "", bedStop = null, lastCueKey = "";
+      const auHz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+      pulse = function () { };
+
+      function auNoise(brown) {
+        const len = audio.sampleRate * 2, b = audio.createBuffer(1, len, audio.sampleRate), d = b.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          if (brown) { last = (last + .02 * w) / 1.02; d[i] = last * 3.5 } else d[i] = w;
+        }
+        return b;
+      }
+      function auImpulse(sec, decay) {
+        const r = audio.sampleRate, len = Math.floor(r * sec), b = audio.createBuffer(2, len, r);
+        for (let c = 0; c < 2; c++) {
+          const d = b.getChannelData(c);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+        }
+        return b;
+      }
+      function setupMixer() {
+        if (!audio || auMusic) return;
+        auWhite = auNoise(false); auBrown = auNoise(true);
+        const verb = audio.createConvolver(); verb.buffer = auImpulse(3.4, 2.6);
+        const wet = audio.createGain(); wet.gain.value = .5; verb.connect(wet); wet.connect(master);
+        auMusic = audio.createGain(); auMusic.gain.value = musicVol; auMusic.connect(master);
+        const mSend = audio.createGain(); mSend.gain.value = .7; auMusic.connect(mSend); mSend.connect(verb);
+        auSfx = audio.createGain(); auSfx.gain.value = sfxVol; auSfx.connect(master);
+        const sSend = audio.createGain(); sSend.gain.value = .3; auSfx.connect(sSend); sSend.connect(verb);
+      }
+      function auTone(t, f, dur, vol, type = "sine", f2 = 0, out = auSfx, attack = .005) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, t);
+        if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + attack);
+        g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05);
+        o.onended = () => { o.disconnect(); g.disconnect() };
+      }
+      function auBurst(t, dur, type, freq, q, vol, buf = auWhite, out = auSfx) {
+        const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+        s.buffer = buf; s.loop = true;
+        f.type = type; f.frequency.value = freq; f.Q.value = q;
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+        s.connect(f); f.connect(g); g.connect(out);
+        s.start(t, Math.random() * .8); s.stop(t + dur + .03);
+        s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect() };
+      }
+      function auBell(t, base, vol) {
+        [[1, 4.5], [2, 3.2], [2.76, 2.6], [4.07, 1.8], [5.43, 1.2]].forEach(([r, d], i) =>
+          auTone(t, base * r, d, vol / (i + 1.3), "sine", 0, auSfx, .004));
+      }
+      function auPad(notes, t, dur, bright, vol, out) {
+        const f = audio.createBiquadFilter(), g = audio.createGain(), end = t + dur + 2.4;
+        f.type = "lowpass"; f.Q.value = .5;
+        f.frequency.setValueAtTime(bright * .6, t);
+        f.frequency.linearRampToValueAtTime(bright, t + dur * .5);
+        f.frequency.linearRampToValueAtTime(bright * .7, end);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + Math.min(1.8, dur * .4));
+        g.gain.setValueAtTime(vol, t + dur);
+        g.gain.linearRampToValueAtTime(0, end);
+        f.connect(g); g.connect(out);
+        for (const m of notes) for (const d of [-7, 7]) {
+          const o = audio.createOscillator();
+          o.type = "sawtooth"; o.frequency.value = auHz(m); o.detune.value = d;
+          o.connect(f); o.start(t); o.stop(end + .05); o.onended = () => o.disconnect();
+        }
+      }
+      function auPiano(m, t, vol, out) {
+        if (!vol) return;
+        const f = auHz(m), g = audio.createGain(), lp = audio.createBiquadFilter();
+        lp.type = "lowpass"; lp.frequency.value = 2600;
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + .01);
+        g.gain.exponentialRampToValueAtTime(vol * .3, t + .5);
+        g.gain.exponentialRampToValueAtTime(.0001, t + 3.4);
+        lp.connect(g); g.connect(out);
+        [[1, "sine", 1], [2, "sine", .3], [3, "triangle", .1]].forEach(([r, type, a]) => {
+          const o = audio.createOscillator(), og = audio.createGain();
+          o.type = type; o.frequency.value = f * r; og.gain.value = a;
+          o.connect(og); og.connect(lp); o.start(t); o.stop(t + 3.5);
+          o.onended = () => { o.disconnect(); og.disconnect() };
+        });
+      }
+      function auBass(m, t, dur, vol, out) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = "sine"; o.frequency.value = auHz(m);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .8);
+        g.gain.setValueAtTime(vol, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 1.8);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 1.9);
+        o.onended = () => { o.disconnect(); g.disconnect() };
+      }
+
+      /* Each mood: chords (MIDI numbers), bass notes, filter brightness, volumes, melody range. */
+      const MOODS = {
+        title: { bar: 5, chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], bass: [48, 45, 41, 43], bright: 1100, pad: .016, mel: .045, notes: 2, lo: 72, hi: 84 },
+        childhood: { bar: 4.2, chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], bass: [48, 45, 41, 43], bright: 1400, pad: .018, mel: .06, notes: 3, lo: 72, hi: 86 },
+        farewell: { bar: 5, chords: [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]], bass: [45, 41, 48, 43], bright: 1100, pad: .02, mel: .055, notes: 2, lo: 69, hi: 81 },
+        dark: { bar: 6.5, chords: [[50, 53, 57], [46, 50, 53], [43, 50, 55], [45, 49, 52]], bass: [38, 34, 31, 33], bright: 650, pad: .026, mel: .04, notes: 1, lo: 62, hi: 74 },
+        tension: { bar: 5.5, chords: [[50, 53, 57], [48, 53, 57], [46, 50, 57], [45, 50, 52]], bass: [38, 36, 34, 33], bright: 800, pad: .022, mel: .04, notes: 1, lo: 74, hi: 74 },
+        danger: { bar: 4, chords: [[50, 56], [49, 55], [50, 56], [51, 57]], bass: [38, 37, 38, 39], bright: 520, pad: .03, mel: 0, notes: 0, pulse: true },
+        street: { bar: 6.5, chords: [[52, 59], [48, 55], [45, 52], [47, 54]], bass: null, bright: 900, pad: .028, mel: .04, notes: 1, lo: 64, hi: 76 },
+        hope: { bar: 4.8, chords: [[53, 57, 60], [52, 55, 60], [50, 53, 57], [46, 53, 58]], bass: [41, 40, 38, 34], bright: 1300, pad: .02, mel: .055, notes: 2, lo: 72, hi: 84 },
+        loss: { bar: 6, chords: [[57, 60, 64], [55, 59, 64], [53, 57, 60], [52, 56, 59]], bass: [45, 40, 41, 40], bright: 850, pad: .022, mel: .045, notes: 1, lo: 69, hi: 79 },
+        archive: { bar: 5.5, chords: [[50, 53, 57], [46, 50, 53], [48, 53, 57], [48, 52, 55]], bass: [38, 34, 41, 36], bright: 1000, pad: .02, mel: .05, notes: 2, lo: 65, hi: 77 }
+      };
+      function pickNote(chord, lo, hi) {
+        const pcs = chord.map(m => m % 12), all = [];
+        for (let m = lo; m <= hi; m++) if (pcs.includes(m % 12) && m !== auLastNote) all.push(m);
+        const near = all.filter(m => Math.abs(m - auLastNote) <= 5);
+        const pool = near.length && Math.random() < .75 ? near : all;
+        const n = pool.length ? pool[Math.floor(Math.random() * pool.length)] : lo;
+        auLastNote = n; return n;
+      }
+      function playBar() {
+        clearTimeout(auBarTimer);
+        if (!sound || !audio || !auMusic) return;
+        const M = MOODS[curMood] || MOODS.title;
+        const t = audio.currentTime + .06, i = auBarNo++ % M.chords.length, chord = M.chords[i];
+        const bar = audio.createGain(); bar.connect(auMusic);
+        auBars.push(bar); if (auBars.length > 3) auBars.shift();
+        setTimeout(() => bar.disconnect(), (M.bar + 5) * 1000);
+        auPad(chord, t, M.bar, M.bright, M.pad, bar);
+        if (M.bass) auBass(M.bass[i], t, M.bar, .05, bar);
+        for (let k = 0; k < M.notes; k++) {
+          if (Math.random() < .2) continue;
+          auPiano(pickNote(chord, M.lo, M.hi), t + .4 + k * M.bar / M.notes + Math.random() * .25, M.mel, bar);
+        }
+        if (M.pulse) [0, .32, M.bar / 2, M.bar / 2 + .32].forEach((o, k) =>
+          auTone(t + o, 66, .32, k % 2 ? .07 : .11, "sine", 42, bar, .01));
+        auBarTimer = setTimeout(playBar, M.bar * 1000);
+      }
+      function fadeBars(sec) {
+        if (!audio) return;
+        const n = audio.currentTime;
+        for (const b of auBars) {
+          b.gain.cancelScheduledValues(n); b.gain.setValueAtTime(b.gain.value, n);
+          b.gain.linearRampToValueAtTime(0, n + sec);
+        }
+        auBars = [];
+      }
+      function setMood(m) {
+        if (!m || m === curMood) return;
+        curMood = m;
+        if (!sound || !auMusic) return;
+        fadeBars(1.8); auBarNo = 0; playBar();
+      }
+      function stopMusic() { clearTimeout(auBarTimer); fadeBars(1.2); setBed("") }
+
+      /* Background sounds: wind outdoors, a ticking clock in the kitchen. */
+      function startWind() {
+        const n = audio.currentTime, g = audio.createGain(), f = audio.createBiquadFilter();
+        const src = audio.createBufferSource(), lfo = audio.createOscillator(), depth = audio.createGain();
+        src.buffer = auBrown; src.loop = true;
+        f.type = "bandpass"; f.frequency.value = 420; f.Q.value = .9;
+        lfo.frequency.value = .07; depth.gain.value = 220; lfo.connect(depth); depth.connect(f.frequency);
+        g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.16, n + 3);
+        src.connect(f); f.connect(g); g.connect(auSfx); src.start(); lfo.start();
+        return () => {
+          const e = audio.currentTime;
+          g.gain.cancelScheduledValues(e); g.gain.setValueAtTime(g.gain.value, e);
+          g.gain.linearRampToValueAtTime(0, e + 1.5);
+          setTimeout(() => { try { src.stop(); lfo.stop() } catch { } g.disconnect() }, 1700);
+        };
+      }
+      function startClock() {
+        let tock = false;
+        const id = setInterval(() => {
+          if (!sound || document.hidden || !audio) return;
+          const t = audio.currentTime + .02;
+          auBurst(t, .035, "bandpass", tock ? 2300 : 3100, 7, .9);
+          auTone(t, tock ? 1150 : 1500, .03, .012);
+          tock = !tock;
+        }, 1000);
+        return () => clearInterval(id);
+      }
+      function setBed(kind) {
+        if (!sound || !auSfx) kind = "";
+        if (kind === bedKind) return;
+        if (bedStop) bedStop();
+        bedStop = null; bedKind = kind;
+        if (kind === "wind") bedStop = startWind();
+        else if (kind === "clock") bedStop = startClock();
+      }
+
+      /* Sound effects. Year cards and earlier code call these same names. */
+      sfx = function (kind) {
+        if (!sound || !audio || document.hidden) return;
+        setupMixer();
+        const t = audio.currentTime + .02;
+        if (kind === "chime" || kind === "bell") auBell(t, 196, .1);
+        else if (kind === "thud" || kind === "boom") {
+          auTone(t, 70, 2, .38, "sine", 32); auBurst(t, 1.3, "lowpass", 170, .7, .45, auBrown); auBell(t + .03, 98, .08);
+        } else if (kind === "glass") {
+          auTone(t, 60, 1.3, .32, "sine", 30); auBurst(t, .8, "highpass", 3200, .7, .3);
+          for (let i = 0; i < 18; i++)
+            auTone(t + .02 + Math.random() * .9, 2400 + Math.random() * 4200, .2 + Math.random() * .6, .015 + Math.random() * .03);
+        } else if (kind === "knock") {
+          [0, .36, .72].forEach((d, i) => {
+            const v = 1 - i * .1;
+            auTone(t + d, 125, .16, .5 * v, "sine", 55); auBurst(t + d, .07, "bandpass", 450, 1.1, 1.2 * v);
+          });
+        } else if (kind === "door") {
+          auBurst(t, .03, "highpass", 2500, .7, .3); auTone(t + .08, 90, .35, .22, "sine", 50);
+          auBurst(t + .12, 1, "lowpass", 380, .5, .12, auBrown);
+        } else if (kind === "doorClose") {
+          auBurst(t, .14, "lowpass", 500, .7, .4, auBrown); auTone(t, 78, .5, .3, "sine", 45);
+          auBurst(t + .15, .025, "highpass", 2200, .7, .22);
+        } else if (kind === "steps") {
+          [0, .6, 1.18, 1.74, 2.28].forEach((d, i) => {
+            const v = .35 + i * .07;
+            auBurst(t + d, .09, "lowpass", 320, .8, v, auBrown); auTone(t + d, 95, .12, .2 * v, "sine", 55);
+          });
+        } else if (kind === "heartbeat") {
+          [0, 1, 2].forEach(k => {
+            const b = t + k * .95;
+            auTone(b, 62, .2, .42, "sine", 42); auTone(b + .24, 58, .18, .28, "sine", 40);
+          });
+        } else if (kind === "stinger") {
+          auTone(t, 65, 2.2, .3, "sine", 36);
+          const f = audio.createBiquadFilter(), g = audio.createGain();
+          f.type = "lowpass"; f.frequency.value = 600;
+          g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .5); g.gain.linearRampToValueAtTime(0, t + 3.2);
+          f.connect(g); g.connect(auSfx);
+          [98, 103.83, 146.83].forEach(fr => {
+            const o = audio.createOscillator(); o.type = "sawtooth"; o.frequency.value = fr;
+            o.connect(f); o.start(t); o.stop(t + 3.3); o.onended = () => o.disconnect();
+          });
+          setTimeout(() => { f.disconnect(); g.disconnect() }, 3600);
+        } else if (kind === "hit") {
+          auTone(t, 58, 2, .3, "sine", 34); auBurst(t, 1, "lowpass", 160, .7, .3, auBrown);
+        } else if (kind === "clink") {
+          [[1900, .5], [2850, .4]].forEach(([f, d], i) => { auTone(t + i * .17, f, d, .045); auTone(t + i * .17, f * 2.7, d * .6, .012) });
+        } else if (kind === "decide") auBell(t, 147, .06);
+        else if (kind === "confirm") { auTone(t, 392, 1.4, .05); auTone(t, 784, .9, .014) }
+      };
+
+      /* Screen shakes stay; their sounds now come from the cue list below. */
+      screenFx = function (kind) {
+        const g = $("game");
+        if (kind === "shake" || kind === "thud") {
+          restartClass(g, "fx-shake", 600);
+          if (kind === "thud") restartClass(flash, "dark", 750);
+        } else if (kind === "knock") {
+          [0, 360, 720].forEach(d => setTimeout(() => restartClass(g, "fx-knock", 270), d));
+        }
+      };
+
+      const CUES = [
+        ["On Saturday, Ruth", "doorClose"],
+        ["One evening, Father opens", "door"],
+        ["a knock, and Father goes", "knock"],
+        ["had a report about two brothers", "stinger"],
+        ["The men come inside", "steps"],
+        ["Who agreed to take", "hit"],
+        ["Mother sets down the potato", "heartbeat"],
+        ["Father puts two more bowls", "clink"],
+        ["She opens the door wider", "door"],
+        ["That night, Lotte sleeps", "doorClose"]
+      ];
+
+      function moodFor() {
+        if (!playing) return "title";
+        if (card >= 0) return "archive";
+        const n = cur();
+        if (!n || n.kind === "choice") return null;
+        if (n.kind === "end") return answers[1] !== 0 && answers[2] === 0 ? "hope" : "loss";
+        const ch = n.chapter, t = n.text, at = k => route.findIndex(x => x.key === k);
+        if (ch.startsWith("Scene 1")) return "childhood";
+        if (ch.startsWith("Historical") || ch.startsWith("As the years")) return "dark";
+        if (ch.startsWith("Scene 2")) return "farewell";
+        if (ch.startsWith("Scene 3")) {
+          const c = at("doorway");
+          return c >= 0 && pos > c ? (answers[1] === 0 ? "hope" : "loss") : "tension";
+        }
+        if (ch.startsWith("Scene 4A")) {
+          if (t.startsWith("The officer takes Father") || t.startsWith("I know. I was there")) return "loss";
+          const k = route.findIndex(x => x.text.includes("a knock, and Father"));
+          return k >= 0 && pos >= k ? "danger" : "tension";
+        }
+        if (ch.startsWith("Scene 4B")) {
+          const c = at("street");
+          return c >= 0 && pos > c ? (answers[2] === 0 ? "hope" : "loss") : "street";
+        }
+        return null;
+      }
+      function bedFor() {
+        if (!playing || card >= 0) return "";
+        const n = cur();
+        if (!n || curMood === "danger") return "";
+        if ([2, 3, 7].includes(n.b)) return "wind";
+        if ([5, 6].includes(n.b)) return "clock";
+        return "";
+      }
+      function whenReady(fn) {
+        if (!fx.busy) { fn(); return }
+        const t0 = performance.now();
+        const check = () => {
+          if (!fx.busy) setTimeout(fn, 200);
+          else if (performance.now() - t0 < 9000) setTimeout(check, 120);
+        };
+        setTimeout(check, 120);
+      }
+      function updateSoundscape(instant) {
+        setMood(moodFor());
+        setBed(bedFor());
+        if (!playing || card >= 0) return;
+        const key = pos + "|" + answers.join(",");
+        if (key === lastCueKey) return;
+        lastCueKey = key;
+        if (instant) return;
+        const n = cur();
+        let kind = "";
+        if (n.kind === "choice") kind = answers[n.d] === undefined ? "decide" : "";
+        else if (n.kind === "end") kind = "bell";
+        else kind = (CUES.find(([s]) => n.text.includes(s)) || [])[1] || "";
+        if (kind) whenReady(() => sfx(kind));
+      }
+
+      const renderBeforeAudio = render;
+      render = function (instant = false) {
+        renderBeforeAudio(instant);
+        try { updateSoundscape(instant) } catch { }
+      };
+
+      const toggleBeforeAudio = toggleSound;
+      toggleSound = async function () {
+        await toggleBeforeAudio();
+        try {
+          if (!audio) return;
+          setupMixer();
+          if (sound) {
+            auBarNo = 0; auBars = [];
+            curMood = moodFor() || curMood;
+            playBar(); setBed(bedFor()); sfx("confirm");
+          } else stopMusic();
+        } catch { }
+      };
+      actions.sound = toggleSound;
+
+      const chooseBeforeAudio = choose;
+      choose = function (i) {
+        const before = answers.length;
+        chooseBeforeAudio(i);
+        if (answers.length > before) sfx("confirm");
+      };
+
+      const settingsBeforeAudio = settings;
+      settings = function () {
+        settingsBeforeAudio();
+        const pct = v => Math.round(v * 100) + "%";
+        $("body").insertAdjacentHTML("beforeend", `
+          <h3 style="margin:24px 0 4px">Sound</h3>
+          <label for="musicVol"><strong>Background music:</strong> <output id="musicOut">${pct(musicVol)}</output></label>
+          <input id="musicVol" type="range" min="0" max="150" value="${Math.round(musicVol * 100)}">
+          <label for="sfxVol"><strong>Sound effects and background sounds:</strong> <output id="sfxOut">${pct(sfxVol)}</output></label>
+          <input id="sfxVol" type="range" min="0" max="150" value="${Math.round(sfxVol * 100)}">
+          <p class="small">Press “Sound off” in the top bar to start the sound — browsers block audio until you click.
+          For a classroom, try music 30–40% and effects 70–80%.</p>`);
+        const saveMix = () => store("audioMix", { music: musicVol, sfx: sfxVol });
+        $("musicVol").oninput = e => {
+          musicVol = e.target.value / 100; $("musicOut").value = pct(musicVol);
+          if (auMusic) auMusic.gain.setTargetAtTime(musicVol, audio.currentTime, .1); saveMix();
+        };
+        $("sfxVol").oninput = e => {
+          sfxVol = e.target.value / 100; $("sfxOut").value = pct(sfxVol);
+          if (auSfx) auSfx.gain.setTargetAtTime(sfxVol, audio.currentTime, .1); saveMix();
+        };
+        $("sfxVol").onchange = () => sfx("confirm");
+      };
+      actions.settings = settings;
+
+      const homeBeforeAudio = home;
+      home = function () {
+        homeBeforeAudio();
+        lastCueKey = "";
+        setMood("title"); setBed("");
+      };
+      actions.home = home;
+
+      home();
+    })();
+  </script>
+</body>
+
+</html>

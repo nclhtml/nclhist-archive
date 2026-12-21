@@ -522,6 +522,7 @@ exports.historyGame = require("./history-game/api.cjs");
 const poeImport = require("./poe-import.cjs");
 exports.poeExtract = poeImport.poeExtract;
 exports.cleanupPoeUploads = poeImport.cleanupPoeUploads;
+exports.essaySchemeApi = poeImport.essaySchemeApi;
 
 const skillbooks = require("./skillbooks.cjs");
 exports.skillsApi = skillbooks.skillsApi;

@@ -14,10 +14,63 @@ const {
   BorderStyle,
   TableLayoutType,
   AlignmentType,
-  VerticalAlign,
+VerticalAlign,
+  Tab,
   TabStopType,
-  HeightRule
+  HeightRule,
+  LevelFormat,
+  ImportedXmlComponent
 } = require("docx");
+
+const {
+  tableGrid,
+  validateTableMerges,
+  tableCellParagraphs,
+  extractParagraphs
+} = require("./generatorDocuments.cjs");
+
+const { examQuestionPages, examFooter } = require("./examPaper.cjs");
+
+const TABLE_TEXT_STYLE = "GeneratorSourceTableText";
+const TABLE_DASH_REFERENCE = "generator-source-table-dash";
+const TABLE_DASH_INDENT = Math.round(0.63 * 1440 / 2.54);
+
+const PAPER_NUMBERING = {
+  config: [{
+    reference: TABLE_DASH_REFERENCE,
+    levels: [{
+      level: 0,
+      format: LevelFormat.BULLET,
+      text: "-",
+      alignment: AlignmentType.LEFT,
+      suffix: "tab",
+      style: {
+        paragraph: {
+          indent: {
+            left: TABLE_DASH_INDENT,
+            hanging: TABLE_DASH_INDENT
+          }
+        }
+      }
+    }]
+  }]
+};
+
+function paperTableStyles() {
+  // 20 hundredths of a line = 0.2 lines.
+  // With lineRule="auto", 240 means single line spacing.
+  return [
+    ImportedXmlComponent.fromXmlString(
+      `<w:style w:type="paragraph" w:styleId="${TABLE_TEXT_STYLE}">` +
+        '<w:name w:val="Source Table Text"/>' +
+        '<w:pPr>' +
+          '<w:spacing w:beforeLines="20" w:afterLines="20" ' +
+          'w:line="240" w:lineRule="auto"/>' +
+        '</w:pPr>' +
+      '</w:style>'
+    )
+  ];
+}
 
 const PAGE_WIDTH = 11906;
 const PAGE_HEIGHT = 16838;
@@ -300,6 +353,14 @@ if (
           columns,
           widths,
           cells,
+          merges: validateTableMerges(
+            source.merges,
+            rows,
+            columns,
+            [cells],
+            message => fail("invalid-argument", message),
+            label
+          ),
           headerRow: source.headerRow
         });
       }
@@ -660,7 +721,12 @@ function cell(width, children, options = {}) {
 
     borders: borders(options.visible),
 
-    verticalAlign: VerticalAlign.TOP,
+    verticalAlign: options.centerVertically
+      ? VerticalAlign.CENTER
+      : VerticalAlign.TOP,
+
+    columnSpan: options.columnSpan > 1 ? options.columnSpan : undefined,
+    verticalMerge: options.verticalMerge,
 
     margins: {
       top: options.top || 0,
@@ -823,74 +889,127 @@ function sourceTable(widths, rows, visible = false) {
   );
 }
 
+function tableTextParagraph(item, language, centered, bold, keepNext) {
+  return new Paragraph({
+    style: TABLE_TEXT_STYLE,
+    keepNext,
+
+    alignment: centered && !item.bullet
+      ? AlignmentType.CENTER
+      : AlignmentType.LEFT,
+
+    numbering: item.bullet
+      ? {
+          reference: TABLE_DASH_REFERENCE,
+          level: 0,
+          custom: true
+        }
+      : undefined,
+
+    tabStops: item.bullet
+      ? [{ type: TabStopType.LEFT, position: TABLE_DASH_INDENT }]
+      : undefined,
+
+    children: runs(item.text, { language, bold })
+  });
+}
+
 function tableSource(source, language) {
   const widths = scaledWidths(source.widths);
+  const grid = tableGrid(source.rows, source.columns, source.merges);
+
+  // Do not repeat a header by itself if it is joined to a body row.
+  const repeatHeader = source.headerRow &&
+    !source.merges.some(merge => merge.row === 0 && merge.rowSpan > 1);
 
   return sourceTable(
     widths,
 
-    source.cells.map((row, rowIndex) =>
-      new TableRow({
-        tableHeader:
-          source.headerRow && rowIndex === 0,
+    source.cells.map((row, r) => {
+      const children = [];
+      const keepNext = r < source.cells.length - 1 || hasSourceCaption(source);
 
-        children: row.map((value, columnIndex) =>
+      for (let c = 0; c < source.columns;) {
+        const merge = grid[r][c];
+        const span = merge?.colSpan || 1;
+        const continuation = Boolean(merge && merge.row !== r);
+
+        const centered = (merge?.row ?? r) === 0 || c === 0;
+        const width = widths
+          .slice(c, c + span)
+          .reduce((sum, value) => sum + value, 0);
+
+        children.push(
           cell(
-            widths[columnIndex],
+            width,
 
-            [
-              paragraph(value, {
-                language,
-                justify: true,
-                bold:
-                  source.headerRow && rowIndex === 0
-              })
-            ],
+            continuation
+              ? [new Paragraph({ style: TABLE_TEXT_STYLE, keepNext })]
+              : tableCellParagraphs(row[c]).map(item =>
+                  tableTextParagraph(
+                    item,
+                    language,
+                    centered,
+                    source.headerRow && r === 0,
+                    keepNext
+                  )
+                ),
 
             {
               visible: true,
               top: 80,
               bottom: 80,
               left: 100,
-              right: 100
+              right: 100,
+              centerVertically: centered,
+              columnSpan: span,
+              verticalMerge: merge?.rowSpan > 1
+                ? (continuation ? "continue" : "restart")
+                : undefined
             }
           )
-        )
-      })
-    ),
+        );
+
+        c += span;
+      }
+
+      return new TableRow({
+        cantSplit: true,
+        tableHeader: repeatHeader && r === 0,
+        children
+      });
+    }),
 
     true
   );
 }
 
+function hasSourceCaption(source) {
+  return source.captionEnabled && Boolean(source.caption.trim());
+}
+
 function extractSource(source, language) {
-  const paragraphs = source.extract
-    .split(/\r?\n\s*\r?\n+/)
-    .map(value => value.trim())
-    .filter(Boolean);
+  const paragraphs = extractParagraphs(source.extract);
+  const hasCaption = hasSourceCaption(source);
 
   return sourceTable(
     [CONTENT_WIDTH],
-
     [
       new TableRow({
+        cantSplit: true,
         children: [
           cell(
             CONTENT_WIDTH,
-
             paragraphs.length
-              ? paragraphs.map((value, index) =>
-                paragraph(value, {
-                  language,
-                  justify: true,
-                  after:
-                    index < paragraphs.length - 1
-                      ? 240
-                      : 0
-                })
-              )
-              : [paragraph("")],
-
+              ? paragraphs.map((item, index) =>
+                  paragraph(item.text, {
+                    language,
+                    justify: item.justify,
+                    after: item.gapAfter ? 240 : 0,
+                    keepNext: index < paragraphs.length - 1 || hasCaption
+                  })
+                )
+              : [paragraph("", { keepNext: hasCaption })],
             {
               visible: true,
               top: 120,
@@ -902,7 +1021,6 @@ function extractSource(source, language) {
         ]
       })
     ],
-
     true
   );
 }
@@ -910,21 +1028,17 @@ function extractSource(source, language) {
 function pictureSource(source) {
   return sourceTable(
     [CONTENT_WIDTH],
-
     [
       new TableRow({
+        cantSplit: true,
         height: {
-          value: Math.round(
-            source.pictureHeight * 1440 / 25.4
-          ),
-
+          value: Math.round(source.pictureHeight * 1440 / 25.4),
           rule: HeightRule.ATLEAST
         },
-
         children: [
           cell(
             CONTENT_WIDTH,
-            [paragraph("")]
+            [paragraph("", { keepNext: hasSourceCaption(source) })]
           )
         ]
       })
@@ -972,39 +1086,25 @@ function keepSourceReferencesTogether(value) {
   );
 }
 
-function questionParagraphs(block, width, language) {
+function questionParagraphs(block, width, language, keepNext) {
   const lines = block.paperQuestion
+    .trimEnd()
     .split(/\r\n|\r|\n/);
 
   const marks = questionMarks(block.marks, language);
 
-  /*
-   * Left-align questions containing English source
-   * references. This avoids stretching a short line
-   * when the complete "Source A" moves to the next line.
-   */
-  const hasSourceReference = /\bSources?[ \t\u00A0]+[A-Z]\b/i
-    .test(block.paperQuestion);
-
   return lines.map((line, index) => {
+    const marksHere = index === lines.length - 1 && Boolean(marks);
+
     const children = runs(
-      keepSourceReferencesTogether(line),
-      {
-        language,
-        automaticNumbers: true
-      }
+      keepSourceReferencesTogether(line.trimEnd()),
+      { language, automaticNumbers: true }
     );
 
-    if (index === lines.length - 1 && marks) {
+    if (marksHere) {
       children.push(
         new TextRun({
-          text: "\t",
-          font: FONT,
-          size: 24
-        }),
-
-        new TextRun({
-          text: marks,
+          children: [new Tab(), marks],
           font: FONT,
           size: 24,
           bold: false,
@@ -1013,35 +1113,14 @@ function questionParagraphs(block, width, language) {
       );
     }
 
-return new Paragraph({
-      alignment: hasSourceReference
-        ? AlignmentType.LEFT
-        : AlignmentType.JUSTIFIED,
-
+    return new Paragraph({
+      alignment: AlignmentType.JUSTIFIED,
       keepLines: true,
-
-      /*
-       * The final marks run follows this right tab.
-       * Marks stay together because questionMarks()
-       * uses nonbreaking spaces.
-       *
-       * If there is insufficient room on the final text
-       * line, Word may place the marks on the next line,
-       * still at the right edge.
-       */
-      tabStops: [
-        {
-          type: TabStopType.RIGHT,
-          position: width - 120
-        }
-      ],
-
-      spacing: {
-        before: 0,
-        after: 0,
-        line: 240
-      },
-
+      keepNext,
+      tabStops: marksHere
+        ? [{ type: TabStopType.RIGHT, position: width - 20 }]
+        : undefined,
+      spacing: { before: 0, after: 0, line: 240 },
       children
     });
   });
@@ -1049,55 +1128,46 @@ return new Paragraph({
 
 function questionsTable(blocks, language) {
   const hasSub = blocks.some(block => block.sub.trim());
-
   const partWidth = 480;
   const subWidth = hasSub ? 400 : 0;
-
-  const questionWidth =
-    CONTENT_WIDTH - partWidth - subWidth;
-
-  const widths = [
-    partWidth,
-    ...(hasSub ? [subWidth] : []),
-    questionWidth
-  ];
+  const questionWidth = CONTENT_WIDTH - partWidth - subWidth;
 
   return table(
-    widths,
+    [partWidth, ...(hasSub ? [subWidth] : []), questionWidth],
 
-    blocks.map(block =>
-      new TableRow({
+    blocks.map((block, index) => {
+      const keepNext = index < blocks.length - 1;
+
+      return new TableRow({
+        cantSplit: true,
         children: [
           cell(
             partWidth,
-            [paragraph(block.part, { language })],
+            [paragraph(block.part, { language, keepNext })],
             { bottom: 240 }
           ),
 
-          ...(
-            hasSub
-              ? [
+          ...(hasSub
+            ? [
                 cell(
                   subWidth,
-                  [paragraph(block.sub, { language })],
+                  [paragraph(block.sub, { language, keepNext })],
                   { bottom: 240 }
                 )
               ]
-              : []
-          ),
+            : []),
 
           cell(
             questionWidth,
-            questionParagraphs(
-              block,
-              questionWidth,
-              language
-            ),
+            questionParagraphs(block, questionWidth, language, keepNext),
             { bottom: 240 }
           )
         ]
-      })
-    )
+      });
+    }),
+
+    false,
+    NUMBER_WIDTH
   );
 }
 
@@ -1346,7 +1416,10 @@ function worksheetHeading(
  * Return document elements instead of immediately
  * packing a document. The combined exporter reuses them.
  */
-function buildQuestionPaper(data) {
+function buildQuestionPaper(data, {
+  examMode = false,
+  breakBeforeFirst = false
+} = {}) {
   const {
     sections,
     blocks,
@@ -1371,7 +1444,7 @@ function buildQuestionPaper(data) {
   }
 
   sections.forEach((section, sectionIndex) => {
-    if (sectionIndex > 0) {
+    if (sectionIndex > 0 && !examMode) {
       children.push(
         paragraph("", { after: 240 })
       );
@@ -1429,9 +1502,12 @@ function buildQuestionPaper(data) {
       })
     );
 
-    if (mainNumber || firstLineText) {
+    const startOnNewPage = examMode && (sectionIndex > 0 || breakBeforeFirst);
+
+    if (mainNumber || firstLineText || startOnNewPage) {
       children.push(
         new Paragraph({
+          pageBreakBefore: startOnNewPage,
           keepNext: true,
 
           indent: mainNumber
@@ -1549,11 +1625,8 @@ if (
 
     if (questions.length) {
       children.push(
-        unbrokenGroup([
-          paragraph("", { after: 240 }),
-          questionsTable(questions, language)
-        ]),
-
+        paragraph("", { after: 240, keepNext: true }),
+        questionsTable(questions, language),
         tinySeparator()
       );
     }
@@ -1562,12 +1635,27 @@ if (
   return children;
 }
 
-async function exportQuestionPaper(data) {
-  const children = buildQuestionPaper(data);
+async function exportQuestionPaper(data, exam = null) {
+  const dbqChildren = exam?.setup === "essayPaper"
+    ? []
+    : buildQuestionPaper(
+        exam
+          ? { ...data, paper: { ...data.paper, worksheet: { enabled: false } } }
+          : data,
+        {
+          examMode: Boolean(exam),
+          breakBeforeFirst: exam?.setup === "two"
+        }
+      );
+
+  const children = exam ? examQuestionPages(exam, dbqChildren) : dbqChildren;
   const language = data.language || "en";
+  const paperTag = exam?.paperNumber ? `-paper-${exam.paperNumber}` : "";
 
   const document = new Document({
+    numbering: PAPER_NUMBERING,
     styles: {
+      externalStyles: paperTableStyles(),
       default: {
         document: {
           run: {
@@ -1589,6 +1677,7 @@ async function exportQuestionPaper(data) {
 
     sections: [
       {
+        ...(exam ? { footers: { default: examFooter(exam, "paper") } } : {}),
         properties: {
           page: {
             size: {
@@ -1620,9 +1709,11 @@ async function exportQuestionPaper(data) {
   }
 
   return {
-    filename: language === "zh"
-      ? "question-paper-chinese.docx"
-      : "question-paper-english.docx",
+    filename: exam
+      ? `${exam.form}-history-exam${paperTag}-question-paper-${language}.docx`
+      : language === "zh"
+        ? "question-paper-chinese.docx"
+        : "question-paper-english.docx",
 
     base64
   };
@@ -1630,5 +1721,7 @@ async function exportQuestionPaper(data) {
 
 module.exports = {
   buildQuestionPaper,
-  exportQuestionPaper
+  exportQuestionPaper,
+  PAPER_NUMBERING,
+  paperTableStyles
 };

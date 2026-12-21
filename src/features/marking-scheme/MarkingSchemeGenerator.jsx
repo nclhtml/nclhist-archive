@@ -17,6 +17,8 @@ import {
 automaticPresetKey,
   cleanTextTree,
   descriptorSummary,
+    essayDraftKey,
+    essaySchemeForExport,
     getPresetLevels,
     initialBlocks,
     languageLabel,
@@ -25,7 +27,10 @@ automaticPresetKey,
     makeAnswer,
     makeAnswerGroup,
     makeBlock,
+    makeExamSettings,
     makeLevel,
+    parenthesized,
+    questionNumber,
     richParts,
     sampleBlocks,
     showExamplesForBlock
@@ -39,6 +44,12 @@ import QuestionPaper, {
 } from "./QuestionPaper.jsx";
 
 import GeneratorDocumentTools from "./GeneratorDocumentTools.jsx";
+import ExamSettings from "./ExamSettings.jsx";
+import EssaySchemeMaker from "./EssaySchemeMaker.jsx";
+import {
+    renumberDbqSources,
+    prepareExamDbqs
+} from "./generatorImportHelpers.js";
 
 import "./marking-scheme.css";
 
@@ -326,8 +337,50 @@ const [blocks, setBlocksState] = useState(
     });
   }
 
-    const [activeTool, setActiveTool] =
-        useState("questionPaper");
+    const [selectedTool, setActiveTool] = useState("questionPaper");
+    const [generatorMode, setGeneratorMode] = useState("practice");
+    const [practiceQuestionType, setPracticeQuestionType] = useState("dbq");
+    const [examSetup, setExamSetup] = useState("two");
+    const [examDrafts, setExamDrafts] = useState(() => ({
+        two: makeExamSettings("two"),
+        twoEssay: makeExamSettings("twoEssay"),
+        fourDbq: makeExamSettings("fourDbq"),
+        essayPaper: makeExamSettings("essayPaper")
+    }));
+    const [examSchemes, setExamSchemes] = useState({});
+
+    const modeDrafts = useRef({});
+    const examMode = generatorMode === "exam";
+    const exam = examDrafts[examSetup];
+    const essayOnly = examMode && examSetup === "essayPaper";
+    const examHasEssays = examMode && (essayOnly || examSetup === "twoEssay");
+    const currentExamSchemes = examSchemes[examSetup] ?? {};
+    const activeTool = essayOnly ? "questionPaper" : selectedTool;
+
+    function setExam(updater) {
+        setExamDrafts(previous => ({
+            ...previous,
+            [examSetup]: updater(previous[examSetup])
+        }));
+    }
+
+    function changeGeneratorMode(nextMode) {
+        if (nextMode === generatorMode || exporting) return;
+
+        modeDrafts.current[generatorMode] = getEditorDocument();
+
+        loadEditorDocument(modeDrafts.current[nextMode] || {
+            version: 1,
+            languageMode: "en",
+            paperLanguageChoice: "en",
+            activeTool: "questionPaper",
+            paper: initialPaper(),
+            blocks: initialBlocks()
+        });
+
+        setGeneratorMode(nextMode);
+        setStatus("");
+    }
 
 const [paper, setPaperState] = useState(
     () => cleanTextTree(initialPaper())
@@ -365,6 +418,7 @@ const [paper, setPaperState] = useState(
 
     const [exporting, setExporting] = useState(false);
     const [status, setStatus] = useState("");
+    const wordDownloadDisabled = exporting || (!essayOnly && blocks.length === 0);
 
     const overviewRef = useRef(null);
     const languages = languagesForMode(languageMode);
@@ -373,6 +427,118 @@ const [paper, setPaperState] = useState(
         languages.includes(previewLanguage)
             ? previewLanguage
             : languages[0];
+
+    const practiceEssay = !examMode && practiceQuestionType === "essay";
+    const stepIds = practiceEssay
+        ? ["setup", "essays"]
+        : examMode
+            ? ["setup", "cover", "paper", "scheme", "download"]
+            : ["setup", "paper", "scheme", "download"];
+    const [stepChoice, setStepChoice] = useState("setup");
+    const step = stepIds.includes(stepChoice) ? stepChoice : "setup";
+    const stepIndex = stepIds.indexOf(step);
+    const pendingStepTarget = useRef(null);
+    const [stepRequest, setStepRequest] = useState(0);
+
+    function goToStep(nextStep, target = null) {
+        if (nextStep === "paper") setActiveTool("questionPaper");
+        if (nextStep === "scheme") setActiveTool("markingScheme");
+        if (nextStep !== step && (nextStep === "paper" || nextStep === "scheme")) {
+            setStatus("");
+        }
+
+        pendingStepTarget.current = target || { id: "msg-step-intro" };
+        setStepChoice(nextStep);
+        setStepRequest(previous => previous + 1);
+    }
+
+    useEffect(() => {
+        const target = pendingStepTarget.current;
+        if (!target) return;
+        pendingStepTarget.current = null;
+
+        document.getElementById(target.id)?.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        if (target.focusId) {
+            document
+                .getElementById(target.focusId)
+                ?.focus({ preventScroll: true });
+        }
+    }, [stepRequest]);
+
+    const blockHasAnswers = block =>
+        (block.answerGroups || []).some(group =>
+            (group.answers || []).some(answer =>
+                String(answer.text ?? "").trim() ||
+                String(answer.textZh ?? "").trim()
+            )
+        );
+    const answeredCount = blocks.filter(blockHasAnswers).length;
+    const coverFields = [
+        "academicYear",
+        "date",
+        "startTime",
+        ...(languageMode !== "zh" ? ["schoolEn", "termEn"] : []),
+        ...(languageMode !== "en" ? ["schoolZh", "termZh"] : [])
+    ];
+    const coverFilled = coverFields.filter(
+        key => String(exam[key] ?? "").trim()
+    ).length;
+    const essayCount = examHasEssays ? exam.essays.length : 0;
+    const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+    const STEP_INFO = {
+        setup: {
+            title: "Set up",
+            summary: [
+                examMode ? "Exam" : "Practice",
+                examMode
+                    ? { two: "2 DBQs", twoEssay: "DBQs + essays", fourDbq: "Paper 1", essayPaper: "Paper 2" }[examSetup]
+                    : practiceEssay ? "Essays" : "DBQs",
+                practiceEssay ? null : { en: "English", zh: "中文", both: "Bilingual" }[languageMode]
+            ].filter(Boolean).join(" · "),
+            intro: "Choose what you are making and which language the Word documents use. You can come back and change this at any time — your work for each document type is kept."
+        },
+        cover: {
+            title: "Exam cover",
+            summary: coverFilled === coverFields.length
+                ? "✓ Complete"
+                : `${coverFilled}/${coverFields.length} filled`,
+            intro: "Fill in the details printed on the front cover. To see how the cover looks, open the Question paper step and choose the Cover page in the preview."
+        },
+        paper: {
+            title: "Question paper",
+            summary: essayOnly
+                ? plural(essayCount, "essay")
+                : [plural(blocks.length, "question"), essayCount ? plural(essayCount, "essay") : null]
+                    .filter(Boolean).join(" · "),
+            intro: essayOnly
+                ? "Write the essay questions offered in Paper 2, then check the preview."
+                : "Add each question with its number and marks, then enter the sources. Write the marking scheme whenever suits you: use “Marking scheme →” on a question to answer it straight away, or finish every question first."
+        },
+        scheme: {
+            title: "Marking scheme",
+            summary: essayOnly
+                ? plural(essayCount, "essay")
+                : `${answeredCount}/${blocks.length} answered`,
+            intro: essayOnly
+                ? "Write the marking scheme for each essay. Change the essay questions in the Question paper step."
+                : "Choose descriptors and enter suggested answers for each question. Questions without answers are marked ○ below. Use “← Question paper” to add or change questions at any time."
+        },
+        download: {
+            title: "Download",
+            summary: "Word documents",
+            intro: "Download the finished documents as Word files."
+        },
+        essays: {
+            title: "Essays & marking schemes",
+            summary: "Questions, schemes, Word",
+            intro: "Write each essay question and its marking scheme, then download the Word documents at the bottom of this step."
+        }
+    };
 
     const callApi = useMemo(() => {
         const functions = getFunctions(
@@ -444,6 +610,11 @@ function getEditorDocument() {
         setLanguageMode(document.languageMode || "en");
         setPaperLanguage(document.paperLanguageChoice || "en");
         setActiveTool(document.activeTool || "questionPaper");
+        setStepChoice(previous =>
+            previous === "paper" || previous === "scheme"
+                ? document.activeTool === "markingScheme" ? "scheme" : "paper"
+                : previous
+        );
 
         setBlockLanguages({});
 
@@ -851,24 +1022,100 @@ function getEditorDocument() {
             ?.focus({ preventScroll: true });
     }
 
-    async function exportWord() {
-        if (blocks.length === 0) {
+    async function exportWord(kind = activeTool === "questionPaper" ? "paper" : "scheme") {
+        if (!essayOnly && blocks.length === 0) {
             setStatus("Add at least one question first.");
             return;
         }
 
-        const exportingPaper = activeTool === "questionPaper";
+        const exportingPaper = kind === "paper";
 
         setExporting(true);
         setStatus(
             exportingPaper
-                ? "Creating English question paper…"
+                ? "Creating question paper…"
                 : "Creating marking-scheme document(s)…"
         );
 
         let downloaded = 0;
 
         try {
+            const { paper, blocks } = essayOnly
+                ? { paper: null, blocks: [] }
+                : examMode
+                    ? prepareExamDbqs(getEditorDocument())
+                    : renumberDbqSources(getEditorDocument());
+
+            if (examMode) {
+                const exportLanguages = languagesForMode(languageMode);
+                const schemes = {};
+                if (!exportingPaper && examHasEssays) {
+                    for (const language of exportLanguages) {
+                        schemes[language] = exam.essays.map((essay, i) => {
+                            const scheme = essaySchemeForExport(currentExamSchemes[essayDraftKey(essay, language)]);
+                            if (!essay[language]?.trim() || !scheme) {
+                                throw new Error(`Enter the ${languageLabel(language)} question and complete all rubric bands for Essay ${i + 1}.`);
+                            }
+                            return scheme;
+                        });
+                    }
+                }
+
+                for (const language of exportLanguages) {
+                    setStatus(
+                        `Creating ${languageLabel(language)} exam ${exportingPaper ? "question paper" : "marking scheme"}…`
+                    );
+
+                    const response = await callApi({
+                        action: "exportExam",
+                        kind,
+                        language,
+                        exam,
+                        ...(essayOnly ? {} : {
+                            paper: exportingPaper
+                                ? localizePaper(paper, language)
+                                : { sections: paper.sections.map(({ id }) => ({ id })) },
+                            paperBlocks: blocks.map(block => ({
+                                number: block.number,
+                                part: block.part,
+                                sub: block.sub,
+                                marks: block.marks,
+                                paperQuestion: language === "zh"
+                                    ? block.paperQuestionZh || ""
+                                    : block.paperQuestion || "",
+                                paperSectionId: paperSectionId(block, paper)
+                            }))
+                        }),
+                        ...(!exportingPaper && !essayOnly ? { blocks: exportPayload(blocks) } : {}),
+                        ...(!exportingPaper && examHasEssays ? { essaySchemes: schemes[language] } : {})
+                    });
+
+                    const result = response.data;
+
+                    if (typeof result?.base64 !== "string") {
+                        throw new Error("The server did not return an exam Word file.");
+                    }
+
+                    downloadBase64(result.base64, result.filename);
+                    downloaded += 1;
+
+                    if (downloaded < exportLanguages.length) {
+                        await new Promise(resolve => window.setTimeout(resolve, 500));
+                    }
+                }
+
+                setStatus(
+                    downloaded > 1
+                        ? exportingPaper
+                            ? "Chinese and English exam question papers created. Allow multiple downloads if prompted."
+                            : "Chinese and English exam marking schemes created. Allow multiple downloads if prompted."
+                        : exportingPaper
+                            ? "Exam question paper created."
+                            : "Exam marking scheme created."
+                );
+                return;
+            }
+
             if (exportingPaper) {
                 const response = await callApi({
                     action: "exportQuestionPaper",
@@ -1025,6 +1272,8 @@ function getEditorDocument() {
         let downloaded = 0;
 
         try {
+            const { paper, blocks } = renumberDbqSources(getEditorDocument());
+
             for (const language of selectedLanguages) {
                 setStatus(
                     `Creating combined ${languageLabel(language)} document…`
@@ -1134,125 +1383,186 @@ function getEditorDocument() {
 
     return (
         <main className="msg-page">
-            <header className="msg-intro">
-                <div className="msg-toolbar">
-                    <div>
-                        <h1>Question paper and marking scheme</h1>
-
-                        <p className="msg-note">
-                            Use the shared question overview, then
-                            choose Question paper or Marking scheme.
-                            Numbers and marks are shared; wording is separate.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="msg-primary"
-                        disabled={exporting || blocks.length === 0}
-                        onClick={exportWord}
-                    >
-                        {exporting
-                            ? "Creating document…"
-                            : "Download Word"}
-                    </button>
-                </div>
-
-                <div className="msg-combined-download">
-                    <button
-                        type="button"
-                        className="msg-primary"
-                        disabled={exporting || blocks.length === 0}
-                        onClick={exportCombined}
-                    >
-                        {exporting
-                            ? "Creating document(s)…"
-                            : languageMode === "both"
-                                ? "Download paper + marking scheme — English and 中文"
-                                : `Download paper + marking scheme — ${languageLabel(languageMode)
-                                }`}
-                    </button>
-
-                    <span role="status" aria-live="polite">
-                        {status}
-                    </span>
-                </div>
-
-<p className="msg-warning">
-                    Changes are not saved automatically. Use a save slot
-                    below before leaving or reloading this page.
-                    Downloading Word does not update a save slot.
-                </p>
-
+            <header className="msg-page-header">
+                <h1>Question papers and marking schemes</h1>
                 <p className="msg-note">
-                    English: <code>***text***</code> means bold italic.
-                    Chinese: <code>***文字***</code> means bold only.
-                    Answers and supporting details appear one above
-                    the other in Word.
+                    Work through the steps below. You can jump to any step at any time — nothing is lost when you switch.
                 </p>
             </header>
 
-<GeneratorDocumentTools
-                callApi={callApi}
-                getDocument={getEditorDocument}
-                onLoadDocument={loadEditorDocument}
-                disabled={exporting}
-            />
+            <nav id="msg-steps" className="msg-stepper" aria-label="Generator steps">
+                <ol>
+                    {stepIds.map((id, index) => (
+                        <li key={id}>
+                            <button
+                                type="button"
+                                className={index < stepIndex ? "msg-step-visited" : undefined}
+                                aria-current={id === step ? "step" : undefined}
+                                onClick={() => goToStep(id)}
+                            >
+                                <span className="msg-step-number" aria-hidden="true">{index + 1}</span>
+                                <span className="msg-step-text">
+                                    <span className="msg-step-title">{STEP_INFO[id].title}</span>
+                                    <span className="msg-step-summary">{STEP_INFO[id].summary}</span>
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                </ol>
+            </nav>
 
-            <div
-                className="msg-tool-tabs"
-                role="group"
-                aria-label="Document editor"
-            >
-                <button
-                    type="button"
-                    aria-pressed={activeTool === "questionPaper"}
-                    disabled={exporting}
-                    onClick={() => {
-                        setActiveTool("questionPaper");
-                        setStatus("");
-                    }}
-                >
-                    Question paper
-                </button>
+            <section id="msg-step-intro" className="msg-step-intro" aria-live="polite">
+                <p className="msg-step-count">Step {stepIndex + 1} of {stepIds.length}</p>
+                <h2>{STEP_INFO[step].title}</h2>
+                <p>{STEP_INFO[step].intro}</p>
+            </section>
 
-                <button
-                    type="button"
-                    aria-pressed={activeTool === "markingScheme"}
-                    disabled={exporting}
-                    onClick={() => {
-                        setActiveTool("markingScheme");
-                        setStatus("");
-                    }}
-                >
-                    Marking scheme
-                </button>
+            {!essayOnly && !practiceEssay && (
+                <details className="msg-descriptor-details msg-save-tools">
+                    <summary>Save slots and PDF or photo import (DBQs)</summary>
+                    <GeneratorDocumentTools
+                        key={examMode ? examSetup : generatorMode}
+                        callApi={callApi}
+                        getDocument={getEditorDocument}
+                        onLoadDocument={loadEditorDocument}
+                        examDbqCount={examMode ? (examSetup === "fourDbq" ? 4 : 2) : undefined}
+                        disabled={exporting}
+                    />
+                </details>
+            )}
+
+            <section className="msg-panel msg-step-panel" hidden={step !== "setup"}>
+                <h3>What are you making?</h3>
+                <div className="msg-choice-cards" role="group" aria-label="Generator mode">
+                    <button
+                        type="button"
+                        aria-pressed={!examMode}
+                        disabled={exporting}
+                        onClick={() => changeGeneratorMode("practice")}
+                    >
+                        <strong>Practice &amp; quizzes</strong>
+                        <span>Worksheets with data-based or essay questions</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        aria-pressed={examMode}
+                        disabled={exporting}
+                        onClick={() => changeGeneratorMode("exam")}
+                    >
+                        <strong>S4–S6 exams</strong>
+                        <span>Full exam paper with a cover page and marking scheme</span>
+                    </button>
+                </div>
+
+                <div className="msg-setup-fields">
+                    {!examMode && (
+                        <label className="msg-field msg-compact-field">
+                            <span>Practice or quiz question type</span>
+                            <select
+                                value={practiceQuestionType}
+                                disabled={exporting}
+                                onChange={event => setPracticeQuestionType(event.target.value)}
+                            >
+                                <option value="dbq">Data-based questions (DBQ)</option>
+                                <option value="essay">Essay questions</option>
+                            </select>
+                        </label>
+                    )}
+
+                    {examMode && (
+                        <ExamSettings
+                            part="setup"
+                            exam={exam}
+                            setExam={setExam}
+                            onSetupChange={nextSetup => {
+                                setExamSetup(nextSetup);
+                                setStatus("");
+                            }}
+                            languageMode={languageMode}
+                            disabled={exporting}
+                        />
+                    )}
+
+                    {!practiceEssay && (
+                        <label className="msg-field msg-compact-field">
+                            <span>Word document language</span>
+                            <select
+                                value={languageMode}
+                                disabled={exporting}
+                                onChange={event => setLanguageMode(event.target.value)}
+                            >
+                                <option value="en">English</option>
+                                <option value="zh">中文</option>
+                                <option value="both">Both / 中英雙語</option>
+                            </select>
+                        </label>
+                    )}
+                </div>
+            </section>
+
+            {examMode && (
+                <section className="msg-panel msg-step-panel" hidden={step !== "cover"}>
+                    <ExamSettings
+                        part="cover"
+                        exam={exam}
+                        setExam={setExam}
+                        onSetupChange={setExamSetup}
+                        languageMode={languageMode}
+                        disabled={exporting}
+                    />
+                </section>
+            )}
+
+            <div hidden={step !== "essays"}>
+                {practiceEssay && (
+                    <EssaySchemeMaker worksheetPaper={paper} setWorksheetPaper={setPaper} />
+                )}
             </div>
 
+            {examMode && !essayOnly && (
+                <div hidden={step !== "paper"}>
+                    <ExamSettings
+                        part="dbqNote"
+                        exam={exam}
+                        setExam={setExam}
+                        onSetupChange={setExamSetup}
+                        languageMode={languageMode}
+                        disabled={exporting}
+                    />
+                </div>
+            )}
+
+            {essayOnly && (
+                <section className="msg-panel" hidden={step !== "paper"}>
+                    <ExamSettings
+                        part="essays"
+                        exam={exam}
+                        setExam={setExam}
+                        onSetupChange={setExamSetup}
+                        languageMode={languageMode}
+                        disabled={exporting}
+                    />
+                </section>
+            )}
+
+            <div
+                id="msg-edit-dbqs"
+                hidden={
+                    practiceEssay ||
+                    !(step === "paper" || (step === "scheme" && !essayOnly))
+                }
+            >
             <section
+                id="msg-overview"
                 ref={overviewRef}
                 className="msg-panel msg-overview"
+                hidden={essayOnly}
             >
                 <div className="msg-section-header">
-                    <h2>1. Shared question overview</h2>
+                    <h2>Question overview</h2>
 
                     <div className="msg-overview-buttons">
-                        <button
-                            type="button"
-                            disabled={exporting}
-                            onClick={inputSampleText}
-                        >
-                            Load marking-scheme sample
-                        </button>
-
-                        <button
-                            type="button"
-                            disabled={exporting}
-                            onClick={startBlankScheme}
-                        >
-                            Clear questions / answers
-                        </button>
-
                         <button
                             type="button"
                             className="msg-primary"
@@ -1260,39 +1570,23 @@ function getEditorDocument() {
                         >
                             + Add question
                         </button>
+                        <details className="msg-descriptor-details">
+                            <summary>Sample and reset</summary>
+                            <div className="msg-actions">
+                                <button type="button" disabled={exporting} onClick={inputSampleText}>
+                                    Load marking-scheme sample
+                                </button>
+                                <button type="button" disabled={exporting} onClick={startBlankScheme}>
+                                    Clear questions / answers
+                                </button>
+                            </div>
+                        </details>
                     </div>
                 </div>
+                {status && <p className="msg-note">{status}</p>}
 
-                <fieldset className="msg-language-options">
-                    <legend>
-                        Document languages — shared by both tools
-                    </legend>
-
-                    {[
-                        ["en", "English"],
-                        ["zh", "中文"],
-                        ["both", "Both / 中英雙語"]
-                    ].map(([value, label]) => (
-                        <label
-                            key={value}
-                            className="msg-checkbox"
-                        >
-                            <input
-                                type="radio"
-                                name="msg-language-mode"
-                                value={value}
-                                checked={languageMode === value}
-                                disabled={exporting}
-                                onChange={() =>
-                                    setLanguageMode(value)
-                                }
-                            />
-
-                            <span>{label}</span>
-                        </label>
-                    ))}
-                </fieldset>
-
+                <details className="msg-descriptor-details">
+                <summary>Help with numbering, marks and languages</summary>
                 <p className="msg-note">
                     Numbers, parts, subquestions and marks are shared.
                     Paper wording updates the matching language’s
@@ -1309,6 +1603,7 @@ function getEditorDocument() {
                     Enter marks once, such as 3; output formats
                     them for each language.
                 </p>
+                </details>
 
                 <div className="msg-overview-scroll">
                     <table className="msg-overview-table">
@@ -1366,7 +1661,7 @@ function getEditorDocument() {
                                     <td>
                                         {activeTool === "questionPaper" ? (
                                             <>
-                                                <label className="msg-field">
+                                                <label className="msg-field msg-compact-field">
                                                     <span>Main question group</span>
 
                                                     <select
@@ -1521,6 +1816,21 @@ function getEditorDocument() {
                                                     : "Edit answers"}
                                             </button>
 
+                                            {activeTool === "questionPaper" && (
+                                                <button
+                                                    type="button"
+                                                    className="msg-jump-button"
+                                                    onClick={() =>
+                                                        goToStep("scheme", {
+                                                            id: `msg-block-${block.id}`
+                                                        })
+                                                    }
+                                                >
+                                                    {blockHasAnswers(block) ? "✓ " : ""}
+                                                    Marking scheme →
+                                                </button>
+                                            )}
+
                                             <div className="msg-inline-actions">
                                                 <button
                                                     type="button"
@@ -1590,11 +1900,13 @@ function getEditorDocument() {
 
             {activeTool === "questionPaper" && (
                 <div id="msg-paper-editor">
-<WorksheetSettings
-            paper={paper}
-            setPaper={setPaper}
-            blocks={blocks}
-          />
+{!examMode && (
+            <WorksheetSettings
+              paper={paper}
+              setPaper={setPaper}
+              blocks={blocks}
+            />
+          )}
 
           <LanguageTabs
             id="msg-paper-source-language"
@@ -1617,43 +1929,131 @@ function getEditorDocument() {
                                 : undefined
                         }
                     >
+                        <section className="msg-panel" hidden={essayOnly}>
+                            <div className="msg-actions">
+                                <button
+                                    type="button"
+                                    disabled={exporting}
+                                    onClick={() => {
+                                        try {
+                                            const updated = examMode
+                                                ? prepareExamDbqs(getEditorDocument())
+                                                : renumberDbqSources(getEditorDocument());
+
+                                            setPaper(updated.paper);
+                                            setBlocks(updated.blocks);
+                                            setStatus(
+                                                examMode
+                                                    ? "Exam questions, sources and references renumbered. Review the preview before saving."
+                                                    : "DBQ sources and references renumbered. Review the preview before saving."
+                                            );
+                                        } catch (error) {
+                                            setStatus(error.message || "Could not renumber the DBQ sources.");
+                                        }
+                                    }}
+                                >
+                                    {examMode ? "Renumber exam questions and sources" : "Renumber DBQ sources"}
+                                </button>
+                            </div>
+
+                            <p className="msg-note">
+                                When entering a DBQ by hand, use the original letters
+                                in the source labels and question wording first.
+                                Then click this button to update them together.
+                                Word downloads also apply this numbering automatically.
+                            </p>
+                        </section>
+
                         <QuestionPaper
+                            key={examMode ? exam.setup : "practice"}
                             paper={paper}
                             setPaper={setPaper}
                             blocks={blocks}
                             updateBlock={updateBlock}
                             language={paperLanguage}
+                            examPreview={examMode ? {
+                                essayOnly,
+                                hasEssays: essayOnly || exam.setup === "twoEssay",
+                                load: async () => {
+                                    if (essayOnly) {
+                                        const response = await callApi({
+                                            action: "exportExam",
+                                            kind: "preview",
+                                            language: paperLanguage,
+                                            exam
+                                        });
+                                        return response.data;
+                                    }
+
+                                    const draft = prepareExamDbqs(getEditorDocument());
+                                    const response = await callApi({
+                                        action: "exportExam",
+                                        kind: "preview",
+                                        language: paperLanguage,
+                                        exam,
+                                        paper: localizePaper(draft.paper, paperLanguage),
+                                        paperBlocks: draft.blocks.map(block => ({
+                                            number: block.number,
+                                            part: block.part,
+                                            sub: block.sub,
+                                            marks: block.marks,
+                                            paperSectionId: paperSectionId(block, draft.paper),
+                                            paperQuestion: paperLanguage === "zh"
+                                                ? block.paperQuestionZh || ""
+                                                : block.paperQuestion || ""
+                                        }))
+                                    });
+
+                                    return {
+                                        ...response.data,
+                                        paper: localizePaper(draft.paper, paperLanguage),
+                                        blocks: draft.blocks.map(block => ({
+                                            ...block,
+                                            number: questionNumber(block.number),
+                                            part: parenthesized(block.part),
+                                            sub: parenthesized(block.sub),
+                                            paperQuestion: paperLanguage === "zh"
+                                                ? block.paperQuestionZh || ""
+                                                : block.paperQuestion || ""
+                                        }))
+                                    };
+                                }
+                            } : null}
                         />
                     </div>
 
-                    <section className="msg-panel">
-                        <div className="msg-actions">
-                            <button
-                                type="button"
-                                className="msg-primary"
-                                disabled={
-                                    exporting || blocks.length === 0
-                                }
-                                onClick={exportWord}
-                            >
-                                {exporting
-                                    ? "Creating document…"
-                                    : `Download ${languageLabel(paperLanguage)} question paper (.docx)`}
-                            </button>
-
-                            <span role="status" aria-live="polite">
-                                {status}
-                            </span>
-                        </div>
-                    </section>
                 </div>
             )}
 
             {activeTool === "markingScheme" && (
                 <>
                     <h2 className="msg-stage-title">
-                        2. Descriptors and answers
+                        Descriptors and answers
                     </h2>
+
+                    {blocks.length > 0 && (
+                        <nav className="msg-question-checklist" aria-label="Jump to a question's marking scheme">
+                            {blocks.map((block, index) => {
+                                const done = blockHasAnswers(block);
+
+                                return (
+                                    <button
+                                        key={block.id}
+                                        type="button"
+                                        className={done ? "msg-check-done" : undefined}
+                                        title={done ? "Answers entered" : "No answers yet"}
+                                        onClick={() => goToAnswers(block.id)}
+                                    >
+                                        <span aria-hidden="true">{done ? "✓" : "○"}</span>
+                                        {" "}{questionLabel(block, index)}
+                                        <span className="msg-visually-hidden">
+                                            {done ? " — answers entered" : " — no answers yet"}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </nav>
+                    )}
 
                     {blocks.map((block, index) => {
                         const selectedLanguage =
@@ -1706,14 +2106,29 @@ function getEditorDocument() {
                                         )}
                                     </h2>
 
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            goToOverview(block.id)
-                                        }
-                                    >
-                                        Edit question above ↑
-                                    </button>
+                                    <div className="msg-overview-buttons">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                goToOverview(block.id)
+                                            }
+                                        >
+                                            Edit question above ↑
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="msg-jump-button"
+                                            onClick={() =>
+                                                goToStep("paper", {
+                                                    id: "msg-overview",
+                                                    focusId: `msg-paper-question-${block.id}-${languages[0]}`
+                                                })
+                                            }
+                                        >
+                                            ← Question paper
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div className="msg-shared-settings msg-compact-settings">
@@ -2075,7 +2490,7 @@ function getEditorDocument() {
                     })}
 
                     <section className="msg-panel">
-                        <h2>3. Layout preview</h2>
+                        <h2>Marking scheme preview</h2>
 
                         <p className="msg-note">
                             Each question uses its own layout.
@@ -2127,25 +2542,114 @@ function getEditorDocument() {
                             and answer text is not automatically translated.
                         </p>
 
-                        <div className="msg-actions">
-                            <button
-                                type="button"
-                                className="msg-primary"
-                                disabled={exporting || blocks.length === 0}
-                                onClick={exportWord}
-                            >
-                                {exporting
-                                    ? "Creating document…"
-                                    : "Download Word (.docx)"}
-                            </button>
-
-                            <span role="status" aria-live="polite">
-                                {status}
-                            </span>
-                        </div>
                     </section>
                 </>
             )}
+            </div>
+            {examMode && exam.setup === "twoEssay" && (
+                <section className="msg-panel" hidden={step !== "paper"}>
+                    <ExamSettings
+                        part="essays"
+                        exam={exam}
+                        setExam={setExam}
+                        onSetupChange={setExamSetup}
+                        languageMode={languageMode}
+                        disabled={exporting}
+                    />
+                </section>
+            )}
+            {examHasEssays && (
+                <div hidden={step !== "scheme"}>
+                    <EssaySchemeMaker
+                        key={exam.setup}
+                        exam={exam}
+                        setExam={setExam}
+                        examSchemes={currentExamSchemes}
+                        setExamSchemes={update => setExamSchemes(previous => ({
+                            ...previous,
+                            [examSetup]: update(previous[examSetup] ?? {})
+                        }))}
+                        disabled={exporting}
+                    />
+                </div>
+            )}
+            {(examMode || practiceQuestionType === "dbq") && (
+                <section id="msg-downloads" className="msg-panel msg-download-panel" hidden={step !== "download"}>
+                    <h2>Download Word documents</h2>
+                    <ul className="msg-download-checklist" aria-label="Before you download">
+                        {examMode && (
+                            <li className={coverFilled === coverFields.length ? "msg-check-done" : undefined}>
+                                <span aria-hidden="true">{coverFilled === coverFields.length ? "✓" : "○"}</span>
+                                {" "}Exam cover: {coverFilled}/{coverFields.length} details filled
+                                {coverFilled < coverFields.length && (
+                                    <button type="button" className="msg-small-button" onClick={() => goToStep("cover")}>
+                                        Go to exam cover
+                                    </button>
+                                )}
+                            </li>
+                        )}
+                        {!essayOnly && (
+                            <li className={blocks.length > 0 && answeredCount === blocks.length ? "msg-check-done" : undefined}>
+                                <span aria-hidden="true">{blocks.length > 0 && answeredCount === blocks.length ? "✓" : "○"}</span>
+                                {" "}DBQ marking scheme: {answeredCount}/{blocks.length} questions answered
+                                {answeredCount < blocks.length && (
+                                    <button type="button" className="msg-small-button" onClick={() => goToStep("scheme")}>
+                                        Go to marking scheme
+                                    </button>
+                                )}
+                            </li>
+                        )}
+                        {examHasEssays && (
+                            <li>
+                                <span aria-hidden="true">•</span>
+                                {" "}{plural(essayCount, "essay question")}
+                                <button type="button" className="msg-small-button" onClick={() => goToStep("scheme")}>
+                                    Check essay marking schemes
+                                </button>
+                            </li>
+                        )}
+                    </ul>
+                    <p className="msg-note">
+                        {examHasEssays
+                            ? "The exam marking scheme includes all essays and any DBQs in this setup."
+                            : "Download the question paper or marking scheme in your selected language(s)."}
+                    </p>
+                    <div className="msg-actions">
+                        <button type="button" className="msg-primary" disabled={wordDownloadDisabled}
+                            onClick={() => exportWord("scheme")}>
+                            {examMode ? "Download exam marking scheme" : "Download marking scheme"}
+                        </button>
+                        <button type="button" disabled={wordDownloadDisabled} onClick={() => exportWord("paper")}>
+                            {examMode ? "Download exam question paper" : "Download question paper"}
+                        </button>
+                        {!examMode && (
+                            <button type="button" disabled={exporting || !blocks.length} onClick={exportCombined}>
+                                Download paper + marking scheme
+                            </button>
+                        )}
+                    </div>
+                    <p role="status" className="msg-note">{status}</p>
+                    <p className="msg-warning">
+                        {essayOnly
+                            ? "Cover settings and essays are not saved. Download before leaving or reloading."
+                            : "Changes are not saved automatically. Use a save slot for DBQs. Word downloads do not update a save slot."}
+                        {examHasEssays && !essayOnly && " Cover settings and essays are not included in save slots."}
+                    </p>
+                </section>
+            )}
+
+            <nav className="msg-step-footer" aria-label="Previous or next step">
+                {stepIndex > 0 ? (
+                    <button type="button" onClick={() => goToStep(stepIds[stepIndex - 1])}>
+                        ← Back: {STEP_INFO[stepIds[stepIndex - 1]].title}
+                    </button>
+                ) : <span />}
+                {stepIndex < stepIds.length - 1 && (
+                    <button type="button" className="msg-primary" onClick={() => goToStep(stepIds[stepIndex + 1])}>
+                        Next: {STEP_INFO[stepIds[stepIndex + 1]].title} →
+                    </button>
+                )}
+            </nav>
         </main>
     );
 }

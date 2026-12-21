@@ -175,6 +175,7 @@ async function sha256(bytes) {
 
 export default function PoeImportPanel({
     mode,
+    essayLanguage,
     entries,
     disabled = false,
     buildPrompt,
@@ -544,6 +545,7 @@ const prompt = mode === 'generator'
 
             const response = await callPoe({
                 mode,
+                ...(essayLanguage ? { essayLanguage } : {}),
                 jobId,
                 prompt,
                 files: manifest,

@@ -1,0 +1,128 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isPoeOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'clng@ktls.edu.hk';
+    }
+
+    function isPoeAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email.lower() == 'clng@ktls.edu.hk'
+          ||
+          firestore.get(
+            /databases/(default)/documents/user_roles/$(request.auth.token.email.lower())
+          ).data.role == 'admin'
+        );
+    }
+
+    match /ai_imports/{uid}/{jobId}/{fileId} {
+      allow read: if isPoeAdmin()
+        && request.auth.uid == uid;
+
+      allow create: if isPoeAdmin()
+        && request.auth.uid == uid
+        && jobId.matches('^[a-f0-9-]{36}$')
+        && request.resource.contentType == 'application/pdf'
+        && request.resource.size > 0
+        && (
+          (
+            // Existing sample and archive import PDFs.
+            fileId in [
+              'sample.pdf',
+              'question_en.pdf',
+              'question_zh.pdf',
+              'answer_en.pdf',
+              'answer_zh.pdf',
+              'essay_en.pdf',
+              'essay_zh.pdf',
+              'performance_en.pdf',
+              'performance_zh.pdf'
+            ]
+            && request.resource.size <= 100 * 1024 * 1024
+          )
+          ||
+          (
+            // Question-paper and marking-scheme editor import.
+            fileId == 'generator.pdf'
+            && request.resource.size <= 20 * 1024 * 1024
+          )
+        );
+
+      // Uploaded inputs cannot be overwritten.
+      allow update: if false;
+
+      allow delete: if isPoeAdmin()
+        && request.auth.uid == uid;
+    }
+
+    match /poe_private/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Temporary input area used only by the superadmin upload screen.
+    match /skillbooks_uploads/{uid}/{fileName} {
+      allow read: if isPoeOwner()
+        && request.auth.uid == uid;
+
+      allow create: if isPoeOwner()
+        && request.auth.uid == uid
+        && fileName.matches('^[a-f0-9-]{36}[.]pdf$')
+        && request.resource.contentType == 'application/pdf'
+        && request.resource.size > 0
+        && request.resource.size <= 30 * 1024 * 1024;
+
+      allow update: if false;
+
+      allow delete: if isPoeOwner()
+        && request.auth.uid == uid;
+    }
+
+    // Originals and temporary assembled PDFs are backend-only.
+    match /skillbooks_private/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Preserve existing signed-in reading outside the protected paths.
+    // Only verified administrators may create, overwrite or delete files.
+    //
+    // Keep every protected path excluded from BOTH permissions below.
+    // Otherwise this catch-all could override its stricter rules.
+
+    // Protected version attachments.
+    // Students receive bytes only through the authenticated backend.
+    match /archive_versions/{archiveId}/{fileName} {
+      allow read: if isPoeAdmin();
+
+      allow create: if isPoeAdmin()
+        && fileName.matches('^[a-f0-9-]{36}[.]pdf$')
+        && request.resource.contentType == 'application/pdf'
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024;
+
+      // Saved files are immutable. Replacements get new paths.
+      allow update, delete: if false;
+    }
+
+    match /{root}/{allPaths=**} {
+      allow read: if request.auth != null
+        && root != 'ai_imports'
+        && root != 'poe_private'
+        && root != 'skillbooks_uploads'
+        && root != 'skillbooks_private'
+        && root != 'archive_versions';
+
+      allow write: if isPoeAdmin()
+        && root != 'ai_imports'
+        && root != 'poe_private'
+        && root != 'skillbooks_uploads'
+        && root != 'skillbooks_private'
+        && root != 'archive_versions';
+    }
+  }
+}

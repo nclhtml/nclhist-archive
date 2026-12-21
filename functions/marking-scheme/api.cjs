@@ -20,12 +20,23 @@ const {
 
 const {
   buildQuestionPaper,
-  exportQuestionPaper
+  exportQuestionPaper,
+  PAPER_NUMBERING,
+  paperTableStyles
 } = require("./questionPaper.cjs");
 
 const {
   handleGeneratorDocumentAction
 } = require("./generatorDocuments.cjs");
+
+const {
+  readExam,
+  examPreviewData,
+  examSchemeHeading,
+  examEssaySchemeHeading,
+  examFooter
+} = require("./examPaper.cjs");
+const { essayWordChildren } = require("./essaySchemes.cjs");
 
 const SUPER_ADMIN = "clng@ktls.edu.hk";
 
@@ -845,12 +856,13 @@ function tableForBlock(block, language) {
   });
 }
 
-function separatorParagraph() {
+function separatorParagraph(newPage = false) {
   /*
    * Separate independent question tables so Word does
    * not join tables with different column layouts.
    */
   return new Paragraph({
+    pageBreakBefore: newPage,
     spacing: {
       before: 0,
       after: 0,
@@ -870,7 +882,9 @@ function separatorParagraph() {
 async function generateDocument(
   blocks,
   languageMode,
-  paperChildren = null
+  paperChildren = null,
+  exam = null,
+  essayEntries = []
 ) {
   const children = paperChildren
     ? [
@@ -902,7 +916,7 @@ async function generateDocument(
           ]
         })
       ]
-    : [];
+    : exam ? examSchemeHeading(exam) : [];
 
   const languages = languagesForMode(languageMode);
 
@@ -950,7 +964,7 @@ async function generateDocument(
 
     blocks.forEach((block, blockIndex) => {
       if (blockIndex > 0) {
-        children.push(separatorParagraph());
+        children.push(separatorParagraph(Boolean(exam && block.number)));
       }
 
       children.push(
@@ -959,8 +973,18 @@ async function generateDocument(
     });
   });
 
+  if (exam?.hasEssays) {
+    children.push(
+      examEssaySchemeHeading(exam),
+      ...essayWordChildren(essayEntries, languageMode, { exam: true })
+    );
+  }
+
   const document = new Document({
+    ...(paperChildren ? { numbering: PAPER_NUMBERING } : {}),
+
     styles: {
+      ...(paperChildren ? { externalStyles: paperTableStyles() } : {}),
       default: {
         document: {
           run: {
@@ -980,8 +1004,9 @@ async function generateDocument(
       }
     },
 
-    sections: [
+sections: [
       {
+        ...(exam ? { footers: { default: examFooter(exam, "scheme") } } : {}),
         properties: {
           page: {
             size: {
@@ -1059,7 +1084,62 @@ if (data.action === "authorize") {
         );
       }
 
-if (data.action === "exportQuestionPaper") {
+if (data.action === "exportExam") {
+        if (JSON.stringify(data).length > 2000000) {
+          fail("resource-exhausted", "This exam is too large to export.");
+        }
+
+        const { language, kind, paper, paperBlocks } = data;
+        const preview = kind === "preview";
+        const exam = readExam(
+          data.exam,
+          language,
+          paper,
+          paperBlocks,
+          preview ? "paper" : kind
+        );
+
+        if (preview) {
+          return examPreviewData(exam);
+        }
+
+        if (kind === "paper") {
+          return await exportQuestionPaper({
+            language,
+            paper,
+            blocks: paperBlocks
+          }, exam);
+        }
+
+        const blocks = exam.count ? validateBlocks(data.blocks, language) : [];
+
+        if (exam.count && (blocks.length !== paperBlocks.length ||
+            blocks.some((block, index) =>
+              block.marks.trim() !== String(paperBlocks[index].marks ?? "").trim()
+            ))) {
+          fail("invalid-argument", "The DBQ marks in the paper and marking scheme do not match.");
+        }
+
+        let essayEntries = [];
+        if (exam.hasEssays) {
+          if (!Array.isArray(data.essaySchemes) || data.essaySchemes.length !== exam.essays.length) {
+            fail("invalid-argument", "Complete the marking schemes for all essay questions.");
+          }
+          essayEntries = exam.essays.map((question, index) => ({
+            ...objectValue(data.essaySchemes[index]),
+            question,
+            number: index + 1
+          }));
+        }
+
+        const paperTag = exam.paperNumber ? `-paper-${exam.paperNumber}` : "";
+        return {
+          filename: `${exam.form}-history-exam${paperTag}-marking-scheme-${language}.docx`,
+          base64: await generateDocument(blocks, language, null, exam, essayEntries)
+        };
+      }
+
+      if (data.action === "exportQuestionPaper") {
         return await exportQuestionPaper(data);
       }
 

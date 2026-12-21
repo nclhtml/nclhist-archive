@@ -572,6 +572,51 @@ async function privateBytes(storagePath) {
   return bytes;
 }
 
+async function copyBookPages(asset, pages) {
+  const source = await PDFDocument.load(await privateBytes(asset.path));
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, pages.map(number => number - 1));
+  copied.forEach(page => output.addPage(page));
+  return Buffer.from(await output.save());
+}
+
+async function essayBookSections(language) {
+  checkKindLanguage("essay", language);
+  const config = await readConfig();
+  const asset = config.books.essay[language];
+  const sections = [];
+  const issues = [];
+
+  if (asset) {
+    for (const section of config.sections.essay) {
+      if (!section[language]) continue;
+      const title = (language === "zh" ? section.titleZh : section.titleEn)
+        || section.titleEn || section.titleZh;
+      let pages;
+      try {
+        pages = parseRanges(section[language], asset.pageCount);
+      } catch (error) {
+        if (error.status !== 400) throw error;
+        issues.push(`${title}: ${error.message}`);
+        continue;
+      }
+      if (!pages.length) continue;
+      sections.push({
+        id: section.id,
+        title,
+        range: section[language],
+        pages,
+        revision: JSON.stringify([asset.id, pages])
+      });
+    }
+  }
+
+  return { asset, sections, issues };
+}
+
+exports.essayBookSections = essayBookSections;
+exports.copyBookPages = copyBookPages;
+
 async function createSession(account, options) {
   const {
     asset,
@@ -604,23 +649,13 @@ async function createSession(account, options) {
   });
 
   if (temporary) {
-    const source = await PDFDocument.load(await privateBytes(asset.path));
-    const output = await PDFDocument.create();
-
-    const copied = await output.copyPages(
-      source,
-      pages.map(number => number - 1)
-    );
-
-    copied.forEach(page => output.addPage(page));
-
-    const bytes = await output.save();
+    const bytes = await copyBookPages(asset, pages);
 
     if (bytes.length > MAX_BYTES) {
       fail(400, "The assembled recall document is too large.");
     }
 
-    await bucket.file(storagePath).save(Buffer.from(bytes), {
+    await bucket.file(storagePath).save(bytes, {
       resumable: false,
       metadata: {
         contentType: "application/pdf",

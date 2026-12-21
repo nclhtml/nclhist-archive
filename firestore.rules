@@ -1,0 +1,505 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------------------------------
+    // Existing website permissions
+    // --------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string;
+    }
+
+    function currentEmail() {
+      return request.auth.token.email.lower().trim();
+    }
+
+    // The superadmin is identified by the verified Firebase login,
+    // not by an editable field in a browser or student record.
+    function isSuperAdmin() {
+      return hasEmail()
+        && request.auth.token.get('email_verified', false) == true
+        && currentEmail() == 'clng@ktls.edu.hk';
+    }
+
+    function getRole() {
+      return isSuperAdmin()
+        ? 'admin'
+        : (
+            hasEmail()
+            && exists(
+              /databases/$(database)/documents/user_roles/$(currentEmail())
+            )
+              ? get(
+                  /databases/$(database)/documents/user_roles/$(currentEmail())
+                ).data.get('role', 'student')
+              : 'student'
+          );
+    }
+
+    function isAuthorized() {
+      return isSuperAdmin()
+        || (
+          hasEmail()
+          && exists(
+            /databases/$(database)/documents/user_roles/$(currentEmail())
+          )
+        );
+    }
+
+    // Only superadmin-written mappings grant class access.
+    // A mapping with an outdated role is not accepted.
+    function assignedClasses() {
+      return isAuthorized()
+        && exists(
+          /databases/$(database)/documents/user_students/$(currentEmail())
+        )
+        && get(
+          /databases/$(database)/documents/user_students/$(currentEmail())
+        ).data.get('role', '') == getRole()
+        && get(
+          /databases/$(database)/documents/user_students/$(currentEmail())
+        ).data.get('assignedClasses', []) is list
+          ? get(
+              /databases/$(database)/documents/user_students/$(currentEmail())
+            ).data.assignedClasses
+          : [];
+    }
+
+    function canReadClassAssessment(assessment) {
+      let permitted = assignedClasses();
+
+      return (
+          assessment.get('classes', []) is list
+          && assessment.get('classes', []).hasAny(permitted)
+        )
+        || assessment.get('className', '') in permitted;
+    }
+
+    match /user_roles/{email} {
+      // Users need their own role document to sign in.
+      allow get: if hasEmail()
+        && (
+          email == currentEmail()
+          || isSuperAdmin()
+        );
+
+      // Only the superadmin may retrieve the full access list.
+      allow list: if isSuperAdmin();
+
+      // Ordinary admins cannot add, change or remove permissions.
+      allow create, update: if isSuperAdmin();
+
+      // Protect the superadmin's own role document from deletion.
+      allow delete: if isSuperAdmin()
+        && email != 'clng@ktls.edu.hk';
+    }
+
+    match /user_progress/{email} {
+      allow read, write: if hasEmail()
+        && (
+          currentEmail() == email.lower().trim()
+          || getRole() == 'admin'
+        );
+    }
+
+    match /user_progress/{email}/{document=**} {
+      allow read, write: if hasEmail()
+        && (
+          currentEmail() == email.lower().trim()
+          || getRole() == 'admin'
+        );
+    }
+
+    match /archives/{document=**} {
+      // Administrators retain direct access for the existing safe
+      // upload/edit/delete transaction workflow.
+      //
+      // Student archive reads go through archiveCatalogue, which
+      // checks the saved role and explicit class assignments.
+      allow read: if hasEmail() && getRole() == 'admin';
+
+      allow write: if hasEmail() && getRole() == 'admin';
+    }
+
+    match /system_settings/{settingId} {
+      // Preserve existing settings-read permissions.
+      allow read: if isSignedIn();
+
+      // Preserve superadmin control of access configuration
+      // and ordinary-admin access to tag translations.
+      allow write: if isSuperAdmin()
+        || (
+          hasEmail()
+          && getRole() == 'admin'
+          && settingId == 'translations'
+        );
+
+      // Archive administrators also need to update the shared
+      // archive-write revision document.
+      //
+      // This grants no access to other configuration documents.
+      // Ordinary admins cannot delete this guard.
+      allow create, update: if hasEmail()
+        && getRole() == 'admin'
+        && settingId == 'archive_write_guard'
+        && request.resource.data.keys().hasAll([
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && request.resource.data.version is string
+        && request.resource.data.version.size() > 0
+        && request.resource.data.version.size() <= 128
+        && request.resource.data.updatedAt is string
+        && request.resource.data.updatedAt.size() <= 64
+        && request.resource.data.updatedBy is string
+        && request.resource.data.updatedBy.lower().trim()
+          == currentEmail();
+    }
+
+    match /settings/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && getRole() == 'admin';
+    }
+
+    match /admin_timetables/{document=**} {
+      allow read, write: if isSignedIn() && getRole() == 'admin';
+    }
+
+    match /students/{studentId} {
+      allow read: if hasEmail()
+        && (
+          getRole() == 'admin'
+          || (
+            isAuthorized()
+            && resource.data.get('email', '') == currentEmail()
+          )
+        );
+
+      // Preserve existing administrator record-management permissions.
+      allow write: if hasEmail()
+        && getRole() == 'admin';
+    }
+
+    match /user_students/{email} {
+      allow get: if hasEmail()
+        && (
+          isSuperAdmin()
+          || (
+            isAuthorized()
+            && email == currentEmail()
+          )
+        );
+
+      allow list: if isSuperAdmin();
+
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /printing_orders/{document=**} {
+      allow read: if isSignedIn() && isAuthorized();
+      allow write: if isSignedIn() && getRole() == 'admin';
+    }
+
+    match /student_samples/{document=**} {
+      allow read: if isSignedIn() && isAuthorized();
+      allow write: if isSignedIn() && getRole() == 'admin';
+    }
+
+    match /assessments/{assessmentId} {
+      allow read: if hasEmail()
+        && (
+          getRole() == 'admin'
+          || (
+            isAuthorized()
+            && resource.data.get('designatedSource', null) == null
+            && resource.data.get('designatedPending', false) != true
+            && canReadClassAssessment(resource.data)
+          )
+        );
+
+      // Generated provenance is created only by the backend.
+      allow create: if hasEmail()
+        && getRole() == 'admin'
+        && !request.resource.data.keys().hasAny([
+          'designatedSource',
+          'designatedPending',
+          'designatedSourceDeletedAt'
+        ]);
+
+      // Administrators can configure and mark generated items,
+      // but cannot forge/remove their source identity.
+      allow update: if hasEmail()
+        && getRole() == 'admin'
+        && request.resource.data.get('designatedSource', null)
+          == resource.data.get('designatedSource', null)
+        && request.resource.data.get('designatedSourceDeletedAt', null)
+          == resource.data.get('designatedSourceDeletedAt', null);
+
+      // Generated items are removed only through the designated
+      // backend, which checks saved student data transactionally.
+      allow delete: if hasEmail()
+        && getRole() == 'admin'
+        && resource.data.get('designatedSource', null) == null;
+    }
+
+    match /login_logs/{document=**} {
+      allow create: if isSignedIn();
+
+      allow read, update, delete: if isSignedIn()
+        && getRole() == 'admin';
+    }
+
+    match /admin_logs/{document=**} {
+      // Verified reports and bank-change audit logs are backend-only.
+      allow create: if isSignedIn()
+        && !(request.resource.data.get('type', '') in [
+          'USER_REPORT',
+          'KNOWLEDGE_REPORT',
+          'KNOWLEDGE_BANK_EDIT'
+        ]);
+
+      allow read: if isSignedIn()
+        && getRole() == 'admin';
+
+      // Browsers may mark protected logs viewed, but cannot
+      // rewrite their author, IDs, operation or report content.
+      allow update: if isSignedIn()
+        && getRole() == 'admin'
+        && (
+          (
+            resource.data.get('type', '') in [
+              'USER_REPORT',
+              'KNOWLEDGE_REPORT',
+              'KNOWLEDGE_BANK_EDIT'
+            ]
+            && request.resource.data.diff(resource.data)
+              .affectedKeys().hasOnly(['viewed'])
+          )
+          || (
+            !(resource.data.get('type', '') in [
+              'USER_REPORT',
+              'KNOWLEDGE_REPORT',
+              'KNOWLEDGE_BANK_EDIT'
+            ])
+            && !(request.resource.data.get('type', '') in [
+              'USER_REPORT',
+              'KNOWLEDGE_REPORT',
+              'KNOWLEDGE_BANK_EDIT'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && getRole() == 'admin'
+        && !(resource.data.get('type', '') in [
+          'USER_REPORT',
+          'KNOWLEDGE_REPORT',
+          'KNOWLEDGE_BANK_EDIT'
+        ]);
+    }
+
+    match /report_private/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Private document-generator saves.
+    // Browsers cannot access these records directly.
+    // All save/load/list/delete operations go through
+    // markingSchemeApi, which checks administrator access
+    // and uses the signed-in account's UID.
+    match /generator_documents/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /archive_version_settings/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Keep the existing exercise-catalogue permission.
+    // Live game records have additional checks below.
+    match /exercises/{document=**} {
+      allow read: if isSignedIn() && isAuthorized();
+      allow write: if isSignedIn() && getRole() == 'admin';
+    }
+
+    match /sessions/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && getRole() == 'admin';
+    }
+
+    // --------------------------------------------------
+    // History Game permissions
+    // --------------------------------------------------
+
+    function hgSignedIn() {
+      return hasEmail()
+        && request.auth.token.email_verified == true;
+    }
+
+    function hgTeacher() {
+      return hgSignedIn()
+        && (
+          currentEmail() == 'clng@ktls.edu.hk'
+          || getRole() == 'admin'
+        );
+    }
+
+    // This is used only when access was granted by class.
+    function hgClassStillMatches(grant) {
+      let profile = get(
+        /databases/$(database)/documents/students/$(grant.studentId)
+      ).data;
+
+      return profile.email is string
+        && profile.email.lower().trim() == currentEmail()
+        && profile.className == grant.className;
+    }
+
+    function hgStudentAssignmentMatches(exerciseId, assignedGroups) {
+      let grant = get(
+        /databases/$(database)/documents/hgExerciseAccess/$(exerciseId)/users/$(request.auth.uid)
+      ).data;
+
+      return isAuthorized()
+        && grant.exerciseId == exerciseId
+        && grant.email == currentEmail()
+        && grant.roleValue == getRole()
+        && grant.assignedGroups == assignedGroups
+        && (
+          grant.basis == 'all'
+          || grant.basis == 'role'
+          || (
+            grant.basis == 'class'
+            && hgClassStillMatches(grant)
+          )
+        );
+    }
+
+    function hgExerciseAllowed(exerciseId) {
+      let exercise = get(
+        /databases/$(database)/documents/exercises/$(exerciseId)
+      ).data;
+
+      return hgSignedIn()
+        && exercise.componentName == 'HistoryGame'
+        && (
+          hgTeacher()
+          || (
+            exercise.assignedGroups is list
+            && hgStudentAssignmentMatches(
+              exerciseId,
+              exercise.assignedGroups
+            )
+          )
+        );
+    }
+
+    function hgRoomReadable(roomId, room) {
+      return hgSignedIn()
+        && room.accessVersion == 2
+        && room.exerciseId is string
+        && hgExerciseAllowed(room.exerciseId)
+        && (
+          (
+            room.ownerUid == request.auth.uid
+            && hgTeacher()
+          )
+          || exists(
+            /databases/$(database)/documents/hgRooms/$(roomId)/players/$(request.auth.uid)
+          )
+        );
+    }
+
+    function hgRoomOwner(roomId) {
+      let room = get(
+        /databases/$(database)/documents/hgRooms/$(roomId)
+      ).data;
+
+      return hgTeacher()
+        && room.accessVersion == 2
+        && room.ownerUid == request.auth.uid
+        && hgExerciseAllowed(room.exerciseId);
+    }
+
+    function hgOwnPlayerReadable(roomId, playerId) {
+      let room = get(
+        /databases/$(database)/documents/hgRooms/$(roomId)
+      ).data;
+
+      return hgSignedIn()
+        && playerId == request.auth.uid
+        && hgRoomReadable(roomId, room);
+    }
+
+    match /hgRooms/{roomId} {
+      allow get: if hgRoomReadable(roomId, resource.data);
+
+      allow list: if false;
+      allow create, update, delete: if false;
+
+      match /players/{playerId} {
+        allow get: if hgRoomOwner(roomId)
+          || hgOwnPlayerReadable(roomId, playerId);
+
+        allow list: if hgRoomOwner(roomId);
+
+        allow create, update, delete: if false;
+      }
+    }
+
+    // The server returns the permitted session summaries.
+    // Browsers do not read these records directly.
+    match /hgUsers/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Assignment checks are written only by the server.
+    match /hgExerciseAccess/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /hgCreateRequests/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Private random seeds, planned events and unresolved outcomes.
+    // Access is exclusively through the authorized server API.
+    match /hgPrivateRooms/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Skillbook configuration, upload records and reading sessions.
+    // All access goes through the authenticated skills backend.
+    match /skillbook_private/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Knowledge Test question keys, exercise snapshots, progress,
+    // presets and assignments are accessed only through knowledgeApi.
+    match /kt_private/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Access is exclusively through the authenticated designated backend.
+    match /designated_private/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /designated_incoming_private/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

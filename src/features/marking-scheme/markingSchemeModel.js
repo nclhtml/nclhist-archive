@@ -107,6 +107,79 @@ export function makeId() {
     `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+export function makeEssayQuestion() {
+  return { id: makeId(), en: "", zh: "" };
+}
+
+export function worksheetTitle(paper, language) {
+  const settings = paper.worksheet;
+  if (!settings) return "";
+
+  const topic = String(paper.sections[0]?.topic || "").replace(/\*\*\*/g, "").trim();
+  const year = String(settings.academicYear || "").trim();
+  const oldNumber = String(settings.quizNumber ?? "4").trim();
+  const assessmentEn = String(settings.assessmentEn ??
+    (oldNumber ? `Quiz ${oldNumber}` : "Quiz")).trim();
+  const assessmentZh = String(settings.assessmentZh ??
+    (oldNumber ? `小測${oldNumber}` : "小測")).trim();
+  const chineseLevel = {
+    S4: "中四級",
+    S5: "中五級",
+    S6: "中六級"
+  }[settings.level] || "中四級";
+  const base = (language === "zh"
+    ? [year, "歷史科", chineseLevel, assessmentZh]
+    : [year, "History", settings.level, assessmentEn]).filter(Boolean).join(" ");
+
+  return topic ? `${base} - ${topic}` : base;
+}
+
+export function essayDraftKey(essay, language) {
+  return `${essay?.id}:${language}`;
+}
+
+export function essaySchemeForExport(draft) {
+  if (!draft?.criteria.every(value => value.trim())) return null;
+  return {
+    criteria: draft.criteria,
+    points: draft.points.filter(point => point.text.trim()).map(({ text, heading }) =>
+      heading?.trim() ? { text, heading: heading.trim() } : { text }
+    )
+  };
+}
+
+export function makeExamSettings(setup = "two") {
+  const essayOnly = setup === "essayPaper";
+  const titles = {
+    two: ["First Term Uniform Test", "上學期統一測驗"],
+    twoEssay: ["First Term Examination", "上學期考試"],
+    fourDbq: ["Mock Examination Trial", "模擬試預試"],
+    essayPaper: ["Mock Examination", "模擬試"]
+  };
+  const [termEn, termZh] = titles[setup] || titles.two;
+
+  return {
+    setup,
+    schoolEn: "KOWLOON TRUE LIGHT SCHOOL",
+    schoolZh: "九龍真光中學",
+    academicYear: "",
+    termEn,
+    termZh,
+    form: "S4",
+    date: "",
+    durationHours: setup === "fourDbq" ? "2" : "1",
+    durationMinutes: setup === "twoEssay" ? "50" : essayOnly ? "30" : "0",
+    startTime: "",
+    dbqWeight: "60",
+    essayWeight: "40",
+    timingEn: "",
+    timingZh: "",
+    essayMarks: "25",
+    essayAttempts: essayOnly ? "2" : "1",
+    essays: Array.from({ length: essayOnly ? 7 : 2 }, makeEssayQuestion)
+  };
+}
+
 export function languagesForMode(mode) {
   if (mode === "zh") return ["zh"];
   if (mode === "both") return ["zh", "en"];

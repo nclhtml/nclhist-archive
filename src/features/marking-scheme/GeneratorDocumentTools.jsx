@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useEffect,
   useRef,
   useState
@@ -22,6 +23,10 @@ export default function GeneratorDocumentTools({
   callApi,
   getDocument,
   onLoadDocument,
+  essayLanguage,
+  checkEssayImport,
+  onImportEssays,
+  examDbqCount,
   disabled = false
 }) {
   const [slots, setSlots] = useState([]);
@@ -55,23 +60,7 @@ export default function GeneratorDocumentTools({
   const blocked = disabled || busy || importing;
   const selected = slots.find(item => item.slot === slot);
 
-  useEffect(() => {
-    mounted.current = true;
-
-    refreshSlots().catch(error => {
-      if (mounted.current) {
-        setMessage(
-          error.message || "Could not load save slots."
-        );
-      }
-    });
-
-    return () => {
-      mounted.current = false;
-    };
-  }, [callApi]);
-
-  async function request(payload) {
+  const request = useCallback(async payload => {
     const uid = auth.currentUser?.uid;
 
     if (!uid) {
@@ -87,9 +76,9 @@ export default function GeneratorDocumentTools({
     }
 
     return response.data;
-  }
+  }, [callApi]);
 
-  async function refreshSlots() {
+  const refreshSlots = useCallback(async () => {
     const result = await request({
       action: "listDocuments"
     });
@@ -103,7 +92,25 @@ export default function GeneratorDocumentTools({
     if (mounted.current) {
       setSlots(result.slots);
     }
-  }
+  }, [request]);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    if (!essayLanguage) {
+      refreshSlots().catch(error => {
+        if (mounted.current) {
+          setMessage(
+            error.message || "Could not load save slots."
+          );
+        }
+      });
+    }
+
+    return () => {
+      mounted.current = false;
+    };
+  }, [essayLanguage, refreshSlots]);
 
   async function run(task) {
     if (running.current || blocked) return;
@@ -395,7 +402,20 @@ export default function GeneratorDocumentTools({
     setDraft(null);
 
     try {
-      const parsed = parseGeneratorDraft(rawText);
+      const parsed = essayLanguage ? JSON.parse(rawText) : parseGeneratorDraft(rawText);
+      if (essayLanguage &&
+          (parsed?.language !== essayLanguage || !Array.isArray(parsed.essays) ||
+            !Array.isArray(parsed.warnings) || !Array.isArray(parsed.inspectedFiles))) {
+        throw new Error("The server did not return an essay draft in the selected language. Check that the Poe import function is updated.");
+      }
+
+      if (examDbqCount) {
+        const { paper, blocks } = parsed.document;
+        if (paper.sections.length !== examDbqCount ||
+            !paper.sections.every(section => blocks.some(block => block.paperSectionId === section.id))) {
+          throw new Error(`This exam setup needs ${examDbqCount} DBQ groups. Select the matching setup or check and correct the draft JSON.`);
+        }
+      }
 
       setDraft(parsed);
 
@@ -500,6 +520,28 @@ export default function GeneratorDocumentTools({
   function checkPastedResult() {
     if (blocked) return;
 
+    if (essayLanguage) {
+      run(async () => {
+        setRawAiResult(pastedResult);
+        setRawAiError("");
+        setDraft(null);
+        try {
+          const parsed = await checkEssayImport(pastedResult);
+          if (!Array.isArray(parsed?.essays) || !Array.isArray(parsed?.warnings)) {
+            throw new Error("The server did not return a checked essay draft.");
+          }
+          if (mounted.current) {
+            setDraft({ ...parsed, inspectedFiles: [] });
+            setMessage("Essay draft checked. Compare it with the original before applying.");
+          }
+        } catch (error) {
+          if (mounted.current) setRawAiError(error.message);
+          throw error;
+        }
+      });
+      return;
+    }
+
     receiveDraft({
       text: pastedResult
     });
@@ -546,9 +588,12 @@ export default function GeneratorDocumentTools({
 
     if (
       !window.confirm(
-        "Replace the current editor with this AI draft?\n\n" +
-        "Both languages, sources, questions and answers will be replaced. " +
-        "Unsaved changes will be lost.\n\n" +
+        (essayLanguage
+          ? "Fill the numbered essays from this AI draft?\n\n" +
+            "Imported fields replace matching fields in the selected language only.\n\n"
+          : "Replace the current DBQ editor with this AI draft?\n\n" +
+            "Both languages, sources, questions and answers will be replaced. " +
+            "Unsaved DBQ changes will be lost.\n\n") +
         "AI extraction can contain mistakes. Review the result afterwards."
       )
     ) {
@@ -556,14 +601,17 @@ export default function GeneratorDocumentTools({
     }
 
     try {
-      onLoadDocument(draft.document);
+      if (essayLanguage) onImportEssays(draft.essays);
+      else onLoadDocument(draft.document);
 
       setDraft(null);
       setTitle("");
 
       setMessage(
-        "AI draft applied. Check all sources, questions, marks " +
-        "and answers. It has not been saved to a slot."
+        essayLanguage
+          ? "Essay draft applied. Check the questions, criteria and suggested points before exporting."
+          : "AI draft applied. Check all sources, questions, marks " +
+            "and answers. It has not been saved to a slot."
       );
     } catch (error) {
       setMessage(
@@ -574,8 +622,9 @@ export default function GeneratorDocumentTools({
 
   return (
     <section className="msg-panel msg-document-tools">
-      <h2>Saved documents and AI import</h2>
+      <h2>{essayLanguage ? "Import essay questions or marking schemes" : "Saved DBQ documents and AI import"}</h2>
 
+      {!essayLanguage && <>
       <p className="msg-note">
         Ten save slots belong to your signed-in administrator account.
         Each slot includes both languages, sources, questions, answers
@@ -654,6 +703,7 @@ export default function GeneratorDocumentTools({
           Last saved: {new Date(selected.updatedAt).toLocaleString()}
         </p>
       )}
+      </>}
 
       <div
         role="status"
@@ -668,6 +718,16 @@ export default function GeneratorDocumentTools({
 
       <h3>Import a PDF, photos, or both</h3>
 
+      {examDbqCount && (
+        <p className="msg-note">
+          This exam setup expects {examDbqCount} DBQs. In a combined document, use this importer for the DBQs and the essay importer for the essays.
+        </p>
+      )}
+      {essayLanguage && (
+        <p className="msg-note">
+          Importing {essayLanguage === "zh" ? "Traditional Chinese" : "English"} essays only. Questions, rubric bands and suggested points are matched by the printed essay number.
+        </p>
+      )}
       <p className="msg-note">
         Select an optional PDF and/or multiple JPG, PNG or WebP photos.
         For the automatic backend route, the PDF pages come first,
@@ -678,8 +738,8 @@ export default function GeneratorDocumentTools({
       <p className="msg-warning">
         Automatic import still sends a PDF to your existing backend.
         Photos are placed onto PDF pages, so image recognition is not
-        guaranteed. To send original photos directly to an AI, use the
-        manual copy-and-paste method below.
+        guaranteed.
+        {!essayLanguage && " To send original photos directly to an AI, use the manual copy-and-paste method below."}
       </p>
 
       <label className="msg-field">
@@ -824,12 +884,13 @@ export default function GeneratorDocumentTools({
         <p className="msg-note">
           Select your files and click “Prepare files for automatic
           import” before using the Poe backend.
-          You do not need to prepare files for the manual method.
+          You do not need to prepare files to paste JSON.
         </p>
       )}
 
       <PoeImportPanel
         mode="generator"
+        essayLanguage={essayLanguage}
         entries={[
           {
             role: "generator",
@@ -845,8 +906,9 @@ export default function GeneratorDocumentTools({
 
       <hr />
 
-      <h3>Manual alternative: copy prompt and paste result</h3>
+      <h3>{essayLanguage ? "Paste essay import JSON" : "Manual alternative: copy prompt and paste result"}</h3>
 
+      {!essayLanguage && <>
       <p className="msg-note">
         This method does not call your Poe backend.
         Use it if the backend fails, or if you want to attach the
@@ -911,6 +973,7 @@ export default function GeneratorDocumentTools({
           }}
         />
       </label>
+      </>}
 
       <label className="msg-field">
         <span>Paste the complete AI JSON result here</span>
@@ -919,7 +982,17 @@ export default function GeneratorDocumentTools({
           rows={12}
           value={pastedResult}
           disabled={blocked}
-          placeholder={'{"warnings":[],"document":{...}}'}
+          placeholder={essayLanguage ? '{"warnings":[],"essays":[...]}' : '{"warnings":[],"document":{...}}'}
+          onPaste={event => {
+            if (blocked || essayLanguage) return;
+
+            const reply = event.clipboardData.getData("text/plain");
+            if (!reply.trim()) return;
+
+            event.preventDefault();
+            setPastedResult(reply);
+            receiveDraft({ text: reply });
+          }}
           onChange={event => {
             setPastedResult(event.target.value);
             setDraft(null);
@@ -1072,17 +1145,22 @@ export default function GeneratorDocumentTools({
             </p>
           )}
 
-          <p className="msg-note">
-            {draft.document.paper.sections.length} main question
-            group(s);{" "}
-            {draft.document.blocks.length} question block(s).
-          </p>
+          {essayLanguage ? (
+            <p className="msg-note">Essay numbers found: {draft.essays.map(essay => essay.number).join(", ")}.</p>
+          ) : (
+            <>
+              <p className="msg-note">
+                {draft.document.paper.sections.length} main question group(s);{" "}
+                {draft.document.blocks.length} question block(s).
+              </p>
 
-          <p className="msg-warning">
-            Pictures are not stored in the editor document.
-            Picture placeholders may be reconstructed, but the
-            original pictures must be added to Word separately.
-          </p>
+              <p className="msg-warning">
+                Pictures are not stored in the editor document.
+                Picture placeholders may be reconstructed, but the
+                original pictures must be added to Word separately.
+              </p>
+            </>
+          )}
 
           {draft.inspectedFiles.length > 0 && (
             <details>
@@ -1116,7 +1194,7 @@ export default function GeneratorDocumentTools({
               readOnly
               rows={12}
               value={JSON.stringify(
-                draft.document,
+                essayLanguage ? draft.essays : draft.document,
                 null,
                 2
               )}

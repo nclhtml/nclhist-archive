@@ -1,4 +1,5 @@
 import React, {
+    useCallback,
     useEffect,
     useMemo,
     useRef,
@@ -11,6 +12,8 @@ import {
 } from "firebase/functions";
 
 import { auth } from "../../firebase.js";
+import EditorGroupNavigation from "./EditorGroupNavigation.jsx";
+import { useEditorGroupNavigation } from "./useEditorGroupNavigation.js";
 
 import {
     PRESETS,
@@ -27,9 +30,12 @@ automaticPresetKey,
     makeAnswer,
     makeAnswerGroup,
     makeBlock,
+    makeEssayQuestion,
     makeExamSettings,
+    makeJuniorExam,
     makeLevel,
     parenthesized,
+    patchBlock,
     questionNumber,
     richParts,
     sampleBlocks,
@@ -37,15 +43,30 @@ automaticPresetKey,
 } from "./markingSchemeModel.js";
 
 import QuestionPaper, {
-  initialPaper,
-  localizePaper,
-  paperSectionId,
+  QuestionPaperPreview,
+  DraftCoverPreview,
   WorksheetSettings
 } from "./QuestionPaper.jsx";
+import {
+  initialPaper,
+  localizePaper,
+  paperSectionId
+} from "./paperModel.js";
+import { revealPreviewItem } from "./livePreview.js";
 
 import GeneratorDocumentTools from "./GeneratorDocumentTools.jsx";
+import DocumentSaveSlots from "./DocumentSaveSlots.jsx";
+import DraftRecoveryNotice from "./DraftRecoveryNotice.jsx";
+import { useDraftRecovery, useSteady } from "./useDraftRecovery.js";
 import ExamSettings from "./ExamSettings.jsx";
+import JuniorExamDesigner from "./JuniorExamDesigner.jsx";
 import EssaySchemeMaker from "./EssaySchemeMaker.jsx";
+import SeniorPageView from "./page-view/SeniorPageView.jsx";
+import { examQuestions } from "./page-view/seniorEdits.js";
+import { placeImportedDbqs } from "./dbqImport.js";
+import ViewSwitch from "./page-view/ViewSwitch.jsx";
+import { useDraftHistory } from "./page-view/useDraftHistory.js";
+import { useEditorView } from "./page-view/useEditorView.js";
 import {
     renumberDbqSources,
     prepareExamDbqs
@@ -188,6 +209,7 @@ function PreviewBlock({ block, language }) {
     return (
         <table
             className="msg-preview-table"
+            data-preview-id={block.id}
             lang={language === "zh" ? "zh-TW" : "en"}
         >
             <colgroup>
@@ -240,6 +262,9 @@ function PreviewBlock({ block, language }) {
         </table>
     );
 }
+
+// Shared, so a draft without essay schemes keeps the same object between renders.
+const NO_SCHEMES = Object.freeze({});
 
 function downloadBase64(base64, filename) {
     const binary = window.atob(base64);
@@ -339,7 +364,14 @@ const [blocks, setBlocksState] = useState(
 
     const [selectedTool, setActiveTool] = useState("questionPaper");
     const [generatorMode, setGeneratorMode] = useState("practice");
+    const [juniorMode, setJuniorMode] = useState(false);
+    const [juniorDraft, setJuniorDraft] = useState(makeJuniorExam);
+    const [juniorStep, setJuniorStep] = useState("type");
     const [practiceQuestionType, setPracticeQuestionType] = useState("dbq");
+    const [practiceEssays, setPracticeEssays] = useState(() => [makeEssayQuestion()]);
+    const [practiceSchemes, setPracticeSchemes] = useState({});
+    const [practiceEssayLanguage, setPracticeEssayLanguage] = useState("en");
+    const [editorRevision, setEditorRevision] = useState(0);
     const [examSetup, setExamSetup] = useState("two");
     const [examDrafts, setExamDrafts] = useState(() => ({
         two: makeExamSettings("two"),
@@ -354,7 +386,7 @@ const [blocks, setBlocksState] = useState(
     const exam = examDrafts[examSetup];
     const essayOnly = examMode && examSetup === "essayPaper";
     const examHasEssays = examMode && (essayOnly || examSetup === "twoEssay");
-    const currentExamSchemes = examSchemes[examSetup] ?? {};
+    const currentExamSchemes = examSchemes[examSetup] ?? NO_SCHEMES;
     const activeTool = essayOnly ? "questionPaper" : selectedTool;
 
     function setExam(updater) {
@@ -369,13 +401,14 @@ const [blocks, setBlocksState] = useState(
 
         modeDrafts.current[generatorMode] = getEditorDocument();
 
+        const freshPaper = initialPaper();
         loadEditorDocument(modeDrafts.current[nextMode] || {
             version: 1,
             languageMode: "en",
             paperLanguageChoice: "en",
             activeTool: "questionPaper",
-            paper: initialPaper(),
-            blocks: initialBlocks()
+            paper: freshPaper,
+            blocks: nextMode === "exam" ? examQuestions(freshPaper.sections[0].id) : initialBlocks()
         });
 
         setGeneratorMode(nextMode);
@@ -398,6 +431,11 @@ const [paper, setPaperState] = useState(
 
     const [paperLanguageChoice, setPaperLanguage] =
         useState("en");
+    const [examPageChoice, setExamPageChoice] = useState("");
+    const dbqNavigation = useEditorGroupNavigation(paper.sections.map(section => [section.id]),
+        id => setExamPageChoice(`dbq-${id}`));
+    const visibleDbqSection = examMode && !essayOnly && dbqNavigation.single ? dbqNavigation.ids[0] : null;
+    const showDbqBlock = block => !visibleDbqSection || paperSectionId(block, paper) === visibleDbqSection;
 
     const [languageMode, setLanguageMode] = useState("en");
 
@@ -429,19 +467,55 @@ const [paper, setPaperState] = useState(
             : languages[0];
 
     const practiceEssay = !examMode && practiceQuestionType === "essay";
+
+    // Page view edits the same paper, questions and exam settings as the forms.
+    const { view, setView, wideEnough } = useEditorView();
+    const pageView = view === "page";
+    const pageDraft = useMemo(() => practiceEssay
+        ? { paper, blocks, exam: null, essays: practiceEssays, essaySchemes: practiceSchemes }
+        : examMode ? { paper, blocks, exam, essaySchemes: currentExamSchemes } : { paper, blocks, exam: null },
+    [paper, blocks, exam, examMode, practiceEssay, practiceEssays, practiceSchemes, currentExamSchemes]);
+    const setPageDraft = useCallback(next => {
+        setPaperState(next.paper);
+        setBlocksState(next.blocks);
+        if (next.exam) setExamDrafts(previous => ({ ...previous, [next.exam.setup]: next.exam }));
+        if (next.essays) setPracticeEssays(next.essays);
+        if (next.essaySchemes && next.essaySchemes !== NO_SCHEMES) {
+            if (next.exam) setExamSchemes(previous => ({ ...previous, [next.exam.setup]: next.essaySchemes }));
+            else setPracticeSchemes(next.essaySchemes);
+        }
+    }, []);
+    const pageHistory = useDraftHistory(pageDraft, setPageDraft);
+    const [pageStart, setPageStart] = useState(null);
+    // Imported DBQs waiting for the teacher to choose their places on the page.
+    const [placing, setPlacing] = useState(null);
+    const pageSection = useRef(null);
+    const trackPageSection = useCallback(id => { pageSection.current = id; }, []);
+
     const stepIds = practiceEssay
-        ? ["setup", "essays"]
-        : examMode
+        ? pageView ? ["setup", "paper", "scheme", "download"] : ["setup", "essays"]
+        : examMode && !pageView
             ? ["setup", "cover", "paper", "scheme", "download"]
             : ["setup", "paper", "scheme", "download"];
     const [stepChoice, setStepChoice] = useState("setup");
-    const step = stepIds.includes(stepChoice) ? stepChoice : "setup";
+    // Page view has the exam cover on the same page as the questions.
+    // Essay worksheets have one "essays" step in Basic view and separate steps in Page view.
+    const choice = !practiceEssay ? stepChoice
+        : pageView ? (stepChoice === "essays" ? "paper" : stepChoice)
+            : ["paper", "scheme", "download"].includes(stepChoice) ? "essays" : stepChoice;
+    const step = pageView && choice === "cover" ? "paper" : stepIds.includes(choice) ? choice : "setup";
+    const onPage = pageView && !juniorMode && (step === "paper" || step === "scheme");
+    // The marking scheme opens beside the paper; the Marking scheme step always shows it.
+    const [schemeChoice, setSchemeChoice] = useState(false);
+    const schemeOpen = step === "scheme" || schemeChoice;
     const stepIndex = stepIds.indexOf(step);
     const pendingStepTarget = useRef(null);
     const [stepRequest, setStepRequest] = useState(0);
 
     function goToStep(nextStep, target = null) {
-        if (nextStep === "paper") setActiveTool("questionPaper");
+        if (nextStep === "cover") setPageStart("cover");
+        if (nextStep === "paper") setPageStart(null);
+        if (nextStep === "paper" || nextStep === "cover") setActiveTool("questionPaper");
         if (nextStep === "scheme") setActiveTool("markingScheme");
         if (nextStep !== step && (nextStep === "paper" || nextStep === "scheme")) {
             setStatus("");
@@ -487,7 +561,7 @@ const [paper, setPaperState] = useState(
     const coverFilled = coverFields.filter(
         key => String(exam[key] ?? "").trim()
     ).length;
-    const essayCount = examHasEssays ? exam.essays.length : 0;
+    const essayCount = examHasEssays ? exam.essays.length : practiceEssay ? practiceEssays.length : 0;
     const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
     const STEP_INFO = {
@@ -507,26 +581,33 @@ const [paper, setPaperState] = useState(
             summary: coverFilled === coverFields.length
                 ? "✓ Complete"
                 : `${coverFilled}/${coverFields.length} filled`,
-            intro: "Fill in the details printed on the front cover. To see how the cover looks, open the Question paper step and choose the Cover page in the preview."
+            intro: "Check the cover as you type. For the final calculated instructions, choose Cover in the Question paper preview and refresh."
         },
         paper: {
-            title: "Question paper",
-            summary: essayOnly
+            title: pageView ? "Write paper" : "Question paper",
+            summary: essayOnly || practiceEssay
                 ? plural(essayCount, "essay")
                 : [plural(blocks.length, "question"), essayCount ? plural(essayCount, "essay") : null]
                     .filter(Boolean).join(" · "),
-            intro: essayOnly
+            intro: pageView && practiceEssay
+                ? "Click the paper and type the essay questions. Use the + buttons to add a question or the worksheet heading."
+                : pageView
+                ? "Click the paper and type. Use Insert, or the + buttons on the paper, to add questions and sources. Open Save document at the top of the page to keep your work."
+                : essayOnly
                 ? "Write the essay questions offered in Paper 2, then check the preview."
                 : "Add each question with its number and marks, then enter the sources. Write the marking scheme whenever suits you: use “Marking scheme →” on a question to answer it straight away, or finish every question first."
         },
         scheme: {
             title: "Marking scheme",
-            summary: essayOnly
+            summary: essayOnly || practiceEssay
                 ? plural(essayCount, "essay")
                 : `${answeredCount}/${blocks.length} answered`,
             intro: essayOnly
                 ? "Write the marking scheme for each essay. Change the essay questions in the Question paper step."
-                : "Choose descriptors and enter suggested answers for each question. Questions without answers are marked ○ below. Use “← Question paper” to add or change questions at any time."
+                : "Choose descriptors and enter suggested answers for each question. Questions without answers are marked ○ below. Use “← Question paper” to add or change questions at any time.",
+            ...(onPage ? {
+                intro: "Type the marking scheme beside the paper. Click a question on either side to find it on the other."
+            } : {})
         },
         download: {
             title: "Download",
@@ -625,6 +706,80 @@ function getEditorDocument() {
         setStatus("Editor document loaded.");
     }
 
+    function getSavedDocument() {
+        if (juniorMode) {
+            return { version: 2, kind: "juniorExam", step: juniorStep, junior: juniorDraft };
+        }
+
+        const editor = getEditorDocument();
+        if (practiceEssay || essayOnly) {
+            // These papers have no DBQs. Retain the worksheet heading and its topic, not unrelated questions.
+            const { topic, topicZh } = paper.sections[0];
+            editor.paper = { worksheet: paper.worksheet, sections: [{ id: "worksheet", topic, topicZh, sources: [] }] };
+            editor.blocks = [];
+        }
+        // Saved essay worksheets keep the step names of Basic view.
+        const saved = { version: 2, step: practiceEssay && step !== "setup" ? "essays" : step, editor };
+        if (examMode) {
+            return { ...saved, kind: "seniorExam", exam, essaySchemes: currentExamSchemes };
+        }
+        if (practiceEssay) {
+            return {
+                ...saved, kind: "practiceEssay", essays: practiceEssays,
+                essaySchemes: practiceSchemes, essayLanguage: practiceEssayLanguage
+            };
+        }
+        return { ...saved, kind: "practiceDbq" };
+    }
+
+    function loadSavedDocument(saved) {
+        const document = saved.version === 1
+            ? { kind: "practiceDbq", step: saved.activeTool === "markingScheme" ? "scheme" : "paper", editor: saved }
+            : saved;
+
+        if (document.kind === "juniorExam") {
+            setJuniorDraft(document.junior);
+            setJuniorStep(document.step);
+            setJuniorMode(true);
+        } else {
+            const nextMode = document.kind === "seniorExam" ? "exam" : "practice";
+            if (nextMode !== generatorMode) modeDrafts.current[generatorMode] = getEditorDocument();
+            if (document.kind === "seniorExam") {
+                const loadedExam = document.exam;
+                setExamSetup(loadedExam.setup);
+                setExamDrafts(previous => ({ ...previous, [loadedExam.setup]: loadedExam }));
+                setExamSchemes(previous => ({ ...previous, [loadedExam.setup]: document.essaySchemes }));
+            } else {
+                setPracticeQuestionType(document.kind === "practiceEssay" ? "essay" : "dbq");
+                if (document.kind === "practiceEssay") {
+                    setPracticeEssays(document.essays);
+                    setPracticeSchemes(document.essaySchemes);
+                    setPracticeEssayLanguage(document.essayLanguage);
+                }
+            }
+
+            const editor = document.editor;
+            if (document.kind === "practiceEssay" || document.exam?.setup === "essayPaper") {
+                const initial = initialPaper();
+                const { topic, topicZh } = editor.paper.sections[0];
+                loadEditorDocument({
+                    ...editor,
+                    paper: { worksheet: editor.paper.worksheet, sections: [{ ...initial.sections[0], topic, topicZh }] },
+                    blocks: initialBlocks()
+                });
+            } else {
+                loadEditorDocument(editor);
+            }
+            setStepChoice(document.step);
+            setGeneratorMode(nextMode);
+            setJuniorMode(false);
+        }
+
+        setEditorRevision(previous => previous + 1);
+        pendingStepTarget.current = { id: "msg-step-intro" };
+        setStepRequest(previous => previous + 1);
+    }
+
     function editBlock(blockId, updater) {
         setBlocks(previous =>
             previous.map(block =>
@@ -636,60 +791,7 @@ function getEditorDocument() {
     }
 
     function updateBlock(blockId, patch) {
-        editBlock(blockId, block => {
-            const next = {
-                ...block,
-                ...patch
-            };
-
-            /*
-             * One-way sync:
-             * question paper -> marking scheme.
-             *
-             * Editing marking-scheme wording never updates
-             * question-paper wording.
-             *
-             * Automatic one/two emphasis is not stored in
-             * paperQuestion, so it is not copied.
-             */
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    patch,
-                    "paperQuestion"
-                )
-            ) {
-                next.question = patch.paperQuestion;
-            }
-
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    patch,
-                    "paperQuestionZh"
-                )
-            ) {
-                next.questionZh = patch.paperQuestionZh;
-            }
-
-            /*
-             * Automatic presets update both languages together.
-             * Manually edited descriptors remain untouched.
-             */
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    patch,
-                    "marks"
-                ) &&
-                block.presetMode === "auto" &&
-                automaticPresetKey(block.marks) !==
-                automaticPresetKey(next.marks)
-            ) {
-                next.levels = getPresetLevels(
-                    automaticPresetKey(next.marks)
-                );
-            }
-
-            return next;
-        });
+        editBlock(blockId, block => patchBlock(block, patch));
     }
 
     function changePreset(blockId, mode) {
@@ -869,7 +971,7 @@ function getEditorDocument() {
     function addBlock() {
         setBlocks(previous => [
             ...previous,
-            makeBlock()
+            makeBlock(visibleDbqSection ? { paperSectionId: visibleDbqSection } : {})
         ]);
     }
 
@@ -979,7 +1081,8 @@ function getEditorDocument() {
                 block => block.id === blockId
             );
 
-            const to = from + direction;
+            let to = from + direction;
+            while (visibleDbqSection && previous[to] && !showDbqBlock(previous[to])) to += direction;
 
             if (
                 from < 0 ||
@@ -1346,6 +1449,12 @@ function getEditorDocument() {
         }
     }
 
+    const openDocument = useSteady(getSavedDocument());
+    const recovery = useDraftRecovery({
+        uid: access === "allowed" ? auth.currentUser?.uid : undefined,
+        document: openDocument
+    });
+
     if (access === "checking") {
         return (
             <main className="msg-page">
@@ -1381,6 +1490,94 @@ function getEditorDocument() {
         );
     }
 
+    function focusPaperItem(editor, sectionId, itemId = sectionId) {
+        if (examMode) setExamPageChoice(`dbq-${sectionId}`);
+        requestAnimationFrame(() => revealPreviewItem(editor, itemId));
+    }
+
+    async function loadExamPreview() {
+        const draft = essayOnly ? null : prepareExamDbqs(getEditorDocument());
+        const localized = draft && localizePaper(draft.paper, paperLanguage);
+        const paperBlocks = draft?.blocks.map(block => ({
+            number: block.number,
+            part: block.part,
+            sub: block.sub,
+            marks: block.marks,
+            paperSectionId: paperSectionId(block, draft.paper),
+            paperQuestion: paperLanguage === "zh" ? block.paperQuestionZh || "" : block.paperQuestion || ""
+        }));
+        const response = await callApi({
+            action: "exportExam",
+            kind: "preview",
+            language: paperLanguage,
+            exam,
+            ...(draft ? { paper: localized, paperBlocks } : {})
+        });
+        if (!draft) return response.data;
+        return {
+            ...response.data,
+            paper: localized,
+            blocks: draft.blocks.map((block, index) => ({
+                ...block,
+                number: questionNumber(block.number),
+                part: parenthesized(block.part),
+                sub: parenthesized(block.sub),
+                paperQuestion: paperBlocks[index].paperQuestion
+            }))
+        };
+    }
+
+    function switchView(next) {
+        const id = pageSection.current;
+        if (next === "basic") {
+            setActiveTool(step === "scheme" ? "markingScheme" : "questionPaper");
+            if (id === "cover") setStepChoice("cover");
+            else if (id === "essays") setExamPageChoice("essays");
+            else if (paper.sections.some(section => section.id === id)) setExamPageChoice(`dbq-${id}`);
+        } else {
+            setPageStart(step === "cover" ? "cover" : examPageChoice.replace(/^dbq-/, "") || null);
+        }
+        setView(next);
+    }
+    const viewSwitch = <ViewSwitch view={view} wideEnough={wideEnough} onChange={switchView} />;
+
+    function essayMaker(part) {
+        return practiceEssay ? (
+            <EssaySchemeMaker key={`${editorRevision}:${part}`} part={part} worksheetPaper={paper} setWorksheetPaper={setPaper}
+                practice={practiceEssays} setPractice={setPracticeEssays}
+                practiceDrafts={practiceSchemes} setPracticeDrafts={setPracticeSchemes}
+                practiceLanguage={practiceEssayLanguage} setPracticeLanguage={setPracticeEssayLanguage} disabled={exporting} />
+        ) : (
+            <EssaySchemeMaker key={`${editorRevision}:${exam.setup}:${part}`} part={part} exam={exam} setExam={setExam}
+                examSchemes={currentExamSchemes}
+                setExamSchemes={update => setExamSchemes(previous => ({
+                    ...previous,
+                    [examSetup]: update(previous[examSetup] ?? {})
+                }))}
+                disabled={exporting} />
+        );
+    }
+
+    const modeChoices = (
+        <div className="msg-choice-cards" role="group" aria-label="Generator mode">
+            <button type="button" aria-pressed={!juniorMode && !examMode} disabled={exporting}
+                onClick={() => { setJuniorMode(false); changeGeneratorMode("practice"); }}>
+                <strong>Practice &amp; quizzes</strong>
+                <span>Worksheets with data-based or essay questions</span>
+            </button>
+            <button type="button" aria-pressed={juniorMode} disabled={exporting}
+                onClick={() => setJuniorMode(true)}>
+                <strong>S1–S3 exams</strong>
+                <span>English question paper with a cover and multiple-choice sections</span>
+            </button>
+            <button type="button" aria-pressed={!juniorMode && examMode} disabled={exporting}
+                onClick={() => { setJuniorMode(false); changeGeneratorMode("exam"); }}>
+                <strong>S4–S6 exams</strong>
+                <span>Full exam paper with a cover page and marking scheme</span>
+            </button>
+        </div>
+    );
+
     return (
         <main className="msg-page">
             <header className="msg-page-header">
@@ -1390,7 +1587,18 @@ function getEditorDocument() {
                 </p>
             </header>
 
-            <nav id="msg-steps" className="msg-stepper" aria-label="Generator steps">
+            <DocumentSaveSlots callApi={callApi} getDocument={getSavedDocument} onSaved={recovery.markSaved}
+                onLoad={document => { loadSavedDocument(document); recovery.markLoaded(); }}
+                showLoad={juniorMode ? juniorStep === "type" : step === "setup"} disabled={exporting} />
+
+            <DraftRecoveryNotice recovery={recovery} current={openDocument} onRestore={loadSavedDocument} />
+
+            {juniorMode ? (
+                <JuniorExamDesigner key={editorRevision} modeChoices={modeChoices} draft={juniorDraft} setDraft={setJuniorDraft}
+                    step={juniorStep} setStep={setJuniorStep}
+                    callApi={callApi} downloadBase64={downloadBase64} />
+            ) : <>
+            <nav id="msg-steps" className={`msg-stepper${onPage ? " is-static" : ""}`} aria-label="Generator steps">
                 <ol>
                     {stepIds.map((id, index) => (
                         <li key={id}>
@@ -1415,45 +1623,71 @@ function getEditorDocument() {
                 <p className="msg-step-count">Step {stepIndex + 1} of {stepIds.length}</p>
                 <h2>{STEP_INFO[step].title}</h2>
                 <p>{STEP_INFO[step].intro}</p>
+                {!onPage && (step === "paper" || step === "cover" || step === "essays" || (step === "scheme" && !essayOnly)) && <p>{viewSwitch}</p>}
             </section>
 
-            {!essayOnly && !practiceEssay && (
-                <details className="msg-descriptor-details msg-save-tools">
-                    <summary>Save slots and PDF or photo import (DBQs)</summary>
-                    <GeneratorDocumentTools
-                        key={examMode ? examSetup : generatorMode}
-                        callApi={callApi}
-                        getDocument={getEditorDocument}
-                        onLoadDocument={loadEditorDocument}
-                        examDbqCount={examMode ? (examSetup === "fourDbq" ? 4 : 2) : undefined}
-                        disabled={exporting}
+            {onPage && (
+                <SeniorPageView
+                    key={`${editorRevision}:${examMode ? examSetup : practiceEssay ? "essays" : "practice"}`}
+                    draft={pageDraft}
+                    history={pageHistory}
+                    languages={practiceEssay ? ["en", "zh"] : languages}
+                    language={practiceEssay ? practiceEssayLanguage : paperLanguage}
+                    onLanguage={practiceEssay ? setPracticeEssayLanguage : setPaperLanguage}
+                    startAt={pageStart}
+                    onSectionChange={trackPageSection}
+                    schemeOpen={schemeOpen}
+                    onToggleScheme={open => {
+                        setSchemeChoice(open);
+                        if (!open && step === "scheme") goToStep("paper");
+                    }}
+                    placing={placing}
+                    onPlacingDone={() => setPlacing(null)}
+                    viewSwitch={viewSwitch}
+                />
+            )}
+
+            {step !== "download" && (
+                <details className="msg-descriptor-details msg-save-tools msg-poe-tools">
+                    <summary>Import or draft with Poe</summary>
+                    <div className="msg-poe-parts">
+                        {!essayOnly && !practiceEssay && (
+                            <section className="msg-poe-part" aria-labelledby="msg-poe-dbq">
+                                <h3 id="msg-poe-dbq">Data-based questions</h3>
+                                <p className="msg-note">Upload the DBQ pages of a paper. Poe turns them into sources, questions and any marking scheme.</p>
+                                <GeneratorDocumentTools
+                                key={`${editorRevision}:${examMode ? examSetup : generatorMode}`}
+                                onImportDbqs={loadEditorDocument}
+                                placement={{
+                                    draft: pageDraft,
+                                    onPlace: (document, places) => {
+                                        pageHistory.edit(current => placeImportedDbqs(current, document, places));
+                                        setStatus("Imported DBQs placed.");
+                                    },
+                                    onPlaceOnPage: wideEnough ? document => {
+                                        setPlacing({ document });
+                                        if (view !== "page") setView("page");
+                                        goToStep("paper");
+                                    } : null
+                                }}
+                                examDbqCount={examMode ? (examSetup === "fourDbq" ? 4 : 2) : undefined}
+                                disabled={exporting}
                     />
+                            </section>
+                        )}
+                        {(examHasEssays || practiceEssay) && (
+                            <section className="msg-poe-part" aria-labelledby="msg-poe-essays">
+                                <h3 id="msg-poe-essays">Essays</h3>
+                                {essayMaker("poe")}
+                            </section>
+                        )}
+                    </div>
                 </details>
             )}
 
             <section className="msg-panel msg-step-panel" hidden={step !== "setup"}>
                 <h3>What are you making?</h3>
-                <div className="msg-choice-cards" role="group" aria-label="Generator mode">
-                    <button
-                        type="button"
-                        aria-pressed={!examMode}
-                        disabled={exporting}
-                        onClick={() => changeGeneratorMode("practice")}
-                    >
-                        <strong>Practice &amp; quizzes</strong>
-                        <span>Worksheets with data-based or essay questions</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        aria-pressed={examMode}
-                        disabled={exporting}
-                        onClick={() => changeGeneratorMode("exam")}
-                    >
-                        <strong>S4–S6 exams</strong>
-                        <span>Full exam paper with a cover page and marking scheme</span>
-                    </button>
-                </div>
+                {modeChoices}
 
                 <div className="msg-setup-fields">
                     {!examMode && (
@@ -1502,25 +1736,29 @@ function getEditorDocument() {
             </section>
 
             {examMode && (
-                <section className="msg-panel msg-step-panel" hidden={step !== "cover"}>
-                    <ExamSettings
-                        part="cover"
-                        exam={exam}
-                        setExam={setExam}
-                        onSetupChange={setExamSetup}
-                        languageMode={languageMode}
-                        disabled={exporting}
-                    />
-                </section>
+                <div className="msg-workspace" hidden={step !== "cover"}>
+                    <section className="msg-panel msg-step-panel" onFocus={event => {
+                        if (event.target.lang) setPaperLanguage(event.target.lang === "zh-TW" ? "zh" : "en");
+                    }}>
+                        <ExamSettings
+                            part="cover"
+                            exam={exam}
+                            setExam={setExam}
+                            onSetupChange={setExamSetup}
+                            languageMode={languageMode}
+                            disabled={exporting}
+                        />
+                    </section>
+                    <DraftCoverPreview exam={exam} language={paperLanguage} blocks={blocks} />
+                </div>
             )}
 
             <div hidden={step !== "essays"}>
-                {practiceEssay && (
-                    <EssaySchemeMaker worksheetPaper={paper} setWorksheetPaper={setPaper} />
-                )}
+                {practiceEssay && !pageView && essayMaker("editor")}
             </div>
+            {practiceEssay && pageView && <div id="msg-downloads" hidden={step !== "download"}>{essayMaker("download")}</div>}
 
-            {examMode && !essayOnly && (
+            {examMode && !essayOnly && !onPage && (
                 <div hidden={step !== "paper"}>
                     <ExamSettings
                         part="dbqNote"
@@ -1533,26 +1771,19 @@ function getEditorDocument() {
                 </div>
             )}
 
-            {essayOnly && (
-                <section className="msg-panel" hidden={step !== "paper"}>
-                    <ExamSettings
-                        part="essays"
-                        exam={exam}
-                        setExam={setExam}
-                        onSetupChange={setExamSetup}
-                        languageMode={languageMode}
-                        disabled={exporting}
-                    />
-                </section>
-            )}
-
-            <div
+            {!onPage && <div
                 id="msg-edit-dbqs"
+                className="msg-workspace"
                 hidden={
                     practiceEssay ||
                     !(step === "paper" || (step === "scheme" && !essayOnly))
                 }
             >
+            <div>
+            {examMode && !essayOnly && (
+                <EditorGroupNavigation navigation={dbqNavigation} unit="DBQ set"
+                    labels={paper.sections.map((_, index) => `DBQ set ${index + 1}`)} />
+            )}
             <section
                 id="msg-overview"
                 ref={overviewRef}
@@ -1630,8 +1861,17 @@ function getEditorDocument() {
                         </thead>
 
                         <tbody>
-                            {blocks.map((block, index) => (
-                                <tr key={block.id}>
+                            {blocks.map((block, index) => showDbqBlock(block) && (
+                                <tr key={block.id} onFocus={event => {
+                                    const language = event.target.lang === "zh-TW" ? "zh" : "en";
+                                    if (activeTool === "questionPaper") {
+                                        if (event.target.tagName === "TEXTAREA") setPaperLanguage(language);
+                                        focusPaperItem(event.currentTarget, paperSectionId(block, paper), block.id);
+                                    } else {
+                                        if (event.target.tagName === "TEXTAREA") setPreviewLanguage(language);
+                                        revealPreviewItem(event.currentTarget, block.id);
+                                    }
+                                }}>
                                     <td className="msg-row-number">
                                         {index + 1}
                                     </td>
@@ -1666,12 +1906,13 @@ function getEditorDocument() {
 
                                                     <select
                                                         value={paperSectionId(block, paper)}
-                                                        onChange={event =>
+                                                        onChange={event => {
+                                                            focusPaperItem(event.currentTarget, event.target.value, block.id);
                                                             updateBlock(block.id, {
                                                                 paperSectionId:
                                                                     event.target.value
-                                                            })
-                                                        }
+                                                            });
+                                                        }}
                                                     >
                                                         {paper.sections.map(
                                                             (section, sectionIndex) => (
@@ -1837,7 +2078,7 @@ function getEditorDocument() {
                                                     aria-label={
                                                         `Move question ${index + 1} up`
                                                     }
-                                                    disabled={index === 0}
+                                                    disabled={visibleDbqSection ? !blocks.slice(0, index).some(showDbqBlock) : index === 0}
                                                     onClick={() =>
                                                         moveBlock(block.id, -1)
                                                     }
@@ -1851,7 +2092,7 @@ function getEditorDocument() {
                                                         `Move question ${index + 1} down`
                                                     }
                                                     disabled={
-                                                        index === blocks.length - 1
+                                                        visibleDbqSection ? !blocks.slice(index + 1).some(showDbqBlock) : index === blocks.length - 1
                                                     }
                                                     onClick={() =>
                                                         moveBlock(block.id, 1)
@@ -1875,10 +2116,10 @@ function getEditorDocument() {
                                 </tr>
                             ))}
 
-                            {blocks.length === 0 && (
+                            {!blocks.some(showDbqBlock) && (
                                 <tr>
                                     <td colSpan={7} className="msg-empty">
-                                        No questions yet. Click “Add question”.
+                                        {visibleDbqSection ? "No questions in this set yet." : "No questions yet."} Click “Add question”.
                                     </td>
                                 </tr>
                             )}
@@ -1964,64 +2205,37 @@ function getEditorDocument() {
                             </p>
                         </section>
 
-                        <QuestionPaper
-                            key={examMode ? exam.setup : "practice"}
+                        {!essayOnly && <QuestionPaper
+                            key={`${editorRevision}:${examMode ? exam.setup : "practice"}`}
                             paper={paper}
                             setPaper={setPaper}
                             blocks={blocks}
                             updateBlock={updateBlock}
                             language={paperLanguage}
-                            examPreview={examMode ? {
-                                essayOnly,
-                                hasEssays: essayOnly || exam.setup === "twoEssay",
-                                load: async () => {
-                                    if (essayOnly) {
-                                        const response = await callApi({
-                                            action: "exportExam",
-                                            kind: "preview",
-                                            language: paperLanguage,
-                                            exam
-                                        });
-                                        return response.data;
-                                    }
-
-                                    const draft = prepareExamDbqs(getEditorDocument());
-                                    const response = await callApi({
-                                        action: "exportExam",
-                                        kind: "preview",
-                                        language: paperLanguage,
-                                        exam,
-                                        paper: localizePaper(draft.paper, paperLanguage),
-                                        paperBlocks: draft.blocks.map(block => ({
-                                            number: block.number,
-                                            part: block.part,
-                                            sub: block.sub,
-                                            marks: block.marks,
-                                            paperSectionId: paperSectionId(block, draft.paper),
-                                            paperQuestion: paperLanguage === "zh"
-                                                ? block.paperQuestionZh || ""
-                                                : block.paperQuestion || ""
-                                        }))
-                                    });
-
-                                    return {
-                                        ...response.data,
-                                        paper: localizePaper(draft.paper, paperLanguage),
-                                        blocks: draft.blocks.map(block => ({
-                                            ...block,
-                                            number: questionNumber(block.number),
-                                            part: parenthesized(block.part),
-                                            sub: parenthesized(block.sub),
-                                            paperQuestion: paperLanguage === "zh"
-                                                ? block.paperQuestionZh || ""
-                                                : block.paperQuestion || ""
-                                        }))
-                                    };
-                                }
-                            } : null}
-                        />
+                            onFocusSection={focusPaperItem}
+                            visibleSectionId={visibleDbqSection}
+                            onAddSection={examMode ? id => {
+                                dbqNavigation.select(id);
+                                setBlocks(previous => [...previous, ...examQuestions(id)]);
+                            } : undefined}
+                            topicRequired={examMode}
+                        />}
                     </div>
 
+                    {examHasEssays && (
+                        <section className="msg-panel" onFocus={event => {
+                            setExamPageChoice("essays");
+                            if (event.target.tagName === "TEXTAREA") {
+                                setPaperLanguage(event.target.lang === "zh-TW" ? "zh" : "en");
+                                const editor = event.currentTarget;
+                                const id = event.target.dataset.essayId;
+                                requestAnimationFrame(() => revealPreviewItem(editor, id));
+                            }
+                        }}>
+                            <ExamSettings part="essays" exam={exam} setExam={setExam}
+                                languageMode={languageMode} disabled={exporting} />
+                        </section>
+                    )}
                 </div>
             )}
 
@@ -2031,9 +2245,10 @@ function getEditorDocument() {
                         Descriptors and answers
                     </h2>
 
-                    {blocks.length > 0 && (
+                    {blocks.some(showDbqBlock) && (
                         <nav className="msg-question-checklist" aria-label="Jump to a question's marking scheme">
                             {blocks.map((block, index) => {
+                                if (!showDbqBlock(block)) return null;
                                 const done = blockHasAnswers(block);
 
                                 return (
@@ -2056,6 +2271,7 @@ function getEditorDocument() {
                     )}
 
                     {blocks.map((block, index) => {
+                        if (!showDbqBlock(block)) return null;
                         const selectedLanguage =
                             blockLanguages[block.id];
 
@@ -2094,6 +2310,10 @@ function getEditorDocument() {
                                 key={block.id}
                                 id={`msg-block-${block.id}`}
                                 className="msg-panel msg-question-block"
+                                onFocus={event => {
+                                    setPreviewLanguage(language);
+                                    revealPreviewItem(event.currentTarget, block.id);
+                                }}
                             >
                                 <div className="msg-section-header">
                                     <h2>
@@ -2205,12 +2425,13 @@ function getEditorDocument() {
                                     id={tabId}
                                     languages={languages}
                                     value={language}
-                                    onChange={nextLanguage =>
+                                    onChange={nextLanguage => {
+                                        setPreviewLanguage(nextLanguage);
                                         setBlockLanguages(previous => ({
                                             ...previous,
                                             [block.id]: nextLanguage
-                                        }))
-                                    }
+                                        }));
+                                    }}
                                 />
 
                                 <div
@@ -2489,7 +2710,23 @@ function getEditorDocument() {
                         );
                     })}
 
-                    <section className="msg-panel">
+                </>
+            )}
+            </div>
+            {activeTool === "questionPaper" ? (
+                <QuestionPaperPreview
+                    key={`${editorRevision}:${examMode ? exam.setup : "practice"}`}
+                    paper={paper} blocks={blocks} language={paperLanguage}
+                    examPageChoice={visibleDbqSection && !["cover", "essays"].includes(examPageChoice)
+                        ? `dbq-${visibleDbqSection}` : examPageChoice}
+                    setExamPageChoice={id => {
+                        if (visibleDbqSection && id.startsWith("dbq-")) dbqNavigation.select(id.slice(4));
+                        else setExamPageChoice(id);
+                    }}
+                    examPreview={examMode ? { exam, essayOnly, hasEssays: examHasEssays, load: loadExamPreview } : null}
+                />
+            ) : (
+                    <section className="msg-panel msg-live-preview">
                         <h2>Marking scheme preview</h2>
 
                         <p className="msg-note">
@@ -2522,7 +2759,7 @@ function getEditorDocument() {
                         >
                             <div className="msg-preview-scroll">
                                 <div className="msg-preview">
-                                    {blocks.map(block => (
+                                    {blocks.filter(showDbqBlock).map(block => (
                                         <PreviewBlock
                                             key={block.id}
                                             block={block}
@@ -2543,35 +2780,10 @@ function getEditorDocument() {
                         </p>
 
                     </section>
-                </>
             )}
-            </div>
-            {examMode && exam.setup === "twoEssay" && (
-                <section className="msg-panel" hidden={step !== "paper"}>
-                    <ExamSettings
-                        part="essays"
-                        exam={exam}
-                        setExam={setExam}
-                        onSetupChange={setExamSetup}
-                        languageMode={languageMode}
-                        disabled={exporting}
-                    />
-                </section>
-            )}
-            {examHasEssays && (
-                <div hidden={step !== "scheme"}>
-                    <EssaySchemeMaker
-                        key={exam.setup}
-                        exam={exam}
-                        setExam={setExam}
-                        examSchemes={currentExamSchemes}
-                        setExamSchemes={update => setExamSchemes(previous => ({
-                            ...previous,
-                            [examSetup]: update(previous[examSetup] ?? {})
-                        }))}
-                        disabled={exporting}
-                    />
-                </div>
+            </div>}
+            {examHasEssays && !onPage && (
+                <div hidden={step !== "scheme"}>{essayMaker("editor")}</div>
             )}
             {(examMode || practiceQuestionType === "dbq") && (
                 <section id="msg-downloads" className="msg-panel msg-download-panel" hidden={step !== "download"}>
@@ -2630,10 +2842,8 @@ function getEditorDocument() {
                     </div>
                     <p role="status" className="msg-note">{status}</p>
                     <p className="msg-warning">
-                        {essayOnly
-                            ? "Cover settings and essays are not saved. Download before leaving or reloading."
-                            : "Changes are not saved automatically. Use a save slot for DBQs. Word downloads do not update a save slot."}
-                        {examHasEssays && !essayOnly && " Cover settings and essays are not included in save slots."}
+                        Changes are not saved automatically. Use Save document to save the whole draft.
+                        Word downloads do not update a save slot.
                     </p>
                 </section>
             )}
@@ -2650,6 +2860,7 @@ function getEditorDocument() {
                     </button>
                 )}
             </nav>
+            </>}
         </main>
     );
 }

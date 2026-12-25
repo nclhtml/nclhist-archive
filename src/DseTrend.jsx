@@ -427,7 +427,7 @@ export default function DseTrend() {
   }
 
   return (
-    <div className="trend-page w-full min-w-0 max-w-[1600px] mx-auto p-3 md:p-6">
+    <div className="trend-page page-frame min-w-0 py-3 md:py-6">
       <h1 className="mb-4 text-xl md:text-2xl font-bold text-slate-800">
         DSE Topic Trends
       </h1>

@@ -284,13 +284,19 @@ function readExam(raw, language, paper, paperBlocks, kind) {
     attempts,
     essays,
     weights,
+    ...readExamCover(raw, { zh, combined, timed: kind === "paper" }),
+    timing: string((zh ? raw.timingZh : raw.timingEn) ?? "", "special instruction", 2000)
+  };
+}
+
+function readExamCover(raw, { zh = false, combined = false, timed = true } = {}) {
+  return {
     form: raw.form,
     school: string(zh ? raw.schoolZh : raw.schoolEn, "school name", 180, true),
     term: string(zh ? raw.termZh : raw.termEn, "examination title", 180, true),
     year: string(raw.academicYear, "academic year", 40),
     date: readExamDate(raw.date, zh),
-    ...(kind === "paper" ? readPaperTime(raw, combined, zh) : {}),
-    timing: string((zh ? raw.timingZh : raw.timingEn) ?? "", "special instruction", 2000)
+    ...(timed ? readPaperTime(raw, combined, zh) : {})
   };
 }
 
@@ -395,7 +401,8 @@ function endLabel(exam) {
   return exam.setup === "essayPaper" ? "全卷完" : "試卷完";
 }
 
-function headingLines(exam, scheme) {
+/** title replaces the last line, for example "Answer Sheet". */
+function headingLines(exam, scheme, title) {
   const form = exam.zh
     ? `${chineseForm(exam.form)}${exam.setup === "fourDbq" ? "級" : ""}`
     : exam.form;
@@ -411,12 +418,12 @@ function headingLines(exam, scheme) {
     subject + paperLabel,
     exam.zh
       ? (scheme ? "參考答案" : "問題紙")
-      : (scheme ? "Suggested Answer" : "Question Paper")
+      : title ?? (scheme ? "Suggested Answer" : "Question Paper")
   ];
 }
 
-function heading(exam, scheme) {
-  return headingLines(exam, scheme).map((line, i) => para(line, {
+function heading(exam, scheme, title) {
+  return headingLines(exam, scheme, title).map((line, i) => para(line, {
     center: true,
     bold: true,
     after: i === 3 ? 160 : 0,
@@ -444,20 +451,21 @@ function dbqLeadIn(exam) {
   return exam.setup === "twoEssay" ? `**${partATitle(exam)}**` : "";
 }
 
-function coverDetails(exam) {
+function coverDetails(exam, fullMark = exam.dbqMarks + exam.essayMarks, longDuration = false, uniformTest = false) {
   const borders = {
     top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER,
     insideHorizontal: NO_BORDER, insideVertical: NO_BORDER
   };
   const writingLine = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
   const labels = coverLabels(exam);
+  if (uniformTest) labels.time = "Time Allowed:";
 
   // Exam label | exam value | gutter | student label | class line |
   // gap | class-number label | class-number line | right inset.
-  const labelWidth = exam.zh ? 860 : 1450;
+  const labelWidth = exam.zh ? 860 : 1600;
   const grid = exam.zh
     ? [labelWidth, 5170 - labelWidth, 560, 780, 850, 170, 780, 650]
-    : [labelWidth, 5170 - labelWidth, 560, 1050, 750, 170, 1050, 550];
+    : [labelWidth, 5170 - labelWidth, 560, 720, 1080, 170, 1060, 540];
 
   const widths = [
     ...grid,
@@ -495,11 +503,14 @@ function coverDetails(exam) {
     return new TableRow({ cantSplit: true, children });
   }
 
-  const [hours, hourUnit, minutes, minuteUnit] = durationParts(exam);
+  const [hours, hourUnit, minutes, minuteUnit] = longDuration
+    ? [exam.durationHours, exam.durationHours === 1 ? "hour" : "hours",
+      exam.durationMinutes, exam.durationMinutes === 1 ? "minute" : "minutes"]
+    : durationParts(exam);
   const duration = [
     hours ? `${hours}\u00A0${hourUnit}` : "",
     minutes ? `${minutes}\u00A0${minuteUnit}` : ""
-  ].filter(Boolean).join("    ");
+  ].filter(Boolean).join(longDuration ? " " : "    ");
 
   const rows = [
     row([
@@ -533,7 +544,7 @@ function coverDetails(exam) {
 
   rows.push(row([
     cell(0, labels.fullMark),
-    cell(1, String(exam.dbqMarks + exam.essayMarks)),
+    cell(1, String(fullMark)),
     cell(2, "", 7)
   ]));
 
@@ -793,7 +804,9 @@ function examFooterLabel(exam, kind) {
       : exam.form,
     exam.zh ? "歷史" : "HIST",
     paperLabel,
-    kind === "paper"
+    kind === "answers" ? (exam.zh ? "答題紙" : "AS")
+    : kind === "juniorScheme" ? "MS"
+    : kind === "paper"
       ? (exam.zh ? "問題紙" : "QP")
       : (exam.zh ? "參考答案" : "AK(EMI)")
   ].filter(Boolean).join(" / ");
@@ -822,6 +835,10 @@ function examFooter(exam, kind) {
 
 module.exports = {
   readExam,
+  readExamCover,
+  heading,
+  coverDetails,
+  numberWord,
   examPreviewData,
   examQuestionPages,
   examSchemeHeading,

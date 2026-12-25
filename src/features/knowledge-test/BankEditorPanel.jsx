@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { knowledgeApi, TOPICS, topicName } from "./api.js";
+import { TYPE_LABELS, recordVisibility } from "./bankLabels.js";
 
 export function BankRecordContent({ record }) {
     const answer = value => {
@@ -67,7 +68,27 @@ export function BankRecordContent({ record }) {
     );
 }
 
-function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
+export function VisibilityBadge({ record }) {
+    const status = recordVisibility(record);
+
+    return (
+        <span className={`kt-status kt-status-${status.tone}`} title={status.help}>
+            {status.label}
+        </span>
+    );
+}
+
+export function RecordEditor({
+    loaded,
+    mode = "edit",
+    readOnly,
+    onClose,
+    onSaved,
+    closeLabel = "← Back to search results",
+    statusSlot = null
+}) {
+    const creating = mode === "create";
+
     const [draft, setDraft] = useState(() =>
         JSON.parse(JSON.stringify(loaded.record))
     );
@@ -115,18 +136,23 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
                         .map(value => Number(value.trim()) - 1);
                 }
 
-                pending.current = {
-                    id: loaded.record.id,
-                    expectedVersion: loaded.version,
-                    requestId: crypto.randomUUID(),
-                    record
-                };
+                pending.current = creating
+                    ? { requestId: crypto.randomUUID(), record }
+                    : {
+                        id: loaded.record.id,
+                        expectedVersion: loaded.version,
+                        requestId: crypto.randomUUID(),
+                        record
+                    };
             }
 
-            await knowledgeApi("bankSave", pending.current);
+            const result = await knowledgeApi(
+                creating ? "bankCreate" : "bankSave",
+                pending.current
+            );
+
             pending.current = null;
-            await onSaved();
-            onClose();
+            await onSaved(result.id);
         } catch (problem) {
             // Retain the exact request after an uncertain failure.
             setError(problem.message || "Save failed.");
@@ -189,13 +215,13 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
             )}
             {textField(
                 "explanation",
-                "Explanation / context",
+                "Explanation / context shown after answering",
                 chinese,
                 draft.type === "event" ? 1000 : 2400
             )}
 
             {draft.type === "mc" &&
-                arrayField("choices", "Options", chinese)}
+                arrayField("choices", "Four options", chinese)}
 
             {draft.type === "blank" &&
                 arrayField("answer", "Accepted answers", chinese)}
@@ -214,16 +240,33 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
 
     return (
         <section className="kt-card">
-            <h2>Edit bank record</h2>
+            {onClose && (
+                <button
+                    type="button"
+                    className="kt-link"
+                    disabled={saving}
+                    onClick={onClose}
+                >
+                    {closeLabel}
+                </button>
+            )}
 
-            <p className="kt-notice">
-                ID: {draft.id}
-                {"\n"}Topic: {topicName(draft.topic)}
-                {"\n"}Type: {draft.type}
-                {"\n"}The ID, topic and record type stay unchanged.
-                Student progress and old submitted reports are retained.
-                Saving does not release an issue-report hold.
+            <div className="kt-between kt-spaced">
+                <h2>
+                    {creating
+                        ? `New ${TYPE_LABELS[draft.type] || draft.type} — ${topicName(draft.topic)}`
+                        : `Edit ${draft.id}`}
+                </h2>
+                {!creating && <VisibilityBadge record={loaded.record} />}
+            </div>
+
+            <p className="kt-muted">
+                {creating
+                    ? "An ID is assigned automatically when you save (for example WW1-MANUAL-MC-0001)."
+                    : `${topicName(draft.topic)} · ${TYPE_LABELS[draft.type] || draft.type}. The ID, topic and type cannot change; student progress and past reports are kept.`}
             </p>
+
+            {statusSlot}
 
             {error && <p className="kt-error">{error}</p>}
 
@@ -241,7 +284,10 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
                         checked={draft.active}
                         onChange={event => update("active", event.target.checked)}
                     />
-                    Active
+                    Active — students may receive this record
+                    {loaded.record.reportHold
+                        ? " once its reports are resolved"
+                        : ""}
                 </label>
 
                 <label className="kt-check">
@@ -278,7 +324,7 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
                 {["matching", "sequence"].includes(draft.type) && (
                     <label className="kt-field">
                         {draft.type === "matching"
-                            ? "Correct right-option numbers for each left item"
+                            ? "Correct right-option number for each left item, in order"
                             : "Correct item order"}
                         <input
                             value={answerOrder}
@@ -303,7 +349,9 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
                                 value={draft.year}
                                 onChange={event => update(
                                     "year",
-                                    Number(event.target.value)
+                                    event.target.value === ""
+                                        ? ""
+                                        : Number(event.target.value)
                                 )}
                             />
                         </label>
@@ -336,19 +384,62 @@ function RecordEditor({ loaded, readOnly, onClose, onSaved }) {
                     disabled={saving || readOnly}
                     onClick={save}
                 >
-                    {saving ? "Saving…" : pending.current ? "Retry save" : "Save changes"}
+                    {saving
+                        ? "Saving…"
+                        : pending.current
+                            ? "Retry save"
+                            : creating
+                                ? "Add to question bank"
+                                : "Save changes"}
                 </button>
 
-                <button
-                    type="button"
-                    className="kt-secondary"
-                    disabled={saving}
-                    onClick={onClose}
-                >
-                    Close editor
-                </button>
+                {onClose && (
+                    <button
+                        type="button"
+                        className="kt-secondary"
+                        disabled={saving}
+                        onClick={onClose}
+                    >
+                        Cancel
+                    </button>
+                )}
             </div>
         </section>
+    );
+}
+
+// Loads one record by ID and keeps the editor open after each save.
+export function BankRecordEditorById({ id, readOnly, run, onSaved, statusSlot }) {
+    const [loaded, setLoaded] = useState(null);
+    const [message, setMessage] = useState("");
+
+    const load = async () => {
+        setLoaded(await knowledgeApi("bankRecord", { id }));
+    };
+
+    // Callers key this component by ID, so state starts fresh per record.
+    useEffect(() => {
+        run(load);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id]);
+
+    if (!loaded) return <section className="kt-card">Loading {id}…</section>;
+
+    return (
+        <>
+            {message && <p className="kt-notice">{message}</p>}
+            <RecordEditor
+                key={`${loaded.record.id}:${loaded.version}`}
+                loaded={loaded}
+                readOnly={readOnly}
+                statusSlot={statusSlot}
+                onSaved={async () => {
+                    await load();
+                    setMessage(`Saved ${id}.`);
+                    await onSaved?.();
+                }}
+            />
+        </>
     );
 }
 
@@ -357,16 +448,19 @@ export default function BankEditorPanel({
     run,
     refreshHome,
     readOnly = false,
-    initialId = ""
+    initialId = "",
+    initialStatus = "",
+    onReviewReports = null
 }) {
     const [filters, setFilters] = useState({
-        search: "", topic: "", type: "", category: "", status: ""
+        search: "", topic: "", type: "", category: "", status: initialStatus
     });
     const [results, setResults] = useState({
         rows: [], categories: [], total: 0
     });
     const [offset, setOffset] = useState(0);
     const [loaded, setLoaded] = useState(null);
+    const [message, setMessage] = useState("");
 
     const load = async (nextOffset = 0) => {
         const result = await knowledgeApi("bankSearch", {
@@ -380,7 +474,25 @@ export default function BankEditorPanel({
     };
 
     const open = async id => {
+        setMessage("");
         setLoaded(await knowledgeApi("bankRecord", { id }));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    // Re-read the latest version so a concurrent edit is never overwritten.
+    const toggleActive = async id => {
+        const latest = await knowledgeApi("bankRecord", { id });
+
+        await knowledgeApi("bankSave", {
+            id,
+            expectedVersion: latest.version,
+            requestId: crypto.randomUUID(),
+            record: { ...latest.record, active: !latest.record.active }
+        });
+
+        setMessage(`${id} is now ${latest.record.active ? "inactive" : "active"}.`);
+        await load(offset);
+        await refreshHome();
     };
 
     useEffect(() => {
@@ -397,180 +509,234 @@ export default function BankEditorPanel({
         ...(key === "topic" ? { category: "" } : {})
     }));
 
-    return (
-        <>
-            <section className="kt-card">
-                <h2>Search and edit bank questions</h2>
-
-                <p className="kt-muted">
-                    Search full English and Chinese wording, explanations,
-                    options and categories. Multiple space-separated keywords
-                    must all match somewhere in the record.
-                </p>
-
-                <form onSubmit={event => {
-                    event.preventDefault();
-                    run(() => load(0));
-                }}>
-                    <div className="kt-form-grid">
-                        <label className="kt-field">
-                            Keywords / ID
-                            <input
-                                value={filters.search}
-                                onChange={event => setFilter(
-                                    "search", event.target.value
-                                )}
-                            />
-                        </label>
-
-                        <label className="kt-field">
-                            Topic
-                            <select
-                                value={filters.topic}
-                                onChange={event => setFilter(
-                                    "topic", event.target.value
-                                )}
-                            >
-                                <option value="">All topics</option>
-                                {TOPICS.map(topic => (
-                                    <option key={topic.id} value={topic.id}>
-                                        {topic.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-
-                        <label className="kt-field">
-                            Type
-                            <select
-                                value={filters.type}
-                                onChange={event => setFilter(
-                                    "type", event.target.value
-                                )}
-                            >
-                                <option value="">All types</option>
-                                {["mc", "blank", "matching", "sequence", "event"]
-                                    .map(type => (
-                                        <option key={type} value={type}>{type}</option>
-                                    ))}
-                            </select>
-                        </label>
-
-                        <label className="kt-field">
-                            Category / subtopic
-                            <select
-                                value={filters.category}
-                                onChange={event => setFilter(
-                                    "category", event.target.value
-                                )}
-                            >
-                                <option value="">All categories</option>
-                                {results.categories.map(category => (
-                                    <option key={category} value={category}>
-                                        {category}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-
-                        <label className="kt-field">
-                            Status
-                            <select
-                                value={filters.status}
-                                onChange={event => setFilter(
-                                    "status", event.target.value
-                                )}
-                            >
-                                <option value="">All statuses</option>
-                                <option value="active">Active, not held</option>
-                                <option value="held">Held for reports</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </label>
+    if (loaded) {
+        return (
+            <RecordEditor
+                key={`${loaded.record.id}:${loaded.version}`}
+                loaded={loaded}
+                readOnly={readOnly}
+                onClose={() => setLoaded(null)}
+                statusSlot={loaded.record.reportHold && (
+                    <div className="kt-notice">
+                        <strong>Hidden from students because of an open report.</strong>
+                        {" "}Fix the content here, then resolve the report so the
+                        record returns to students. Saving alone does not
+                        release it.
+                        {onReviewReports && (
+                            <div className="kt-spaced">
+                                <button
+                                    type="button"
+                                    className="kt-secondary"
+                                    onClick={() => onReviewReports(loaded.record.id)}
+                                >
+                                    View the report(s) for this record →
+                                </button>
+                            </div>
+                        )}
+                        {!onReviewReports && (
+                            <span> Only the superadmin can resolve reports.</span>
+                        )}
                     </div>
+                )}
+                onSaved={async () => {
+                    setLoaded(null);
+                    setMessage(`Saved ${loaded.record.id}.`);
+                    await load(offset);
+                    await refreshHome();
+                }}
+            />
+        );
+    }
 
-                    <button disabled={busy}>Search / apply filters</button>
-                </form>
+    return (
+        <section className="kt-card">
+            <h2>Find and edit questions</h2>
 
-                <p className="kt-spaced">{results.total} matching records</p>
+            <p className="kt-muted">
+                Search English and Chinese wording, options, explanations,
+                categories or an ID. Every keyword must match. Click
+                {readOnly ? " Inspect" : " Edit"} to open a record.
+            </p>
 
-                <div className="kt-table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID / category</th>
-                                <th>Question / event</th>
-                                <th>Status</th>
-                                <th>Editor</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {results.rows.map(record => (
-                                <tr key={record.id}>
-                                    <td>
+            <form onSubmit={event => {
+                event.preventDefault();
+                run(() => load(0));
+            }}>
+                <div className="kt-form-grid">
+                    <label className="kt-field">
+                        Keywords / ID
+                        <input
+                            value={filters.search}
+                            placeholder="e.g. Versailles"
+                            onChange={event => setFilter(
+                                "search", event.target.value
+                            )}
+                        />
+                    </label>
+
+                    <label className="kt-field">
+                        Topic
+                        <select
+                            value={filters.topic}
+                            onChange={event => setFilter(
+                                "topic", event.target.value
+                            )}
+                        >
+                            <option value="">All topics</option>
+                            {TOPICS.map(topic => (
+                                <option key={topic.id} value={topic.id}>
+                                    {topic.label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <label className="kt-field">
+                        Type
+                        <select
+                            value={filters.type}
+                            onChange={event => setFilter(
+                                "type", event.target.value
+                            )}
+                        >
+                            <option value="">All types</option>
+                            {Object.entries(TYPE_LABELS).map(([type, label]) => (
+                                <option key={type} value={type}>{label}</option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <label className="kt-field">
+                        Category / subtopic
+                        <select
+                            value={filters.category}
+                            onChange={event => setFilter(
+                                "category", event.target.value
+                            )}
+                        >
+                            <option value="">All categories</option>
+                            {results.categories.map(category => (
+                                <option key={category} value={category}>
+                                    {category}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <label className="kt-field">
+                        Student visibility
+                        <select
+                            value={filters.status}
+                            onChange={event => setFilter(
+                                "status", event.target.value
+                            )}
+                        >
+                            <option value="">Any</option>
+                            <option value="active">Visible to students</option>
+                            <option value="held">Hidden — reported</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+                    </label>
+                </div>
+
+                <button disabled={busy}>Search</button>
+            </form>
+
+            {message && <p className="kt-notice kt-spaced">{message}</p>}
+
+            <p className="kt-spaced">
+                <strong>{results.total}</strong> matching records
+            </p>
+
+            <div className="kt-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Question / event</th>
+                            <th>Topic · type</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {results.rows.map(record => (
+                            <tr key={record.id}>
+                                <td>
+                                    {record.prompt}
+                                    {record.zh?.prompt && <small>{record.zh.prompt}</small>}
+                                    <small>
                                         {record.id}
-                                        <small>{record.subtopic}</small>
-                                        <small>{record.zh?.subtopic}</small>
-                                    </td>
-                                    <td>
-                                        {record.prompt}
-                                        <small>{record.zh?.prompt}</small>
-                                    </td>
-                                    <td>
-                                        {record.reportHold ? "HELD" :
-                                            record.active ? "Active" : "Inactive"}
-                                    </td>
-                                    <td>
+                                        {record.subtopic ? ` · ${record.subtopic}` : ""}
+                                        {record.demo ? " · DEMO" : ""}
+                                    </small>
+                                </td>
+                                <td>
+                                    {topicName(record.topic)}
+                                    <small>{TYPE_LABELS[record.type] || record.type}</small>
+                                </td>
+                                <td><VisibilityBadge record={record} /></td>
+                                <td>
+                                    <div className="kt-row">
                                         <button
                                             type="button"
-                                            className="kt-secondary"
                                             disabled={busy}
                                             onClick={() => run(() => open(record.id))}
                                         >
                                             {readOnly ? "Inspect" : "Edit"}
                                         </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
 
-                <div className="kt-row">
-                    <button
-                        type="button"
-                        className="kt-secondary"
-                        disabled={busy || offset === 0}
-                        onClick={() => run(() => load(Math.max(0, offset - 20)))}
-                    >
-                        Previous
-                    </button>
+                                        {!readOnly && (
+                                            <button
+                                                type="button"
+                                                className="kt-secondary"
+                                                disabled={busy}
+                                                onClick={() => run(() => toggleActive(record.id))}
+                                            >
+                                                {record.active ? "Deactivate" : "Activate"}
+                                            </button>
+                                        )}
 
-                    <span>Page {Math.floor(offset / 20) + 1}</span>
+                                        {record.reportHold && onReviewReports && (
+                                            <button
+                                                type="button"
+                                                className="kt-secondary"
+                                                disabled={busy}
+                                                onClick={() => onReviewReports(record.id)}
+                                            >
+                                                Reports
+                                            </button>
+                                        )}
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
-                    <button
-                        type="button"
-                        className="kt-secondary"
-                        disabled={busy || offset + 20 >= results.total}
-                        onClick={() => run(() => load(offset + 20))}
-                    >
-                        Next
-                    </button>
-                </div>
-            </section>
+            <div className="kt-row">
+                <button
+                    type="button"
+                    className="kt-secondary"
+                    disabled={busy || offset === 0}
+                    onClick={() => run(() => load(Math.max(0, offset - 20)))}
+                >
+                    Previous
+                </button>
 
-            {loaded && (
-                <RecordEditor
-                    key={`${loaded.record.id}:${loaded.version}`}
-                    loaded={loaded}
-                    readOnly={readOnly}
-                    onClose={() => setLoaded(null)}
-                    onSaved={async () => {
-                        await load(offset);
-                        await refreshHome();
-                    }}
-                />
-            )}
-        </>
+                <span>
+                    Page {Math.floor(offset / 20) + 1} of {Math.max(1, Math.ceil(results.total / 20))}
+                </span>
+
+                <button
+                    type="button"
+                    className="kt-secondary"
+                    disabled={busy || offset + 20 >= results.total}
+                    onClick={() => run(() => load(offset + 20))}
+                >
+                    Next
+                </button>
+            </div>
+        </section>
     );
 }

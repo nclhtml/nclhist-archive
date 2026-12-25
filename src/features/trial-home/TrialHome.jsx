@@ -1,0 +1,73 @@
+import React, { useState } from 'react';
+import { MotionConfig } from 'framer-motion';
+import { LayoutGrid, Map } from 'lucide-react';
+import DeckHome from './DeckHome.jsx';
+import WarRoomHome from './WarRoomHome.jsx';
+import useCampaign from './useCampaign.js';
+import './trial-home.css';
+import './war-room.css';
+
+const LAYOUT_KEY = 'trialHome.layout';
+const LAYOUTS = ['room', 'deck'];
+
+function initialLayout() {
+  const fromUrl = new URLSearchParams(window.location.search).get('layout');
+  if (LAYOUTS.includes(fromUrl)) return fromUrl;
+  try {
+    const stored = window.localStorage.getItem(LAYOUT_KEY);
+    if (LAYOUTS.includes(stored)) return stored;
+  } catch {
+    // Fall through to the default layout.
+  }
+  return 'room';
+}
+
+function LayoutSwitch({ layout, onChange, tr }) {
+  return (
+    <div className="th-layout-switch" role="radiogroup" aria-label={tr('layoutLabel')}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={layout === 'room'}
+        className={layout === 'room' ? 'is-active' : ''}
+        onClick={() => onChange('room')}
+      >
+        <Map size={14} /> {tr('layoutRoom')}
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={layout === 'deck'}
+        className={layout === 'deck' ? 'is-active' : ''}
+        onClick={() => onChange('deck')}
+      >
+        <LayoutGrid size={14} /> {tr('layoutDeck')}
+      </button>
+    </div>
+  );
+}
+
+// Both trial layouts share one campaign state, so switching keeps progress.
+export default function TrialHome() {
+  const campaign = useCampaign();
+  const [layout, setLayout] = useState(initialLayout);
+
+  const changeLayout = next => {
+    campaign.sfx('tap');
+    setLayout(next);
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // Not persisted; the switch still works for this visit.
+    }
+  };
+
+  const layoutSwitch = <LayoutSwitch layout={layout} onChange={changeLayout} tr={campaign.tr} />;
+  const Layout = layout === 'room' ? WarRoomHome : DeckHome;
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <Layout campaign={campaign} layoutSwitch={layoutSwitch} />
+    </MotionConfig>
+  );
+}

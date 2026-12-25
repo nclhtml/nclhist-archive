@@ -862,7 +862,7 @@ export default function PdfTool() {
   };
 
   return (
-    <div className="animate-in fade-in duration-300 space-y-6 max-w-[95%] mx-auto p-4">
+    <div className="animate-in fade-in duration-300 space-y-6 page-frame py-4">
 
       {/* Active Status Banner */}
       <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl flex items-start gap-3">

@@ -6239,7 +6239,7 @@ export default function AdvancedHistoryArchive() {
         </div>
 
         {/* --- MAIN CONTENT --- */}
-        <main className="archive-main flex-1 min-w-0 p-3 sm:p-6 md:p-10 max-w-[1600px] mx-auto w-full">
+        <main className="archive-main page-frame flex-1 min-w-0 py-3 sm:py-6 md:py-10">
 
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 mb-3 md:mb-6">

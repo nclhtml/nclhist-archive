@@ -35,6 +35,7 @@ export default function ExamSettings({
         <span>{label}</span>
         <input
           value={exam[key]}
+          lang={key.endsWith("Zh") ? "zh-TW" : key.endsWith("En") ? "en" : undefined}
           placeholder={placeholder}
           onChange={event => update(key, event.target.value)}
         />
@@ -48,6 +49,7 @@ export default function ExamSettings({
         <span>{label}</span>
         <textarea
           rows={3}
+          lang={key.endsWith("Zh") ? "zh-TW" : "en"}
           value={exam[key]}
           onChange={event => update(key, event.target.value)}
           placeholder="Leave blank if there is no special timing or collection instruction."
@@ -226,6 +228,8 @@ export default function ExamSettings({
                   <span>Question — English</span>
                   <textarea
                     rows={3}
+                    lang="en"
+                    data-essay-id={essay.id}
                     value={essay.en}
                     onChange={event => editEssay(index, "en", event.target.value)}
                   />
@@ -237,6 +241,8 @@ export default function ExamSettings({
                   <span>題目 — 中文</span>
                   <textarea
                     rows={3}
+                    lang="zh-TW"
+                    data-essay-id={essay.id}
                     value={essay.zh}
                     onChange={event => editEssay(index, "zh", event.target.value)}
                   />

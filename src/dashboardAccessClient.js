@@ -40,5 +40,14 @@ export async function loadAssignedClassAssessments(
     throw new Error('The server returned an invalid class response.');
   }
 
-  return data.assessments;
+  // Both extra fields are null until the updated function is deployed.
+  return {
+    assessments: data.assessments,
+    classStudentIds: Array.isArray(data.classStudentIds)
+      ? data.classStudentIds
+      : null,
+    newestDseYear: Number.isInteger(data.newestDseYear)
+      ? data.newestDseYear
+      : null
+  };
 }

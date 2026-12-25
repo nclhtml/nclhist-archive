@@ -6,8 +6,10 @@ import { useAuth } from "../../main.jsx";
 import {
   essayDraftKey, essaySchemeForExport, makeEssayQuestion, worksheetTitle
 } from "./markingSchemeModel.js";
-import { localizePaper, WorksheetSettings } from "./QuestionPaper.jsx";
+import { WorksheetSettings } from "./QuestionPaper.jsx";
+import { localizePaper } from "./paperModel.js";
 import GeneratorDocumentTools from "./GeneratorDocumentTools.jsx";
+import { CriteriaLines } from "./page-view/SchemeBlock.jsx";
 
 const LANGUAGES = [
   ["en", "English"],
@@ -136,7 +138,7 @@ function SchemePreview({ draft, lang, number }) {
         <tbody>
           {BANDS.map(([band, marks], i) => (
             <tr key={band}>
-              <td style={{ whiteSpace: "pre-wrap" }}>{draft.criteria[i]}</td>
+              <td><CriteriaLines text={draft.criteria[i]} placeholder="" /></td>
               <td style={{ textAlign: "center", verticalAlign: "middle" }}>{band}</td>
               <td style={{ textAlign: "center", verticalAlign: "middle" }}>{marks}</td>
             </tr>
@@ -177,8 +179,11 @@ function SchemePreview({ draft, lang, number }) {
 
 export default function EssaySchemeMaker({
   exam = null, setExam, examSchemes, setExamSchemes,
-  worksheetPaper, setWorksheetPaper, disabled = false
+  practice, setPractice, practiceDrafts, setPracticeDrafts, practiceLanguage, setPracticeLanguage,
+  worksheetPaper, setWorksheetPaper, disabled = false, part = "editor"
 }) {
+  // "poe": import and drafting with Poe. "editor": the form editor and downloads. "download": downloads only.
+  const show = name => name === part || (name === "download" && part === "editor");
   const { realUser, impersonatedEmail, authLoading } = useAuth();
   const allowed = Boolean(
     !authLoading && !impersonatedEmail && realUser?.isAdmin &&
@@ -193,12 +198,12 @@ export default function EssaySchemeMaker({
   ), []);
 
   const [library, setLibrary] = useState(EMPTY_LIBRARY);
-  const [practice, setPractice] = useState(() => [makeEssayQuestion()]);
   const [selected, setSelected] = useState(0);
-  const [lang, setLang] = useState(() => exam?.essays?.some(essay => essay.zh?.trim()) &&
+  const [examLanguage, setExamLanguage] = useState(() => exam?.essays?.some(essay => essay.zh?.trim()) &&
     !exam?.essays?.some(essay => essay.en?.trim()) ? "zh" : "en");
+  const lang = exam ? examLanguage : practiceLanguage;
+  const setLang = exam ? setExamLanguage : setPracticeLanguage;
   const [choices, setChoices] = useState({});
-  const [practiceDrafts, setPracticeDrafts] = useState({});
   const [reviews, setReviews] = useState({});
   const [lastReview, setLastReview] = useState(null);
   const [typeInput, setTypeInput] = useState("");
@@ -328,7 +333,7 @@ export default function EssaySchemeMaker({
   }, []);
 
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || part !== "poe") return;
     let cancelled = false;
 
     refreshLibrary().catch(error => {
@@ -336,7 +341,7 @@ export default function EssaySchemeMaker({
     });
 
     return () => { cancelled = true; };
-  }, [allowed, refreshLibrary]);
+  }, [allowed, part, refreshLibrary]);
 
   async function run(work, pending = "Working…") {
     if (locked || running.current) return;
@@ -561,13 +566,15 @@ export default function EssaySchemeMaker({
     setStatus(`Applied the ${label} ${PART_LABELS[reviewPart]} for Essay ${index + 1}.`);
   }
 
-  function applyEssayImport(imported) {
+  function applyEssayImport(imported, { keepQuestions = false } = {}) {
     const updated = essays.slice();
     const importedByKey = new Map();
     for (const { number, question, criteria, points } of imported) {
       while (updated.length < number) updated.push(makeEssayQuestion());
       const current = updated[number - 1];
-      if (question) updated[number - 1] = { ...current, [lang]: question };
+      if (question && !(keepQuestions && String(current[lang] ?? "").trim())) {
+        updated[number - 1] = { ...current, [lang]: question };
+      }
       importedByKey.set(essayDraftKey(current, lang), { criteria, points });
     }
 
@@ -663,19 +670,20 @@ export default function EssaySchemeMaker({
   }
 
   return (
-    <section id="msg-edit-essays" className="msg-panel">
-      <h2>{exam ? (exam.setup === "twoEssay" ? "Essay marking schemes — Part B" : "Essay marking schemes") : "Essay questions and marking schemes"}</h2>
-      <p className="msg-note">
-        Write the scheme yourself, or draft either section separately with Poe.
-        The preview and Word export use the editor contents. Your work and AI
-        replies are not saved when you leave this editor or reload the page.
-      </p>
+    <section id={part === "editor" ? "msg-edit-essays" : undefined} className={part === "poe" ? "msg-essay-poe" : "msg-panel"}>
+      {part === "editor" && <>
+        <h2>{exam ? (exam.setup === "twoEssay" ? "Essay marking schemes — Part B" : "Essay marking schemes") : "Essay questions and marking schemes"}</h2>
+        <p className="msg-note">Write each band of the rubric and any suggested points. Use Save document to keep your work.</p>
+      </>}
+      {part === "download" && <h2>Download Word documents</h2>}
 
       {!allowed && (
-        <p className="msg-warning">Use your real verified administrator account, without impersonation.</p>
+        <p className="msg-warning">Sign in with your own verified administrator account, not as another user.</p>
       )}
 
       <fieldset className="msg-editor-fieldset" disabled={locked}>
+        <div className={part === "editor" ? "msg-essay-workspace" : undefined}>
+        <div>
         <div className="msg-editor-controls">
           <label className="msg-field msg-compact-field">
             <span>Essay language</span>
@@ -686,7 +694,7 @@ export default function EssaySchemeMaker({
               {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </label>
-          <label className="msg-field msg-compact-field">
+          {part !== "download" && <label className="msg-field msg-compact-field">
             <span>Essay to work on</span>
             <select value={index} onChange={event => {
               setSelected(Number(event.target.value));
@@ -694,8 +702,8 @@ export default function EssaySchemeMaker({
             }}>
               {essays.map((_, i) => <option key={i} value={i}>Essay {i + 1}</option>)}
             </select>
-          </label>
-          {!exam && (
+          </label>}
+          {!exam && part === "editor" && (
             <div className="msg-actions">
               <button type="button" disabled={practice.length >= 10} onClick={() => {
                 setSelected(practice.length);
@@ -707,7 +715,7 @@ export default function EssaySchemeMaker({
             </div>
           )}
         </div>
-        <label className="msg-field">
+        {part === "editor" && <label className="msg-field">
           <span>{exam ? `${label} question (edit it in the Question paper step)` : `Write the essay question in ${label}`}</span>
           <textarea
             lang={lang === "zh" ? "zh-Hant" : "en"}
@@ -722,9 +730,9 @@ export default function EssaySchemeMaker({
               ));
             }}
           />
-        </label>
+        </label>}
 
-        {exam && !context.question && (
+        {exam && part === "editor" && !context.question && (
           <p className="msg-note">
             Enter this question in the Question paper step. Choose the corresponding Word document language in the Set up step to show its field.
           </p>
@@ -734,28 +742,30 @@ export default function EssaySchemeMaker({
             Set Marks per essay answered to 25 in the Question paper step. The DSE scale is not rescaled.
           </p>
         )}
-        {!exam && worksheetPaper && (
+        {!exam && worksheetPaper && part === "editor" && (
           <WorksheetSettings paper={worksheetPaper} setPaper={setWorksheetPaper} headingOnly />
         )}
-        <details className="msg-descriptor-details">
-          <summary>Import essays from PDF or photos — {label}</summary>
+        {show("poe") && <>
+        <section className="msg-poe-step">
+          <h4>Import essays from a PDF or photos</h4>
+          <p className="msg-note">A paper with one or several essays works. You choose which essay each one goes to, in {label}.</p>
           <GeneratorDocumentTools
             key={lang}
             essayLanguage={lang}
             checkEssayImport={rawText => request("checkImport", lang, { rawText })}
             onImportEssays={applyEssayImport}
+            essayTargets={essays.map(essay => String(essay?.[lang] ?? ""))}
             disabled={locked}
           />
-        </details>
-        <details className="msg-descriptor-details">
-          <summary>Draft criteria or points with Poe (optional)</summary>
+        </section>
+        <section className="msg-poe-step">
+          <h4>Let Poe draft Essay {index + 1}</h4>
+          <p className="msg-note">Choose the question type and topic, then generate the rubric or the suggested points. Check the draft before applying it.</p>
         <details className="msg-descriptor-details" ref={libraryRef}>
-          <summary>Shared reference library — English and Traditional Chinese</summary>
+          <summary>Reference files for Poe (rubric examples and revision notes)</summary>
           <div className="msg-descriptor-body">
             <p className="msg-note">
-              Save two rubric examples per question type in each language you use.
-              JPG and PNG uploads are stored as photo pages inside PDFs.
-              Revision notes must be PDFs. No wording template is required.
+              Each question type needs two DSE rubric examples (PDF, JPG or PNG). Each topic needs revision notes (PDF).
             </p>
 
             <label className="msg-field">
@@ -779,11 +789,7 @@ export default function EssaySchemeMaker({
               ])}
             </div>
 
-            <p className="msg-note">
-              For suggested points, match the question type above to an existing
-              Essay Skill Book section in each language you use. Its page range
-              comes from the Skill Books settings, not the rubric labels.
-            </p>
+            <p className="msg-note">For suggested points, also choose the Essay Skill Book section for this question type.</p>
             <div className="qp-source-settings">
               {LANGUAGES.map(([language, name]) => {
                 const { sections, matches, issues } = library[language];
@@ -846,7 +852,7 @@ export default function EssaySchemeMaker({
               await refreshLibrary();
               if (mounted.current) setStatus("Shared library refreshed.");
             })}>
-              Refresh shared library
+              Refresh the list
             </button>
           </div>
         </details>
@@ -891,7 +897,7 @@ export default function EssaySchemeMaker({
               libraryRef.current.scrollIntoView({ block: "start" });
             }
           }}>
-            Open the shared library
+            Open reference files
           </button>
         )}
 
@@ -906,18 +912,13 @@ export default function EssaySchemeMaker({
         </div>
 
         {context.type && !match && (
-          <p className="msg-note">Save an available {label} skill-book match for this type to generate suggested points.</p>
+          <p className="msg-note">To draft points, choose a Skill Book section for this type under Reference files.</p>
         )}
-        <p className="msg-note">
-          AI-generated points are limited to {lang === "zh"
-            ? "80 characters each, excluding punctuation and spaces"
-            : "40 words each"}. This limit does not apply to manual or imported points.
-        </p>
-        </details>
+        </section>
+        </>}
         <p role="status" className="msg-note">{status}</p>
 
-        <div className="msg-essay-workspace">
-          <section aria-label="Essay scheme editor">
+          {show("editor") && <section aria-label="Essay scheme editor">
             <h3>Manual editor</h3>
             {BANDS.map(([band, marks], i) => (
               <label className="msg-field" key={band}>
@@ -965,17 +966,19 @@ export default function EssaySchemeMaker({
               onClick={() => updateScheme(previous => ({
                 ...previous, points: [...previous.points, { text: "" }]
               }))}>Add suggested point</button>
-          </section>
-          <section aria-label="Live marking scheme preview">
+          </section>}
+        </div>
+          {show("editor") && <section className="msg-live-preview" aria-label="Live marking scheme preview">
             <h3>Live preview</h3>
             {heading && <p><strong>{heading}</strong></p>}
             <SchemePreview draft={{ ...scheme, question: context.question }} lang={lang} number={index + 1} />
             <button type="button" disabled={wrongMarks} onClick={() => exportDocument(false, true)}>
               Download this essay’s marking scheme
             </button>
-          </section>
+          </section>}
         </div>
 
+        {show("poe") && <>
         <div className="msg-actions">
           {Object.keys(PART_LABELS).map(part => {
             const entry = reviews[`${slot}:${part}`];
@@ -1062,8 +1065,10 @@ export default function EssaySchemeMaker({
           </section>
         )}
 
-        <section id={exam ? undefined : "msg-downloads"} className="msg-download-panel">
-          <h3>{exam ? "Optional: download only the essays" : "Download Word documents"}</h3>
+        </>}
+
+        {show("download") && <section id={exam ? undefined : "msg-downloads"} className="msg-download-panel">
+          {part === "editor" && <h3>{exam ? "Optional: download only the essays" : "Download Word documents"}</h3>}
           <div className="msg-actions">
             <button type="button" className={exam ? undefined : "msg-primary"}
               disabled={wrongMarks} onClick={() => exportDocument(false)}>
@@ -1074,7 +1079,7 @@ export default function EssaySchemeMaker({
             )}
           </div>
           {status && <p className="msg-note">{status}</p>}
-        </section>
+        </section>}
       </fieldset>
     </section>
   );

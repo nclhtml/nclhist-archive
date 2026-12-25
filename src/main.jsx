@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
@@ -16,7 +16,7 @@ import {
   setDoc,
   onSnapshot
 } from "firebase/firestore";
-import { Loader2, ShieldAlert, Users, X, Bell, Bug, ChevronDown, Globe, LogOut } from 'lucide-react';
+import { Loader2, ShieldAlert, Users, X, Bell, Bug, ChevronDown, Globe, LogOut, Swords } from 'lucide-react';
 
 // Import your components and firebase
 const App = React.lazy(() => import('./App.jsx'));
@@ -38,6 +38,7 @@ const ExerciseRunner = React.lazy(() => import('./ExerciseRunner.jsx'));
 const LotteryMachine = React.lazy(() => import('./LotteryMachine.jsx'));
 const Timetable = React.lazy(() => import('./Timetable.jsx'));
 const KnowledgeTest = React.lazy(() => import('./features/knowledge-test/KnowledgeTest.jsx'));
+const TrialHome = React.lazy(() => import('./features/trial-home/TrialHome.jsx'));
 
 const MarkingSchemeGenerator = React.lazy(
   () => import('./features/marking-scheme/MarkingSchemeGenerator.jsx')
@@ -419,6 +420,32 @@ const ProtectedAdminRoute = ({ children }) => {
   return children;
 };
 
+// Trial pages: gated on the real signed-in account so the superadmin can still
+// preview them while impersonating a student or on a phone.
+const SuperAdminTrialRoute = ({ children }) => {
+  const { realUser, authLoading } = useAuth();
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="animate-spin text-blue-600" size={40} />
+      </div>
+    );
+  }
+
+  if (String(realUser?.email || '').toLowerCase().trim() !== SUPER_ADMIN) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 bg-slate-50 min-h-screen">
+        <ShieldAlert size={64} className="mb-4 text-red-400" />
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">Access Denied</h2>
+        <p className="text-slate-500">This trial page is only available to the superadmin.</p>
+      </div>
+    );
+  }
+
+  return children;
+};
+
 // ==========================================
 // 3. LAYOUT COMPONENT
 // ==========================================
@@ -661,6 +688,26 @@ const Layout = ({ children }) => {
   const isTimetable = location.pathname === '/timetable';
   const isExerciseRunner = location.pathname.startsWith('/exercise/');
   const hideNavBar = isExerciseRunner || isLottery;
+  const headerRef = useRef(null);
+
+  // The bar's height changes with the window, so sticky page content
+  // reads it from --site-header-height.
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
+    });
+
+    observer.observe(header);
+
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--site-header-height');
+    };
+  }, [hideNavBar]);
 
   const [currentClass, setCurrentClass] = useState(null);
 
@@ -749,7 +796,7 @@ const Layout = ({ children }) => {
         </div>
       )}
       {!hideNavBar && (
-        <div className="site-header bg-white border-b border-slate-200 sticky top-0 z-50 px-4 md:px-8 pt-4 shadow-sm shrink-0">
+        <div ref={headerRef} className="site-header bg-white border-b border-slate-200 sticky top-0 z-50 px-4 md:px-8 pt-4 shadow-sm shrink-0">
           <div className="max-w-7xl mx-auto">
             <div className="site-header-row flex justify-between items-center mb-4">
               <div className="site-brand flex min-w-0 items-center gap-2 md:gap-4">
@@ -788,6 +835,14 @@ const Layout = ({ children }) => {
                   <div className="flex items-center gap-3">
                     {canUseSuperAdminTools && (
                       <div className="relative flex items-center gap-2">
+                        <Link
+                          to="/trial-home"
+                          className={`p-1.5 rounded-md transition-colors ${location.pathname === '/trial-home' ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 hover:text-emerald-700 hover:bg-emerald-50'}`}
+                          title="Trial game home page (superadmin only)"
+                          aria-label="Trial game home page"
+                        >
+                          <Swords size={18} />
+                        </Link>
                         {/* Debug Mode Button */}
                         <div className="relative">
                           <button onClick={() => { setShowDebugModal(!showDebugModal); setShowAdminLogs(false); setShowUsersModal(false); }} className={`p-1.5 rounded-md transition-colors ${impersonatedEmail ? 'text-amber-600 bg-amber-100 animate-pulse' : showDebugModal ? 'text-amber-600 bg-amber-50' : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'}`} title="Debug Mode (Impersonate Student)">
@@ -1144,14 +1199,14 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <ProtectedAdminRoute>
                   <div className="flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden">
                     <details
-                      className="shrink-0 border-b border-slate-200 bg-white"
+                      className="page-bleed shrink-0 border-b border-slate-200 bg-white"
                       style={{
                         maxHeight: '30%',
                         overflow: 'auto',
                         overscrollBehavior: 'contain'
                       }}
                     >
-                      <summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                      <summary className="cursor-pointer py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
                         Archive version assignments — expand to manage
                       </summary>
 
@@ -1187,6 +1242,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/dashboard" element={<StudentDashboard />} />
               <Route path="/list" element={<List />} />
               <Route path="/knowledge-test" element={<KnowledgeTest />} />
+              <Route path="/trial-home" element={
+                <SuperAdminTrialRoute>
+                  <TrialHome />
+                </SuperAdminTrialRoute>
+              } />
               <Route path="/exercises" element={<Exercises />} />
               <Route path="/exercise/:exerciseId/:studentEmail?" element={<ExerciseRunner />} />
             </Routes>

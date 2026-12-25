@@ -8,112 +8,23 @@ import {
 } from "./generatorImportHelpers.js";
 
 import {
-  makeId,
   parenthesized,
   questionNumber,
   richParts,
   worksheetTitle
 } from "./markingSchemeModel.js";
 
-export function makePaperSource(label = "A") {
-  return {
-    id: makeId(),
-    label,
-    description: "",
-    type: "extract",
-
-    captionEnabled: false,
-    caption: "",
-    captionZh: "",
-
-    extract: "",
-
-    rows: 3,
-    columns: 2,
-    widths: [25, 75],
-    cells: [
-      ["", ""],
-      ["", ""],
-      ["", ""]
-    ],
-    headerRow: true,
-
-    pictureHeight: 60
-  };
-}
-
-export function makePaperSection() {
-  return {
-    id: makeId(),
-    topic: "",
-    sources: [
-      makePaperSource("A"),
-      makePaperSource("B")
-    ]
-  };
-}
-
-export function defaultWorksheetSettings() {
-  /*
-   * Use the computer's local date.
-   *
-   * September to December:
-   * academic year starts in the current calendar year.
-   *
-   * January to August:
-   * academic year started in the previous calendar year.
-   */
-  const today = new Date();
-
-  const startYear = today.getMonth() >= 8
-    ? today.getFullYear()
-    : today.getFullYear() - 1;
-
-  const endYear = String(startYear + 1).slice(-2);
-
-return {
-    enabled: false,
-    academicYear: `${startYear}-${endYear}`,
-    level: "S4",
-
-    assessmentEn: "Quiz 4",
-    assessmentZh: "小測4"
-  };
-}
-
-export function initialPaper() {
-  return {
-    worksheet: defaultWorksheetSettings(),
-    sections: [makePaperSection()]
-  };
-}
-
-function numericQuestionMark(value) {
-  const match = String(value ?? "").match(
-    /^\s*[\[(（]?\s*(\d+)\s*(?:marks?|分)?\s*[\])）]?\s*$/i
-  );
-
-  return match ? Number(match[1]) : null;
-}
-
-function worksheetTotal(blocks) {
-  let total = 0;
-
-  for (const block of blocks) {
-    const value = String(block.marks ?? "").trim();
-
-    // Blank mark fields contribute zero.
-    if (!value) continue;
-
-    const mark = numericQuestionMark(value);
-
-    if (mark === null) return null;
-
-    total += mark;
-  }
-
-  return total;
-}
+import {
+  defaultWorksheetSettings,
+  localizePaper,
+  makePaperSection,
+  makePaperSource,
+  paperSectionId,
+  questionMarks,
+  resizedCells,
+  sourceInstruction,
+  worksheetTotal
+} from "./paperModel.js";
 
 export function WorksheetSettings({
   paper,
@@ -307,48 +218,6 @@ function WorksheetPreview({
       </div>
     </div>
   );
-}
-
-function sourceName(source) {
-  return source.label.trim();
-}
-
-export function sourceInstruction(
-  sources,
-  language = "en"
-) {
-  const labels = sources
-    .map(sourceName)
-    .filter(Boolean);
-
-  if (!labels.length) return "";
-
-  if (language === "zh") {
-    return `細閱資料${labels.join("及")}。`;
-  }
-
-  if (labels.length === 1) {
-    return `Study Source ${labels[0]}.`;
-  }
-
-  if (labels.length === 2) {
-    return `Study Sources ${labels[0]} and ${labels[1]}.`;
-  }
-
-  return (
-    `Study Sources ${labels.slice(0, -1).join(", ")}` +
-    ` and ${labels[labels.length - 1]}.`
-  );
-}
-
-export function paperSectionId(block, paper) {
-  const exists = paper.sections.some(
-    section => section.id === block.paperSectionId
-  );
-
-  return exists
-    ? block.paperSectionId
-    : paper.sections[0]?.id;
 }
 
 function keepSourceReferencesTogether(value) {
@@ -568,24 +437,6 @@ function boundedInteger(value, minimum, maximum) {
   return number;
 }
 
-function questionMarks(value, language = "en") {
-  const text = String(value || "").trim();
-
-  const match = text.match(
-    /^\[?\s*(\d+)\s*(?:marks?|分)?\s*\]?$/i
-  );
-
-  if (!match) return text;
-
-  const number = Number(match[1]);
-
-  if (language === "zh") {
-    return `(${number}分)`;
-  }
-
-  return `(${number}\u00A0${number === 1 ? "mark" : "marks"})`;
-}
-
 function PreviewSource({ source, language = "en" }) {
   const total = source.widths.reduce(
     (sum, width) => sum + Number(width || 0),
@@ -601,7 +452,7 @@ function PreviewSource({ source, language = "en" }) {
     : [];
 
   return (
-    <div className="qp-preview-source">
+    <div className="qp-preview-source" data-preview-id={source.id}>
 <p className="qp-source-label">
         {language === "zh"
           ? `資料${source.label}`
@@ -725,55 +576,6 @@ function PreviewSource({ source, language = "en" }) {
   );
 }
 
-/*
- * A language-specific view of the same source structure.
- * Source labels, types, sizes and table dimensions are shared.
- * Text contents are separate.
- */
-export function localizePaper(paper, language = "en") {
-  if (language !== "zh") return paper;
-
-  return {
-    ...paper,
-
-    sections: paper.sections.map(section => ({
-      ...section,
-
-      topic: section.topicZh || "",
-
-      sources: section.sources.map(source => ({
-        ...source,
-
-description: source.descriptionZh || "",
-        extract: source.extractZh || "",
-        caption: source.captionZh || "",
-
-        cells: Array.from(
-          { length: source.rows },
-          (_, row) =>
-            Array.from(
-              { length: source.columns },
-              (_, column) =>
-                source.cellsZh?.[row]?.[column] || ""
-            )
-        )
-      }))
-    }))
-  };
-}
-
-function resizedCells(cells, rows, columns) {
-  return Array.from(
-    { length: rows },
-    (_, row) =>
-      Array.from(
-        { length: columns },
-        (_, column) =>
-          cells?.[row]?.[column] || ""
-      )
-  );
-}
-
 function mergeChinesePaper(original, edited) {
   return {
     ...original,
@@ -867,7 +669,7 @@ function ExamCoverPreview({ data, zh }) {
         </div>
       </div>
 
-      <p style={{ marginTop: "1.5em" }}><strong>{labels.instructions}</strong></p>
+      {data.instructions.length > 0 && <p style={{ marginTop: "1.5em" }}><strong>{labels.instructions}</strong></p>}
       <ol style={{ paddingLeft: "1.5em" }}>
         {data.instructions.map((value, i) => (
           <li key={i} style={{ marginBottom: "11pt", whiteSpace: "pre-line" }}>
@@ -876,6 +678,94 @@ function ExamCoverPreview({ data, zh }) {
         ))}
       </ol>
     </div>
+  );
+}
+
+export function DraftCoverPreview({ exam, language, blocks, junior, embedded = false }) {
+  const zh = language === "zh";
+  const form = zh ? { S4: "中四", S5: "中五", S6: "中六" }[exam.form] : exam.form;
+  const paper = exam.setup === "fourDbq" ? (zh ? " 試卷一" : " Paper 1")
+    : exam.setup === "essayPaper" ? (zh ? " 卷二" : " Paper 2") : "";
+  const title = zh ? exam.termZh : exam.termEn;
+  const minutes = junior ? Number(junior.duration) : Number(exam.durationHours) * 60 + Number(exam.durationMinutes);
+  const uniformTest = junior?.printStyle === "uniformTest";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const duration = [
+    hours ? `${hours}${zh ? "小時" : hours === 1 ? " hour" : " hours"}` : "",
+    rest ? `${rest}${zh ? "分鐘" : uniformTest ? " mins" : rest === 1 ? " minute" : " minutes"}` : ""
+  ].filter(Boolean).join(" ");
+  const start = exam.startTime ? new Date(`2000-01-01T${exam.startTime}`) : null;
+  const clock = date => date.toLocaleTimeString(zh ? "zh-HK" : "en-US", {
+    hour: "numeric", minute: "2-digit", hour12: true
+  }).toLowerCase();
+  const dbqTotal = junior || exam.setup === "essayPaper" ? 0 : worksheetTotal(blocks);
+  const essayTotal = exam.setup === "essayPaper" ? 50
+    : exam.setup === "twoEssay" ? Number(exam.essayMarks) * Number(exam.essayAttempts) : 0;
+  const total = junior ? junior.sections.reduce((sum, item) => sum + Number(item.marks), 0)
+    : dbqTotal === null ? null : dbqTotal + essayTotal;
+  const special = zh ? exam.timingZh : exam.timingEn;
+  const data = {
+    heading: [
+      zh ? exam.schoolZh : exam.schoolEn,
+      `${title}${exam.academicYear ? ` (${exam.academicYear})` : ""}`,
+      `${form} ${zh ? "歷史" : "History"}${paper}`,
+      zh ? "問題紙" : "Question Paper"
+    ],
+    date: { before: exam.date ? new Date(`${exam.date}T00:00:00`).toLocaleDateString(
+      zh ? "zh-HK" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—" },
+    duration: duration || "—",
+    session: start && minutes > 0 ? `${clock(start)} – ${clock(new Date(start.getTime() + minutes * 60000))}` : "",
+    fullMark: Number.isFinite(total) ? total : "—",
+    instructions: special?.trim() ? [special] : []
+  };
+  if (uniformTest) {
+    data.labels = { date: "Date:", time: "Time Allowed:", name: "Name:", studentClass: "Class:",
+      classNumber: "Class\u00A0No.:", fullMark: "Full mark:", instructions: "Instructions:" };
+    const count = junior.sections.length;
+    const totalSections = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][count] ?? count;
+    data.instructions = [`This paper consists of ${totalSections} section${count === 1 ? "" : "s"}. Students must complete all the questions.`];
+    if (!junior.useMcSheet || !junior.sections.some(item => item.onMcSheet)) {
+      data.instructions.push("Write all answers on the answer sheet.");
+    }
+  }
+  const content = <ExamCoverPreview data={data} zh={zh} />;
+  if (embedded) return content;
+  return (
+    <aside className="msg-panel msg-live-preview">
+      <h2>Live cover preview</h2>
+      <div className="qp-preview">
+        {content}
+        {junior && junior.sections.map((item, i) => (
+          <p key={item.id} style={{ marginTop: "1em" }}>
+            <strong>Section {String.fromCharCode(65 + i)}: {item.title} ({item.marks || "—"} {Number(item.marks) === 1 ? "mark" : "marks"})</strong>
+            <br />{junior.useMcSheet && item.onMcSheet ? "MC answer sheet" : "Answer sheet"}
+          </p>
+        ))}
+      </div>
+      <p className="msg-note">Draft layout. Final instructions and page breaks are calculated for the Word document.</p>
+    </aside>
+  );
+}
+
+function LiveEssayQuestions({ exam, language }) {
+  const zh = language === "zh";
+  const combined = exam.setup === "twoEssay";
+  const attempts = combined ? exam.essayAttempts : "2";
+  return (
+    <>
+      <strong>{combined ? (zh ? "乙部：論述題" : "Part B: Essay-type questions") : zh ? "試卷二" : "Paper 2"}</strong>
+      <p>{zh ? `選答${attempts}題。` : `Attempt ${attempts} ${attempts === "1" ? "question" : "questions"}.`}</p>
+      <ol style={{ paddingLeft: "1.5em" }}>
+        {exam.essays.map((essay, i) => (
+          <li key={essay.id} data-preview-id={essay.id} style={{ marginBottom: "2em", whiteSpace: "pre-line" }}>
+            {essay[language]?.trim()
+              ? <ExamPreviewText value={essay[language]} />
+              : <span className="msg-draft-placeholder">{zh ? `題目 ${i + 1}` : `Essay ${i + 1}`}</span>}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -903,13 +793,26 @@ function ExamEssayPreview({ data, zh }) {
   );
 }
 
+function localizedBlocks(blocks, language) {
+  return blocks.map(block => ({
+    ...block,
+    number: questionNumber(block.number),
+    part: parenthesized(block.part),
+    sub: parenthesized(block.sub),
+    paperQuestion: language === "zh" ? block.paperQuestionZh || "" : block.paperQuestion || ""
+  }));
+}
+
 export default function QuestionPaper({
   paper,
   setPaper,
   blocks,
   updateBlock,
   language = "en",
-  examPreview = null
+  onFocusSection,
+  visibleSectionId,
+  onAddSection,
+  topicRequired = false
 }) {
   const visiblePaper = localizePaper(paper, language);
 
@@ -958,20 +861,13 @@ return (
         paper={visiblePaper}
         originalPaper={paper}
         setPaper={setVisiblePaper}
-        blocks={blocks.map(block => ({
-          ...block,
-
-          number: questionNumber(block.number),
-          part: parenthesized(block.part),
-          sub: parenthesized(block.sub),
-
-          paperQuestion: language === "zh"
-            ? block.paperQuestionZh || ""
-            : block.paperQuestion || ""
-        }))}
+        blocks={localizedBlocks(blocks, language)}
         updateBlock={updateBlock}
         language={language}
-        examPreview={examPreview}
+        onFocusSection={onFocusSection}
+        visibleSectionId={visibleSectionId}
+        onAddSection={onAddSection}
+        topicRequired={topicRequired}
       />
     </div>
   );
@@ -984,56 +880,11 @@ function QuestionPaperEditor({
   blocks,
   updateBlock,
   language,
-  examPreview
+  onFocusSection,
+  visibleSectionId,
+  onAddSection,
+  topicRequired
 }) {
-  const [examPageChoice, setExamPageChoice] = React.useState("cover");
-  const [previewResult, setPreviewResult] = React.useState(null);
-  const [previewBusy, setPreviewBusy] = React.useState(false);
-  const [previewError, setPreviewError] = React.useState(null);
-
-  const examData = previewResult?.request === examPreview
-    ? previewResult.data
-    : null;
-
-  const previewPaper = examData?.paper ?? paper;
-  const previewBlocks = examData?.blocks ?? blocks;
-  const essayOnly = examPreview?.essayOnly === true;
-  const dbqPages = essayOnly ? [] : previewPaper.sections;
-  const pageChoices = [
-    { id: "cover", label: "Cover" },
-    ...dbqPages.map((section, i) => ({
-      id: `dbq-${section.id}`,
-      label: `DBQ ${i + 1}`
-    })),
-    ...(examPreview?.hasEssays
-      ? [{ id: "essays", label: essayOnly ? "Paper 2 — Essays" : "Part B — Essays" }]
-      : [])
-  ];
-
-  const examPage = pageChoices.some(page => page.id === examPageChoice)
-    ? examPageChoice
-    : "cover";
-
-  async function refreshExamPreview() {
-    if (!examPreview || previewBusy) return;
-
-    const request = examPreview;
-    setPreviewBusy(true);
-    setPreviewError(null);
-
-    try {
-      const data = await request.load();
-      setPreviewResult({ request, data });
-    } catch (error) {
-      setPreviewError({
-        request,
-        message: error.message || "Could not prepare the exam preview."
-      });
-    } finally {
-      setPreviewBusy(false);
-    }
-  }
-
   function updateSection(sectionId, patch) {
     setPaper(previous => ({
       ...previous,
@@ -1067,13 +918,15 @@ function QuestionPaperEditor({
   }
 
   function addSection() {
+    const section = makePaperSection();
     setPaper(previous => ({
       ...previous,
       sections: [
         ...previous.sections,
-        makePaperSection()
+        section
       ]
     }));
+    onAddSection?.(section.id);
   }
 
   function removeSection(sectionId) {
@@ -1174,7 +1027,7 @@ function QuestionPaperEditor({
 
   return (
     <>
-      <section className="msg-panel" hidden={essayOnly}>
+      <section className="msg-panel">
         <div className="msg-section-header">
           <h2>Question-paper sources</h2>
 
@@ -1202,6 +1055,7 @@ One main question group contains one topic,
         </p>
 
         {paper.sections.map((section, sectionIndex) => {
+          if (visibleSectionId && visibleSectionId !== section.id) return null;
           const assignedBlocks = blocks.filter(
             block =>
               paperSectionId(block, paper) === section.id
@@ -1215,6 +1069,8 @@ One main question group contains one topic,
             <div
               key={section.id}
               className="qp-section-editor"
+              onFocus={event => onFocusSection(event.currentTarget, section.id,
+                event.target.closest("[data-source-id]")?.dataset.sourceId)}
             >
               <div className="msg-section-header">
                 <h3>
@@ -1235,7 +1091,7 @@ Remove group
               </div>
 
               <Field
-                label="Topic — optional; printed in bold"
+                label={topicRequired ? "Topic — required; printed in bold" : "Topic — optional; printed in bold"}
                 value={section.topic}
                 onChange={topic =>
                   updateSection(section.id, { topic })
@@ -1258,6 +1114,7 @@ Remove group
                   <div
                     key={source.id}
                     className="qp-source-editor"
+                    data-source-id={source.id}
                   >
                     <div className="msg-section-header">
 <h3>
@@ -1743,10 +1600,56 @@ Remove group
         })}
       </section>
 
-      <section className="msg-panel">
+    </>
+  );
+}
+
+export function QuestionPaperPreview({
+  paper: originalPaper, blocks, language, examPreview, examPageChoice, setExamPageChoice
+}) {
+  const [previewResult, setPreviewResult] = React.useState(null);
+  const [previewBusy, setPreviewBusy] = React.useState(false);
+  const [previewError, setPreviewError] = React.useState(null);
+  const paper = localizePaper(originalPaper, language);
+  const isCurrent = result => result && result.paper === originalPaper &&
+    result.blocks === blocks && result.language === language && result.exam === examPreview?.exam;
+  const examData = isCurrent(previewResult) ? previewResult.data : null;
+  const previewPaper = examData?.paper ?? paper;
+  const previewBlocks = examData?.blocks ?? localizedBlocks(blocks, language);
+  const essayOnly = examPreview?.essayOnly === true;
+  const dbqPages = essayOnly ? [] : previewPaper.sections;
+  const pageChoices = [
+    { id: "cover", label: "Cover" },
+    ...dbqPages.map((section, i) => ({ id: `dbq-${section.id}`, label: `DBQ ${i + 1}` })),
+    ...(examPreview?.hasEssays
+      ? [{ id: "essays", label: essayOnly ? "Paper 2 — Essays" : "Part B — Essays" }]
+      : [])
+  ];
+  const examPage = pageChoices.some(page => page.id === examPageChoice)
+    ? examPageChoice
+    : essayOnly ? "essays" : `dbq-${dbqPages[0]?.id}`;
+
+  async function refreshExamPreview() {
+    if (!examPreview || previewBusy) return;
+    const request = { paper: originalPaper, blocks, language, exam: examPreview.exam };
+    setPreviewBusy(true);
+    setPreviewError(null);
+    try {
+      const data = await examPreview.load();
+      setPreviewResult({ ...request, data });
+    } catch (error) {
+      setPreviewError({ ...request, message: error.message || "Could not prepare the exam preview." });
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
+
+  return (
+      <section className="msg-panel msg-live-preview qp-language-content" lang={language === "zh" ? "zh-TW" : "en"}>
         <h2>Question-paper preview</h2>
 
-        <p className="msg-note">
+        <details className="msg-note">
+          <summary>Formatting guide</summary>
 English: ***text*** means bold italic.
           Chinese: ***文字*** means bold only.
 English whole words “one” and “two” are
@@ -1755,7 +1658,7 @@ English whole words “one” and “two” are
           automatically bold only. This automatic
           formatting is not copied to the marking scheme.
           Marks remain together at the end of the question.
-        </p>
+        </details>
 
         {examPreview && (
           <>
@@ -1778,11 +1681,10 @@ English whole words “one” and “two” are
             </div>
 
             <p className="msg-note">
-              Refresh after editing to see the cover, calculated times and
-              essay instructions. Word determines the exact printed page breaks.
+              The draft updates as you type. Refresh to check final instructions and numbering.
             </p>
 
-            {previewError?.request === examPreview && (
+            {isCurrent(previewError) && (
               <p className="msg-warning" role="alert">{previewError.message}</p>
             )}
           </>
@@ -1802,10 +1704,12 @@ English whole words “one” and “two” are
               <ExamEssayPreview data={examData} zh={language === "zh"} />
             )}
 
-            {examPreview && !examData && (examPage === "cover" || examPage === "essays") && (
-              <p className="msg-note">
-                Fill in the Exam cover step (and any essay questions), then click “Refresh exam preview” to show this page.
-              </p>
+            {examPreview && !examData && examPage === "essays" && (
+              <LiveEssayQuestions exam={examPreview.exam} language={language} />
+            )}
+
+            {examPreview && !examData && examPage === "cover" && (
+              <DraftCoverPreview exam={examPreview.exam} language={language} blocks={blocks} embedded />
             )}
 
             {dbqPages.map((section, sectionIndex) => {
@@ -1825,7 +1729,7 @@ English whole words “one” and “two” are
                     <p><ExamPreviewText value={examData.dbqLeadIn} /></p>
                   )}
 
-                  <div className="qp-preview-section">
+                  <div className="qp-preview-section" data-preview-id={section.id}>
                     <div className="qp-preview-main-number">
                       {mainNumber}
                     </div>
@@ -1860,6 +1764,7 @@ English whole words “one” and “two” are
                       {questions.map(block => (
                         <div
                           key={block.id}
+                          data-preview-id={block.id}
                           className="qp-preview-question"
                         >
                           <div>{block.part}</div>
@@ -1926,6 +1831,5 @@ English whole words “one” and “two” are
           </div>
         </div>
       </section>
-    </>
   );
 }

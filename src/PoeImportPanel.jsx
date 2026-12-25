@@ -704,17 +704,20 @@ const prompt = mode === 'generator'
         }
     };
 
+    // The document generator shows a short version with fewer words.
+    const compact = mode === 'generator';
+
     return (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-3">
-            <h3 className="font-bold text-blue-900 text-sm">
+        <div className={compact ? 'space-y-2 mt-1' : 'bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-3'}>
+            {!compact && <h3 className="font-bold text-blue-900 text-sm">
                 Generate with Poe — through your backend
-            </h3>
+            </h3>}
 
             {!allowed && (
                 <p className="text-xs text-amber-900">
-                    Paid Poe generation requires a real verified administrator
-                    account and is unavailable during impersonation.
-                    The existing manual importer remains available.
+                    {compact
+                        ? 'Sign in with your own verified administrator account, not as another user, to use Poe.'
+                        : 'Paid Poe generation requires a real verified administrator account and is unavailable during impersonation. The existing manual importer remains available.'}
                 </p>
             )}
 
@@ -772,7 +775,13 @@ const prompt = mode === 'generator'
                 </div>
             )}
 
-            <div className="bg-white border border-blue-100 rounded-lg p-3">
+            {compact ? (
+                <p className="text-xs text-slate-700">
+                    {files.length
+                        ? `Will send: ${files.map(entry => `${entry.file.name} (${sizeLabel(entry.file.size)})`).join(', ')}`
+                        : 'Choose the pages first.'}
+                </p>
+            ) : <div className="bg-white border border-blue-100 rounded-lg p-3">
                 <p className="text-xs font-bold text-blue-900 mb-2">
                     Full file checklist — every file listed here will be sent
                 </p>
@@ -796,7 +805,7 @@ const prompt = mode === 'generator'
                     Total: {files.length} files / {sizeLabel(totalBytes)}.
                     Previously saved archive files are not included.
                 </p>
-            </div>
+            </div>}
 
             <label className="flex gap-2 items-start text-xs text-slate-800">
                 <input
@@ -806,9 +815,9 @@ const prompt = mode === 'generator'
                     onChange={event => setConsent(event.target.checked)}
                 />
                 <span>
-                    I am authorized to send these complete PDFs, including any student
-                    information they contain, to Poe. I understand that generation can
-                    consume points and that the output must be reviewed.
+                    {compact
+                        ? 'I may send these pages, including any student details, to Poe. This uses Poe points.'
+                        : 'I am authorized to send these complete PDFs, including any student information they contain, to Poe. I understand that generation can consume points and that the output must be reviewed.'}
                 </span>
             </label>
 
@@ -820,7 +829,7 @@ const prompt = mode === 'generator'
                 }
                 className="px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold disabled:opacity-40"
             >
-                {busy ? 'Processing…' : 'Generate JSON with Poe'}
+                {busy ? 'Processing…' : compact ? 'Send to Poe' : 'Generate JSON with Poe'}
             </button>
 
             {message && (
@@ -832,7 +841,28 @@ const prompt = mode === 'generator'
                 </div>
             )}
 
-            {resultText && (
+            {resultText && compact && (
+                <details className="text-xs">
+                    <summary className="cursor-pointer font-bold text-slate-700">
+                        Poe&apos;s reply{resultInfo?.valid === false ? ' (could not be used)' : ''}
+                    </summary>
+                    {resultInfo?.valid === false && (
+                        <p className="text-amber-900 whitespace-pre-wrap mt-2">{resultInfo.validationError}</p>
+                    )}
+                    <div className="flex flex-wrap gap-2 mt-2">
+                        <button type="button" onClick={copyAiResponse}
+                            className="px-3 py-2 border border-blue-300 rounded font-bold text-blue-900">Copy reply</button>
+                        <button type="button" onClick={downloadAiResponse}
+                            className="px-3 py-2 border border-blue-300 rounded font-bold text-blue-900">Download reply</button>
+                        <button type="button" onClick={downloadDiagnosticReport}
+                            className="px-3 py-2 border border-blue-300 rounded font-bold text-blue-900">Download report for help</button>
+                    </div>
+                    <textarea ref={rawResultRef} readOnly rows={6} value={resultText} aria-label="Poe's reply"
+                        onFocus={event => event.target.select()} className="w-full p-2 border rounded font-mono text-xs mt-2" />
+                </details>
+            )}
+
+            {resultText && !compact && (
                 <section className="text-xs bg-white border border-blue-200 rounded-lg p-3 space-y-3">
                     <h4 className="font-bold text-blue-900">
                         Captured AI response — copy and download

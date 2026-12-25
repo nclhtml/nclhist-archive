@@ -1,0 +1,1316 @@
+.pv-root {
+  --pv-top: var(--site-header-height, 0px);
+  --pv-ink: #182235;
+  color: var(--pv-ink);
+}
+
+/* Beats the generator's general button style, so the paper keeps its own look. */
+.msg-page .pv-root button {
+  font-size: 13px;
+}
+
+.pv-toolbar {
+  position: sticky;
+  top: var(--pv-top);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #d8e0ec;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(24 34 53 / 8%);
+}
+
+.pv-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.pv-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.pv-jump select {
+  max-width: 230px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 1px solid #bdcadd;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.pv-toolbar-end {
+  margin-left: auto;
+}
+
+.pv-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 20px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.pv-sheets {
+  min-width: 0;
+  padding: 22px 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: #e4e9f1;
+}
+
+.pv-pages {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+}
+
+/* Sizes come from the Word export: A4, 1080-twip margins, 12pt type. */
+.pv-sheet {
+  width: 794px;
+  min-height: 1122px;
+  padding: 72px 72px 0;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(24 34 53 / 22%);
+  color: #000;
+  font: 12pt / 1.2 "Times New Roman", "PMingLiU", serif;
+  overflow-wrap: anywhere;
+}
+
+/* Padding, not margins, so each part's height includes its spacing. */
+.pv-flow {
+  position: relative;
+}
+
+.pv-flow.is-selected::before {
+  position: absolute;
+  inset: 4px auto 4px -16px;
+  width: 3px;
+  border-radius: 2px;
+  background: #245ce2;
+  content: "";
+}
+
+/* The bottom margin of a page, where Word prints the footer. */
+.pv-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  height: 72px;
+  padding-top: 9px;
+  font-size: 10pt;
+}
+
+.pv-page-gap {
+  padding-bottom: 72px;
+  pointer-events: none;
+}
+
+.pv-page-end {
+  margin: 0 -72px;
+  padding: 5px 12px;
+  border-block: 1px solid #cbd5e3;
+  background: #e4e9f1;
+  color: #52627a;
+  font: 11px / 14px Arial, sans-serif;
+  text-align: center;
+}
+
+.pv-text {
+  display: block;
+  min-height: 1.2em;
+  border-radius: 2px;
+  outline: none;
+  white-space: pre-wrap;
+  cursor: text;
+  scroll-margin: calc(var(--pv-top) + 90px) 0 90px;
+}
+
+.pv-text.is-inline {
+  display: inline;
+}
+
+.pv-text:hover {
+  background: #f1f5fc;
+}
+
+.pv-text:focus {
+  background: #eaf1ff;
+  box-shadow: 0 0 0 2px #9dbbf5;
+}
+
+.pv-text:empty::before {
+  color: #66758c;
+  content: attr(data-placeholder);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* This wording prints as it is until something is typed. */
+.pv-text.prints-placeholder:empty::before {
+  color: inherit;
+  font-style: inherit;
+  font-weight: inherit;
+}
+
+.pv-chip {
+  display: inline-block;
+  min-width: 3.4em;
+  margin: 0 1px;
+  padding: 0 4px;
+  border-bottom: 1px solid #000;
+  background: #eef2f8;
+  text-align: center;
+  user-select: none;
+}
+
+.pv-question-source .pv-chip {
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.pv-locked {
+  cursor: default;
+  white-space: pre-line;
+}
+
+.pv-bold {
+  font-weight: 700;
+}
+
+.pv-photo {
+  display: grid;
+  min-height: 62px;
+  margin: 8px 0;
+  padding: 8px;
+  place-items: center;
+  border: 1px dashed #64748b;
+  background: #f8fafc;
+  color: #475569;
+  font: 13px Arial, sans-serif;
+  text-align: center;
+}
+
+.msg-page .pv-root button.pv-value {
+  padding: 0 3px;
+  border: 0;
+  border-bottom: 1px dotted #245ce2;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.msg-page .pv-root button.pv-value:hover,
+.msg-page .pv-root button.pv-value[aria-expanded="true"] {
+  background: #eaf1ff;
+}
+
+.msg-page .pv-root button.pv-value.is-missing {
+  border-bottom-color: #b45309;
+  color: #9a4a06;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.pv-popover-root {
+  position: relative;
+  display: inline-block;
+}
+
+.pv-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  min-width: 210px;
+  max-width: 290px;
+  max-height: 60vh;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid #bdcadd;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 10px 26px rgb(24 34 53 / 20%);
+  color: var(--pv-ink);
+  font: 13px / 1.4 Arial, sans-serif;
+  text-align: left;
+}
+
+.pv-toolbar .pv-popover {
+  gap: 10px;
+}
+
+.pv-insert-group {
+  display: grid;
+}
+
+.pv-marked .pv-popover,
+.pv-cover-heading .pv-popover {
+  right: 0;
+  left: auto;
+}
+
+.msg-page .pv-toolbar .pv-popover button {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.pv-popover small,
+.pv-hint {
+  color: #52627a;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:is(.pv-popover, .pv-side) label:not(.pv-check) {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+:is(.pv-popover, .pv-side) :is(select, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 5px;
+  background: #fff;
+  font: 14px Arial, sans-serif;
+}
+
+.pv-side {
+  position: sticky;
+  top: calc(var(--pv-top) + 68px);
+  display: grid;
+  gap: 12px;
+  max-height: calc(100dvh - var(--pv-top) - 84px);
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pv-side h3 {
+  font-size: 15px;
+}
+
+.pv-settings,
+.pv-checks {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d8e0ec;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.pv-side fieldset {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #d8e0ec;
+}
+
+.pv-side legend {
+  font-weight: 700;
+}
+
+.pv-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pv-check input {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  accent-color: #245ce2;
+}
+
+.pv-row {
+  display: flex;
+  gap: 8px;
+}
+
+.pv-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pv-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px solid #f0c36d;
+  border-radius: 8px;
+  background: #fff8e6;
+  font-size: 13px;
+}
+
+.pv-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.msg-page .pv-root .pv-breadcrumb button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #194cc3;
+  font-size: 12px;
+}
+
+.pv-breadcrumb button::after {
+  margin: 0 5px;
+  color: #64748b;
+  content: "›";
+}
+
+.msg-page .pv-root .pv-delete {
+  border-color: #e4b4b0;
+  color: #ad261d;
+}
+
+.pv-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-notice:not(:empty) {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #182235;
+  color: #fff;
+}
+
+.pv-notice span {
+  flex: 1;
+}
+
+.pv-checks ul {
+  display: grid;
+  gap: 4px;
+  max-height: 34vh;
+  margin-top: 6px;
+  overflow-y: auto;
+}
+
+.msg-page .pv-root .pv-checks li button {
+  width: 100%;
+  font-weight: 400;
+  text-align: left;
+}
+
+/* Paper layout. 1px here is 15 twips in Word. */
+.pv-numbered {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+
+.pv-cover-heading {
+  padding-bottom: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pv-cover-heading > .pv-locked {
+  display: block;
+}
+
+/* Label, value, gap, label, line, gap, label, line, right inset. */
+.pv-cover-grid {
+  display: grid;
+  grid-template-columns: 107px 238px 37px 48px 72px 11px 71px 36px 1fr;
+  row-gap: 5px;
+  align-items: end;
+}
+
+.pv-cover-grid.is-zh {
+  grid-template-columns: 57px 287px 37px 52px 57px 11px 52px 43px 1fr;
+}
+
+.pv-rule {
+  border-bottom: 1px solid #000;
+}
+
+.pv-cover-instructions {
+  padding-top: 16px;
+  font-weight: 700;
+}
+
+.pv-cover-instructions .pv-numbered {
+  padding: 7px 0 0 24px;
+}
+
+.pv-flow-heading {
+  padding-top: 21px;
+}
+
+.pv-section-title {
+  font-weight: 700;
+}
+
+.pv-flow-mc {
+  padding-top: 16px;
+}
+
+.pv-question-source {
+  padding-bottom: 16px;
+}
+
+.pv-extract {
+  margin-top: 5px;
+  padding: 3px 6px;
+  border: 1px solid #000;
+}
+
+.pv-mc-stem {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.pv-mc-continuation {
+  padding: 9px 0 0 28px;
+}
+
+.pv-mc-statements {
+  padding: 9px 0 0 28px;
+}
+
+.pv-mc-statements .pv-numbered {
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+
+.pv-mc-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  padding: 9px 0 0 48px;
+}
+
+.pv-mc-options.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pv-flow-matching {
+  padding: 12px 0 3px;
+}
+
+.pv-match-instruction {
+  padding-bottom: 7px;
+}
+
+.pv-match-heading {
+  padding-top: 8px;
+  font-weight: 700;
+}
+
+.pv-match-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+
+.pv-match-columns > :nth-child(-n + 2) {
+  font-weight: 700;
+}
+
+.pv-match-table {
+  display: grid;
+}
+
+.pv-cell {
+  margin: 0 -1px -1px 0;
+  padding: 3px 6px;
+  border: 1px solid #000;
+}
+
+.pv-flow-written {
+  padding-top: 11px;
+}
+
+.pv-flow-written .pv-numbered {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.pv-topic {
+  font-weight: 700;
+}
+
+.pv-flow-written .pv-events .pv-numbered {
+  grid-template-columns: 24px minmax(0, 1fr);
+  padding-left: 28px;
+}
+
+/* Marks sit at the right of the last line, and drop to a new line if they do not fit. */
+.pv-marked {
+  display: flow-root;
+}
+
+.pv-marked > .pv-popover-root {
+  float: right;
+  margin-left: 12px;
+}
+
+.pv-flow-dbq-lead {
+  padding: 16px 0 8px;
+}
+
+.pv-source-description {
+  padding: 8px 0 7px;
+}
+
+.pv-caption {
+  padding: 5px 0;
+  text-align: center;
+}
+
+.pv-glossary {
+  padding: 5px 0;
+}
+
+.pv-dbq-rows .pv-numbered {
+  grid-template-columns: 32px minmax(0, 1fr);
+  padding-top: 11px;
+}
+
+.pv-dbq-rows.is-wide .pv-numbered {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+
+/* DBQ practice and S4-S6. Sources and questions start 480 twips in and are 9127 twips wide. */
+.pv-text strong,
+.pv-locked strong {
+  font-weight: 700;
+}
+
+.pv-text :is([data-mark="3"], [data-mark="a"]),
+.pv-locked [data-mark="3"] {
+  font-style: italic;
+}
+
+.pv-text[data-rich="zh"] strong {
+  font-style: normal;
+}
+
+.pv-screen-only {
+  color: #66758c;
+  font: italic 13px / 1.3 Arial, sans-serif;
+}
+
+.pv-group {
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+
+.pv-group.is-next {
+  padding-top: 34px;
+}
+
+.pv-source-name {
+  padding: 19px 0 19px 32px;
+  font-weight: 700;
+}
+
+.pv-source-text {
+  width: 640px;
+  padding: 0 0 13px 32px;
+  text-align: justify;
+}
+
+.pv-source-extract,
+.pv-table,
+.pv-picture {
+  position: relative;
+  width: 608px;
+  margin-left: 32px;
+}
+
+.pv-source-extract {
+  padding: 8px 11px;
+  border: 1px solid #000;
+  text-align: justify;
+}
+
+.pv-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.pv-table td {
+  padding: 8px 7px;
+  border: 1px solid #000;
+  vertical-align: top;
+}
+
+.pv-table td.is-centred {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.pv-table td.is-header {
+  font-weight: 700;
+}
+
+.pv-drag {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.pv-drag:hover,
+.pv-drag:focus-visible {
+  background: rgb(36 92 226 / 35%);
+  outline: none;
+}
+
+.pv-column-edge {
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+
+.pv-picture {
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  outline: 1px dashed #64748b;
+  background: #f8fafc;
+  text-align: center;
+}
+
+.pv-picture-edge {
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  height: 9px;
+  border-bottom: 3px solid #9dbbf5;
+  cursor: row-resize;
+}
+
+.pv-source-caption {
+  width: 640px;
+  padding: 5px 0 0 32px;
+}
+
+.pv-question {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  width: 640px;
+  padding: 0 0 16px 32px;
+  text-align: justify;
+}
+
+.pv-question.has-subs {
+  grid-template-columns: 32px 27px minmax(0, 1fr);
+}
+
+/* The blank line Word leaves above the questions. */
+.pv-question.is-first {
+  padding-top: 34px;
+}
+
+.pv-question .pv-popover-root > button {
+  white-space: nowrap;
+}
+
+.pv-flow-lead-in {
+  padding-bottom: 11px;
+}
+
+.pv-essay-title {
+  display: block;
+}
+
+.pv-flow-essays {
+  padding-bottom: 13px;
+}
+
+.pv-flow-essay {
+  padding-bottom: 83px;
+}
+
+.pv-senior-instructions {
+  padding-top: 25px;
+}
+
+.pv-senior-instructions > .pv-bold {
+  display: block;
+  padding-bottom: 12px;
+}
+
+.pv-senior-instructions .pv-numbered {
+  padding-bottom: 15px;
+}
+
+.pv-worksheet {
+  display: grid;
+  grid-template-columns: 507px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 34px;
+}
+
+.pv-worksheet-title {
+  padding-bottom: 19px;
+  font-weight: 700;
+}
+
+.msg-page .pv-worksheet-title button.pv-value {
+  text-align: left;
+}
+
+.pv-student-lines {
+  display: grid;
+  grid-template-columns: 273px minmax(0, 1fr);
+  row-gap: 13px;
+}
+
+.pv-score {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px 13px 7px 11px;
+  border: 1.5px solid #000;
+  font-size: 24pt;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.msg-page .pv-root button.pv-put {
+  position: absolute;
+  top: 0;
+  right: -64px;
+  z-index: 5;
+  border-color: #245ce2;
+  background: #245ce2;
+  box-shadow: 0 3px 10px rgb(24 34 53 / 25%);
+  color: #fff;
+  font: 700 13px Arial, sans-serif;
+}
+
+.msg-page .pv-root button.pv-put:disabled {
+  background: #94a3b8;
+  border-color: #94a3b8;
+}
+
+.pv-group {
+  position: relative;
+}
+
+.pv-place-banner {
+  position: sticky;
+  top: calc(var(--pv-top) + 66px);
+  z-index: 26;
+  border-color: #245ce2;
+  background: #eef4ff;
+}
+
+.pv-place-problem {
+  color: #ad261d;
+  font-weight: 700;
+}
+
+/* Marking scheme: the Word table's columns, 1px = 15 twips. */
+.pv-ms-heading {
+  display: grid;
+  padding-bottom: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pv-ms-part {
+  padding-top: 13px;
+  text-align: left;
+}
+
+.pv-ms-row {
+  display: grid;
+}
+
+.pv-ms-marks {
+  text-align: right;
+}
+
+.pv-ms-block .pv-ms-row:first-child .pv-ms-marks {
+  font-style: italic;
+  font-weight: 700;
+}
+
+.pv-ms-block .pv-ms-row .pv-ms-marks button.pv-value:not(.is-missing) {
+  font-style: italic;
+}
+
+.pv-flow-ms-block + .pv-flow-ms-block {
+  padding-top: 1px;
+}
+
+/* Two documents side by side, each scrolling on its own. */
+.pv-body.is-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  height: calc(100dvh - var(--pv-top) - 70px);
+  min-height: 420px;
+}
+
+.pv-body.is-split > .pv-sheets {
+  grid-row: 2;
+  height: 100%;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 0 8px 22px;
+}
+
+/* One zoom for the whole column: the browser lays shrunken pages out reliably that way. */
+.pv-body.is-split .pv-pages {
+  zoom: var(--pv-zoom, 1);
+  padding-top: 16px;
+}
+
+.pv-pane-label {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 -8px;
+  padding: 6px 12px;
+  background: #d5dde9;
+  color: #33435c;
+  font: 700 12px Arial, sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.pv-sheets[data-pane="scheme"] .pv-pane-label {
+  background: #d9ead9;
+  color: #24502c;
+}
+
+.pv-body.is-split > .pv-side {
+  position: static;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  max-height: 26vh;
+}
+
+.pv-body.is-split .pv-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 12px;
+}
+
+.pv-body.is-split .pv-side fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pv-body.is-split .pv-side label:not(.pv-check) {
+  min-width: 220px;
+}
+
+.msg-page .pv-root .pv-toolbar button.is-on {
+  border-color: #2f7d3a;
+  background: #e8f5e9;
+  color: #24502c;
+}
+
+/* Buttons and switches under a marking scheme. They are not printed. */
+.pv-scheme-buttons {
+  padding-top: 4px;
+}
+
+.pv-scheme-buttons .pv-adds {
+  padding-top: 6px;
+}
+
+.msg-page .pv-root button.pv-toggle.is-on {
+  border-style: solid;
+  border-color: #2f7d3a;
+  background: #eef7ef;
+  color: #24502c;
+}
+
+/* Essays: twips from the Word export divided by 15. */
+.pv-ms-essays {
+  display: block;
+  padding-bottom: 13px;
+}
+
+.pv-essay-worksheet {
+  display: grid;
+}
+
+.pv-essay-heading {
+  padding-bottom: 11px;
+}
+
+.pv-essay-worksheet-title {
+  padding-bottom: 19px;
+  text-align: center;
+}
+
+.pv-worksheet.is-essay {
+  display: block;
+  padding-bottom: 0;
+}
+
+.pv-worksheet.is-essay .pv-worksheet-title {
+  padding-bottom: 11px;
+}
+
+.pv-flow-essay:has(> .pv-essay-practice) {
+  padding-bottom: 0;
+}
+
+.pv-essay-practice {
+  padding-bottom: 32px;
+  font-weight: 700;
+}
+
+.pv-es-question {
+  padding-bottom: 13px;
+  white-space: pre-wrap;
+}
+
+.pv-es-label {
+  display: block;
+  padding-bottom: 4px;
+}
+
+.pv-es-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11pt;
+}
+
+.pv-es-table :is(th, td) {
+  padding: 4px 6px;
+  border: 1px solid #000;
+}
+
+.pv-es-table th {
+  font-size: 9pt;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+  white-space: pre-line;
+}
+
+.pv-es-criteria {
+  min-height: 1.2em;
+  cursor: text;
+}
+
+.pv-es-criteria:hover {
+  background: #f1f5fc;
+}
+
+/* "- " lines print as dashes with a hanging indent, as in Word. */
+.pv-es-line.is-bullet {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+}
+
+.pv-es-line {
+  padding-bottom: 2px;
+}
+
+.pv-es-table td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.pv-es-table td:first-child {
+  text-align: left;
+  vertical-align: top;
+}
+
+.pv-es-aspects {
+  padding: 15px 0 5px;
+}
+
+.pv-es-head {
+  padding-top: 7px;
+}
+
+.pv-es-point {
+  display: flex;
+  gap: 0.3em;
+  padding-bottom: 4px;
+}
+
+.pv-es-point > .pv-text {
+  flex: 1;
+}
+
+.pv-flow-end {
+  padding-top: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pv-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.msg-page .pv-root button.pv-add {
+  padding: 3px 8px;
+  border: 1px dashed #94a3b8;
+  color: #40536f;
+  font: 12px Arial, sans-serif;
+}
+
+.pv-view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #bdcadd;
+  border-radius: 7px;
+  background: #f1f5f9;
+}
+
+.msg-page .pv-view-switch button {
+  border: 0;
+  background: none;
+}
+
+.msg-page .pv-view-switch button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(24 34 53 / 18%);
+  color: #194cc3;
+}
+
+.msg-stepper.is-static {
+  position: static;
+}
+
+@media (max-width: 1180px) {
+  .pv-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pv-side {
+    top: calc(var(--pv-top) + 58px);
+    z-index: 25;
+    order: -1;
+    min-height: 56px;
+    max-height: 30vh;
+  }
+
+  .pv-text {
+    scroll-margin-top: calc(var(--pv-top) + 150px);
+  }
+
+  .pv-settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 12px;
+  }
+
+  .pv-side fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* S1-S3 answer sheet: twips from the Word answer sheet divided by 15. */
+.pv-as-cover > span {
+  display: block;
+}
+
+.pv-as-heading {
+  padding: 21px 0 8px;
+  font-weight: 700;
+}
+
+.pv-as-boxes,
+.pv-as-sequence,
+.pv-as-lines {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.pv-as-boxes td {
+  padding: 0 6px;
+  border: 1px solid #000;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.pv-as-boxes.is-questions td {
+  width: 54px;
+}
+
+.pv-as-boxes.is-blanks td {
+  width: 130px;
+}
+
+.pv-as-numbers td {
+  height: 26px;
+}
+
+.pv-as-boxes.is-questions .pv-as-answers td {
+  height: 38px;
+}
+
+.pv-as-boxes.is-blanks .pv-as-answers td {
+  height: 47px;
+}
+
+.pv-as-sequence td {
+  width: 28px;
+  padding-top: 8px;
+  line-height: 27.6px;
+  text-align: center;
+}
+
+.pv-as-sequence td.pv-as-sequence-line {
+  width: 188px;
+  border-bottom: 1px solid #000;
+}
+
+/* Word centres the two arrows a third and two thirds of the way along the line, and the letters between them. */
+.pv-as-arrows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pv-as-slot {
+  position: relative;
+  min-height: 27.6px;
+  text-align: center;
+}
+
+.pv-as-arrow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateX(50%);
+}
+
+.pv-as-letter {
+  margin: 0 12px;
+}
+
+.pv-as-group {
+  display: grid;
+  grid-template-columns: 96px auto;
+  padding: 16px 0 5px;
+}
+
+.pv-as-group.is-first {
+  padding-top: 0;
+}
+
+.pv-as-lines {
+  width: 650px;
+}
+
+.pv-as-lines:not(.is-first) {
+  margin-top: -1px;
+}
+
+.pv-as-lines td {
+  height: 30.36px;
+  padding: 0 6px;
+  border: 1px solid #000;
+  vertical-align: middle;
+}
+
+.pv-as-lines.is-scheme td {
+  height: 27.6px;
+}
+
+.pv-as-label {
+  width: 41px;
+}
+
+.pv-as-words {
+  width: 507px;
+}
+
+.pv-as-last td:nth-child(2) {
+  border-right: 0;
+}
+
+.pv-as-last td:last-child {
+  border-left: 0;
+  text-align: right;
+}
+
+.pv-as-end {
+  display: block;
+  padding-top: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Marking scheme answers are red; {{wording}} chosen to be black is saved with mark "k". */
+.pv-ink {
+  color: #e00000;
+}
+
+.pv-ink [data-mark="k"] {
+  color: #000;
+}
+
+.msg-page .pv-root button.pv-red-button > span {
+  color: #e00000;
+  font-weight: 700;
+}
+
+/* Check answers: highlights on the question paper only, never printed. */
+.pv-key {
+  border-radius: 3px;
+  background: #fff1a8;
+  box-shadow: 0 0 0 2px #e3b500;
+}
+
+.pv-cell.pv-key {
+  position: relative;
+}
+
+.pv-key-badge {
+  position: absolute;
+  top: -9px;
+  right: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #e3b500;
+  color: #1d1d1d;
+  font: 600 10px / 14px Arial, sans-serif;
+}

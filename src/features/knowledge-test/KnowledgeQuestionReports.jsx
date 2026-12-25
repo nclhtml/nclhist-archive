@@ -3,16 +3,14 @@ import { createPortal } from "react-dom";
 import { useAuth } from "../../main.jsx";
 import { useLanguage } from "../../LanguageContext.jsx";
 import { knowledgeApi, hkTime } from "./api.js";
-import BankEditorPanel, { BankRecordContent } from "./BankEditorPanel.jsx";
+import { REPORT_REASONS, reasonLabel } from "./bankLabels.js";
+import {
+    BankRecordContent,
+    BankRecordEditorById,
+    VisibilityBadge
+} from "./BankEditorPanel.jsx";
 
-const REASONS = [
-    ["wrong-question", "Wrong question / historical information", "題目／歷史資料錯誤"],
-    ["wrong-answer", "Wrong answer", "答案錯誤"],
-    ["english-wording", "English wording problem", "英文表述問題"],
-    ["chinese-translation", "Chinese translation problem", "中文翻譯問題"],
-    ["wrong-explanation", "Wrong explanation", "解釋錯誤"],
-    ["other", "Other issue", "其他問題"]
-];
+const REASONS = REPORT_REASONS;
 
 export function QuestionIssueButton({ attempt, question }) {
     const { user, realUser } = useAuth();
@@ -174,16 +172,36 @@ export function QuestionIssueButton({ attempt, question }) {
     );
 }
 
+const DEFAULT_NOTES = {
+    fixed: "Thank you for your report. We have corrected this question.",
+    noChange: "Thank you for your report. We checked this question and it is correct as written."
+};
+
 export function ReportedQuestionEditor({
     reportId,
     busy,
     run,
-    refreshHome
+    refreshHome,
+    onBack
 }) {
     const [report, setReport] = useState(null);
     const [editId, setEditId] = useState("");
     const [note, setNote] = useState("");
     const [loadError, setLoadError] = useState("");
+    const [records, setRecords] = useState({});
+
+    const loadRecords = async ids => {
+        const entries = await Promise.all(ids.map(async id => {
+            try {
+                const result = await knowledgeApi("bankRecord", { id });
+                return [id, result.record];
+            } catch {
+                return [id, null];
+            }
+        }));
+
+        setRecords(Object.fromEntries(entries));
+    };
 
     const load = async () => {
         const result = await knowledgeApi("questionReportRead", {
@@ -196,6 +214,7 @@ export function ReportedQuestionEditor({
                 ? previous
                 : result.report.bankIds[0] || ""
         );
+        await loadRecords(result.report.bankIds);
     };
 
     useEffect(() => {
@@ -205,13 +224,15 @@ export function ReportedQuestionEditor({
         setEditId("");
         setNote("");
         setLoadError("");
+        setRecords({});
 
         knowledgeApi("questionReportRead", { id: reportId })
-            .then(result => {
+            .then(async result => {
                 if (!active) return;
 
                 setReport(result.report);
                 setEditId(result.report.bankIds[0] || "");
+                await loadRecords(result.report.bankIds);
             })
             .catch(problem => {
                 if (active) setLoadError(problem.message);
@@ -222,30 +243,53 @@ export function ReportedQuestionEditor({
         };
     }, [reportId]);
 
-    const resolve = async () => {
+    const resolve = async kind => {
         if (!report || report.status === "resolved") return;
 
+        const message = note.trim() || DEFAULT_NOTES[kind];
+
         if (!window.confirm(
-            "Resolve this student report?\n\n" +
-            "Save any question corrections in the editor FIRST.\n\n" +
-            "The student will receive a resolution notification.\n" +
-            "The question remains held if other unresolved reports exist.\n" +
-            "An inactive question remains inactive."
+            (kind === "fixed"
+                ? "Resolve this report as FIXED?\n\n" +
+                "Make sure you pressed Save changes in step 2 first.\n\n"
+                : "Resolve this report with NO CHANGE needed?\n\n") +
+            "The record returns to students unless another report is still " +
+            "open on it or it is set to inactive.\n\n" +
+            `Message sent to the student:\n“${message}”`
         )) return;
 
         await knowledgeApi("questionReportResolve", {
             id: report.id,
-            note
+            note: message
         });
 
         await load();
         await refreshHome();
     };
 
+    const resolved = report?.status === "resolved";
+
     return (
         <>
+            {onBack && (
+                <button
+                    type="button"
+                    className="kt-link"
+                    onClick={onBack}
+                >
+                    ← Back to all open reports
+                </button>
+            )}
+
             <section className="kt-card">
-                <h2>Reported question — opened from the superadmin log</h2>
+                <div className="kt-between">
+                    <h2>Reported question</h2>
+                    {report && (
+                        <span className={`kt-status kt-status-${resolved ? "active" : "held"}`}>
+                            {resolved ? "Resolved" : "Open"}
+                        </span>
+                    )}
+                </div>
 
                 {loadError && (
                     <p className="kt-error">{loadError}</p>
@@ -255,109 +299,321 @@ export function ReportedQuestionEditor({
 
                 {report && (
                     <>
-                        <p><strong>{report.reason}</strong></p>
-                        <p>{report.title}</p>
+                        <ol className="kt-steps">
+                            <li className={resolved ? "done" : ""}>
+                                <strong>Check the report</strong> — compare
+                                the student’s comment with what they saw.
+                            </li>
+                            <li className={resolved ? "done" : ""}>
+                                <strong>Fix the record</strong> if needed,
+                                and press Save changes.
+                            </li>
+                            <li className={resolved ? "done" : ""}>
+                                <strong>Resolve the report</strong> — the
+                                record returns to students and the student
+                                is notified.
+                            </li>
+                        </ol>
 
-                        <p className="kt-muted">
-                            Reported by: {report.reporterEmail}
-                            {" · "}
-                            {hkTime(report.createdAt)}
-                        </p>
+                        <h3 className="kt-spaced">1. What the student reported</h3>
 
-                        <p>
-                            Details: {report.details ||
-                                "No optional details supplied."}
-                        </p>
-
-                        <p className="kt-notice">
-                            Edit and save the question below first.
-                            Saving an edit does not automatically resolve
-                            the student's report or release its hold.
-                        </p>
-
-                        {report.bankIds.length > 1 && (
-                            <label className="kt-field">
-                                This generated question involves several
-                                timeline events. Choose the event to edit:
-                                <select
-                                    value={editId}
-                                    onChange={event =>
-                                        setEditId(event.target.value)
-                                    }
-                                >
-                                    {report.bankIds.map(id => (
-                                        <option key={id} value={id}>
-                                            {id}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-
-                        <details className="kt-details">
-                            <summary>
-                                View the original reported exercise snapshot
-                            </summary>
-
-                            <p className="kt-muted">
-                                This historical snapshot may differ from
-                                the current bank record.
+                        <div className="kt-review">
+                            <p>
+                                <span className="kt-tag">{reasonLabel(report.reason)}</span>
                             </p>
+                            <p>
+                                {report.details
+                                    ? <>“{report.details}”</>
+                                    : <span className="kt-muted">No details supplied.</span>}
+                            </p>
+                            <p className="kt-muted">
+                                {report.reporterEmail} · {hkTime(report.createdAt)}
+                            </p>
+                        </div>
+
+                        <details className="kt-details" open>
+                            <summary>
+                                What the student saw (snapshot at the time of
+                                the exercise)
+                            </summary>
 
                             <BankRecordContent
                                 record={report.questionSnapshot}
                             />
                         </details>
 
-                        {report.status === "resolved" ? (
-                            <p className="kt-notice kt-spaced">
-                                This report has been resolved.
-                                The student notification was created.
-                            </p>
-                        ) : (
-                            <>
-                                <label className="kt-field">
-                                    Resolution note to student — optional
-                                    <textarea
-                                        className="kt-author-textarea"
-                                        rows={3}
-                                        maxLength={2000}
-                                        value={note}
-                                        onChange={event =>
-                                            setNote(event.target.value)
-                                        }
-                                    />
-                                </label>
+                        <h3 className="kt-spaced">
+                            Records hidden from students by this report
+                        </h3>
 
-                                <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => run(resolve)}
-                                >
-                                    Resolve this report and notify student
-                                </button>
-                            </>
+                        <ul className="kt-plain-list">
+                            {report.bankIds.map(id => (
+                                <li key={id}>
+                                    <code>{id}</code>{" "}
+                                    {records[id]
+                                        ? <VisibilityBadge record={records[id]} />
+                                        : records[id] === null
+                                            ? <span className="kt-muted">deleted from the bank</span>
+                                            : <span className="kt-muted">loading…</span>}
+                                </li>
+                            ))}
+                        </ul>
+
+                        {resolved && (
+                            <p className="kt-notice kt-spaced">
+                                Resolved by {report.resolvedBy} on{" "}
+                                {hkTime(report.resolvedAt)}. The student was
+                                notified{report.resolutionNote
+                                    ? `: “${report.resolutionNote}”`
+                                    : "."}
+                                {"\n"}Records above marked “Visible to
+                                students” are back in new tests.
+                            </p>
                         )}
                     </>
                 )}
             </section>
 
             {report && editId && (
-                <BankEditorPanel
-                    key={`${report.id}:${editId}`}
-                    initialId={editId}
-                    busy={busy}
-                    run={run}
-                    refreshHome={refreshHome}
-                />
+                <>
+                    <h3 className="kt-step-heading">2. Fix the record</h3>
+
+                    {report.bankIds.length > 1 && (
+                        <label className="kt-field">
+                            This chronology question uses several timeline
+                            events. Choose the event to edit:
+                            <select
+                                value={editId}
+                                onChange={event =>
+                                    setEditId(event.target.value)
+                                }
+                            >
+                                {report.bankIds.map(id => (
+                                    <option key={id} value={id}>
+                                        {id}
+                                        {records[id]?.prompt
+                                            ? ` — ${records[id].prompt.slice(0, 60)}`
+                                            : ""}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+
+                    {records[editId] === null ? (
+                        <p className="kt-notice">
+                            {editId} was deleted from the bank, so there is
+                            nothing to edit. You can still resolve the report.
+                        </p>
+                    ) : (
+                        <BankRecordEditorById
+                            key={`${report.id}:${editId}`}
+                            id={editId}
+                            run={run}
+                            onSaved={async () => {
+                                await loadRecords(report.bankIds);
+                                await refreshHome();
+                            }}
+                        />
+                    )}
+                </>
+            )}
+
+            {report && !resolved && (
+                <section className="kt-card">
+                    <h3>3. Resolve the report</h3>
+
+                    <p className="kt-muted">
+                        Resolving releases the hold, so students can receive
+                        the record again (unless it is inactive or another
+                        report on it is still open). The reporting student
+                        sees your message.
+                    </p>
+
+                    <label className="kt-field">
+                        Message to the student — optional
+                        <textarea
+                            className="kt-author-textarea"
+                            rows={3}
+                            maxLength={2000}
+                            placeholder={DEFAULT_NOTES.fixed}
+                            value={note}
+                            onChange={event =>
+                                setNote(event.target.value)
+                            }
+                        />
+                    </label>
+
+                    <div className="kt-row">
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run(() => resolve("fixed"))}
+                        >
+                            Fixed — release and notify student
+                        </button>
+
+                        <button
+                            type="button"
+                            className="kt-secondary"
+                            disabled={busy}
+                            onClick={() => run(() => resolve("noChange"))}
+                        >
+                            No error found — release and notify student
+                        </button>
+                    </div>
+                </section>
             )}
         </>
     );
 }
 
+export function QuestionReportQueue({
+    busy,
+    run,
+    refreshHome,
+    initialReportId = "",
+    bankId = "",
+    onClearBankFilter,
+    onLeaveReport,
+    onCountChange
+}) {
+    const [selected, setSelected] = useState(initialReportId);
+    const [seenReportId, setSeenReportId] = useState(initialReportId);
+    const [rows, setRows] = useState(null);
+    const [next, setNext] = useState(null);
+
+    // Follow a newly linked report (e.g. from the superadmin log).
+    if (seenReportId !== initialReportId) {
+        setSeenReportId(initialReportId);
+        setSelected(initialReportId);
+    }
+
+    const load = async (cursor = null) => {
+        const result = await knowledgeApi("questionReportList", bankId
+            ? { bankId }
+            : { cursor });
+
+        const combined = cursor
+            ? [...(rows || []), ...result.records]
+            : result.records;
+
+        setRows(combined);
+        setNext(result.next);
+
+        if (!bankId) onCountChange?.(combined.length, Boolean(result.next));
+    };
+
+    useEffect(() => {
+        if (!selected) run(() => load());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selected, bankId]);
+
+    if (selected) {
+        return (
+            <ReportedQuestionEditor
+                key={selected}
+                reportId={selected}
+                busy={busy}
+                run={run}
+                refreshHome={refreshHome}
+                onBack={() => {
+                    setSelected("");
+                    onLeaveReport?.();
+                }}
+            />
+        );
+    }
+
+    return (
+        <section className="kt-card">
+            <h2>Student reports to review</h2>
+
+            <p className="kt-muted">
+                When a student reports a question, it is hidden from all new
+                tests straight away. Open a report, fix the question if
+                needed, then resolve it — the question then returns to
+                students automatically.
+            </p>
+
+            {bankId && (
+                <p className="kt-notice">
+                    Showing open reports for <code>{bankId}</code> only.{" "}
+                    <button
+                        type="button"
+                        className="kt-link"
+                        onClick={onClearBankFilter}
+                    >
+                        Show all reports
+                    </button>
+                </p>
+            )}
+
+            {rows === null && <p>Loading reports…</p>}
+
+            {rows && rows.length === 0 && (
+                <p className="kt-notice">
+                    No open reports. Every reported question has been dealt
+                    with.
+                </p>
+            )}
+
+            {rows && rows.length > 0 && (
+                <div className="kt-table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Question</th>
+                                <th>Problem</th>
+                                <th>Reported</th>
+                                <th />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map(row => (
+                                <tr key={row.id}>
+                                    <td>
+                                        {row.title || "(no question text)"}
+                                        {row.details && <small>“{row.details}”</small>}
+                                        <small>Hides: {row.bankIds.join(", ")}</small>
+                                    </td>
+                                    <td>{reasonLabel(row.reason)}</td>
+                                    <td>
+                                        {hkTime(row.createdAt)}
+                                        <small>{row.reporterEmail}</small>
+                                    </td>
+                                    <td>
+                                        <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => setSelected(row.id)}
+                                        >
+                                            Review &amp; fix
+                                        </button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {next && (
+                <button
+                    type="button"
+                    className="kt-secondary"
+                    disabled={busy}
+                    onClick={() => run(() => load(next))}
+                >
+                    Load more reports
+                </button>
+            )}
+        </section>
+    );
+}
+
 export function BankProofreadingEditor({
     auditId,
-    busy,
     run,
     refreshHome
 }) {
@@ -437,12 +693,11 @@ export function BankProofreadingEditor({
             </section>
 
             {editId && (
-                <BankEditorPanel
+                <BankRecordEditorById
                     key={`${auditId}:${editId}`}
-                    initialId={editId}
-                    busy={busy}
+                    id={editId}
                     run={run}
-                    refreshHome={refreshHome}
+                    onSaved={refreshHome}
                 />
             )}
         </>

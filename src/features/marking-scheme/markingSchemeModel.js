@@ -1,3 +1,5 @@
+import { matchingLayout, separateMatchingLayout } from "../../../functions/marking-scheme/juniorMatching.mjs";
+
 export const PRESETS = {
   own3: {
     label: "3 marks — own knowledge",
@@ -177,6 +179,177 @@ export function makeExamSettings(setup = "two") {
     essayMarks: "25",
     essayAttempts: essayOnly ? "2" : "1",
     essays: Array.from({ length: essayOnly ? 7 : 2 }, makeEssayQuestion)
+  };
+}
+
+export const JUNIOR_EXAM_TITLES = [
+  "First Term Uniform Test",
+  "First Term Examination",
+  "Second Term Test",
+  "Second Term Examination",
+  "Pre-Mock Examination",
+  "Mock Examination"
+];
+
+export function juniorExamDuration(form, title) {
+  if (!["S1", "S2", "S3"].includes(form)) return "";
+  switch (title) {
+    case "First Term Uniform Test":
+    case "Second Term Test":
+      return "40";
+    case "First Term Examination":
+    case "Second Term Examination":
+      return form === "S2" ? "45" : "60";
+    default:
+      return "";
+  }
+}
+
+export const JUNIOR_SECTION_TYPES = {
+  mc: "Multiple-choice Questions",
+  matching: "Matching",
+  chronology: "Sequencing",
+  blanks: "Fill-in-the-blanks",
+  short: "Short Questions",
+  dbq: "Data-Based Questions",
+  custom: "Custom section"
+};
+
+export function makeJuniorQuestion() {
+  return { id: makeId(), prompt: "", options: ["", "", "", ""], singleColumn: false };
+}
+
+export function makeMatchingItem() {
+  return { id: makeId(), text: "" };
+}
+
+export function makeMatchingBlock(kind) {
+  const base = { id: makeId(), kind, instruction: "", title: "" };
+  if (kind === "figure") return base;
+  const items = Array.from({ length: 4 }, makeMatchingItem);
+  if (kind === "table") return { ...base, items, columns: 2, labels: "numbers" };
+  return {
+    ...base, rightTitle: "", items,
+    answers: Array.from({ length: 4 }, makeMatchingItem)
+  };
+}
+
+export function matchingCount(block) {
+  return block.kind === "figure" || block.labels === "letters" ? 0 : block.items.length;
+}
+
+/** Number of a layout's first question. Null when the section's own start is unknown. */
+export function matchingStart(blocks, index, first) {
+  if (first === null) return null;
+  return blocks.slice(0, index).reduce((number, block) => number + matchingCount(block), first);
+}
+
+/** Inserts a layout at `end`, which must be the end of a matching set. */
+export function insertMatchingBlock(list, block, end, relation = "linked") {
+  if (!list.length) return [block];
+  const layout = matchingLayout(list);
+  const start = layout.slice(0, end).findLastIndex(item => item.first);
+  const currentSet = list.slice(start, end);
+  const startsNewSet = relation === "new" || separateMatchingLayout(list[end - 1], block);
+  const hasQuestionTable = currentSet.some(item => item.kind === "table" && item.labels === "numbers");
+  const hasChoices = currentSet.some(item => item.kind !== "table" || item.labels === "letters");
+  const next = list.slice();
+  if (next[end]) next[end] = { ...next[end], startsNewSet: true };
+  next.splice(end, 0, {
+    ...block, startsNewSet,
+    ...(block.kind === "table" && !startsNewSet && hasQuestionTable && !hasChoices ? { labels: "letters" } : {})
+  });
+  return next;
+}
+
+export function removeMatchingBlock(list, id) {
+  const index = list.findIndex(item => item.id === id);
+  return list
+    .map((item, i) => i === index + 1 && list[index].startsNewSet ? { ...item, startsNewSet: true } : item)
+    .filter(item => item.id !== id);
+}
+
+export function moveMatchingBlock(list, index, delta) {
+  const target = index + delta;
+  const next = list.slice();
+  next[index] = { ...list[target], startsNewSet: list[index].startsNewSet };
+  next[target] = { ...list[index], startsNewSet: list[target].startsNewSet };
+  return next;
+}
+
+/** Shrinks a shared source's range when a later question that uses it is removed. */
+export function removeJuniorQuestion(questions, id) {
+  const index = questions.findIndex(item => item.id === id);
+  return questions.map((item, i) =>
+    item.source && i < index && index < i + item.source.span
+      ? { ...item, source: { ...item.source, span: item.source.span - 1 } }
+      : item
+  ).filter(item => item.id !== id);
+}
+
+export function makeQuestionSource() {
+  return { instruction: "Refer to the following source and answer {questions}.", extract: "", span: 1 };
+}
+
+export function makeWrittenItem(type) {
+  return {
+    id: makeId(),
+    ...(type === "chronology" ? { topic: "", events: ["", "", ""] }
+      : type === "short" ? { prompt: "", marks: "" } : { statement: "" })
+  };
+}
+
+export function makeDbqSource() {
+  return { id: makeId(), description: "", extract: "", caption: "", glossary: "", photoPlaceholder: false };
+}
+
+export function makeDbqPrompt() {
+  return { id: makeId(), prompt: "", marks: "" };
+}
+
+export function makeDbqQuestion() {
+  return { ...makeDbqPrompt(), subquestions: [] };
+}
+
+export function makeDbqSet() {
+  return { id: makeId(), marks: "", sources: [makeDbqSource()], questions: [makeDbqQuestion()] };
+}
+
+export function juniorQuestionCount(section) {
+  if (section.type === "mc") return section.questions.length;
+  if (section.matching?.length) return section.matching.reduce((sum, block) => sum + matchingCount(block), 0);
+  return Number(section.questionCount);
+}
+
+export function makeJuniorSection(type) {
+  return {
+    id: makeId(),
+    type,
+    title: type === "custom" ? "" : JUNIOR_SECTION_TYPES[type],
+    marks: type === "mc" ? "10" : "",
+    onMcSheet: type === "mc" || type === "matching",
+    questionCount: "",
+    ...(type === "matching" ? { matching: [] } : {}),
+    ...(type === "dbq" ? { dbqSets: [] } : {}),
+    questions: type === "mc" ? Array.from({ length: 10 }, makeJuniorQuestion) : []
+  };
+}
+
+export function makeJuniorExam() {
+  const termEn = JUNIOR_EXAM_TITLES[0];
+  return {
+    titleChoice: termEn,
+    customTitle: "",
+    duration: juniorExamDuration("S1", termEn),
+    cover: {
+      schoolEn: "KOWLOON TRUE LIGHT SCHOOL",
+      academicYear: "",
+      form: "S1",
+      date: "",
+      startTime: ""
+    },
+    useMcSheet: true,
+    sections: [makeJuniorSection("mc")]
   };
 }
 
@@ -479,6 +652,26 @@ question: "",
   }
 
   return block;
+}
+
+/** Applies a question edit and the marking-scheme changes that follow from it. */
+export function patchBlock(block, patch) {
+  const next = { ...block, ...patch };
+
+  /*
+   * One-way sync: question paper -> marking scheme.
+   * Editing marking-scheme wording never updates question-paper wording.
+   * Automatic one/two emphasis is not stored in paperQuestion, so it is not copied.
+   */
+  if (Object.hasOwn(patch, "paperQuestion")) next.question = patch.paperQuestion;
+  if (Object.hasOwn(patch, "paperQuestionZh")) next.questionZh = patch.paperQuestionZh;
+
+  // Automatic presets update both languages; manually edited descriptors stay as they are.
+  if (Object.hasOwn(patch, "marks") && block.presetMode === "auto" &&
+      automaticPresetKey(block.marks) !== automaticPresetKey(next.marks)) {
+    next.levels = getPresetLevels(automaticPresetKey(next.marks));
+  }
+  return next;
 }
 
 export function showExamplesForBlock(block) {

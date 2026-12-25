@@ -3783,7 +3783,7 @@ export default function Marks() {
       <style>{MARKS_CSS}</style>
 
       {/* ===== TOP BAR ===== */}
-      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5">
+      <div className="page-bleed shrink-0 border-b border-slate-200 bg-white py-2.5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex items-center gap-2 h-[34px] pr-2">
             <BookOpen className="w-5 h-5 text-blue-600" />
@@ -3874,10 +3874,10 @@ export default function Marks() {
       </div>
 
       {/* ===== BODY ===== */}
-      <div className="flex-1 min-h-0 flex">
+      <div className="marks-body flex-1 min-h-0 flex">
         {/* ----- Item rail (only when an item / overview is open) ----- */}
         {view !== 'home' && (
-          <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white min-h-0">
+          <aside className="hidden md:flex w-64 shrink-0 flex-col border-x border-slate-200 bg-white min-h-0">
             <div className="p-3 space-y-2.5 border-b border-slate-200">
               <button
                 type="button"

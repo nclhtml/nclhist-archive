@@ -1,12 +1,12 @@
 import React, {
-  useCallback,
   useEffect,
   useRef,
   useState
 } from "react";
 
-import { auth } from "../../firebase.js";
 import PoeImportPanel from "../../PoeImportPanel.jsx";
+import { defaultPlaces, importSummary, placesProblem } from "./dbqImport.js";
+import { paperGroups } from "./page-view/seniorEdits.js";
 
 import {
   GENERATOR_MANUAL_PROMPT,
@@ -20,19 +20,15 @@ function sizeLabel(bytes) {
 }
 
 export default function GeneratorDocumentTools({
-  callApi,
-  getDocument,
-  onLoadDocument,
+  onImportDbqs,
   essayLanguage,
   checkEssayImport,
   onImportEssays,
   examDbqCount,
+  placement,
+  essayTargets,
   disabled = false
 }) {
-  const [slots, setSlots] = useState([]);
-  const [slot, setSlot] = useState(1);
-  const [title, setTitle] = useState("");
-
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState("");
@@ -42,6 +38,10 @@ export default function GeneratorDocumentTools({
   const [prepared, setPrepared] = useState(null);
 
   const [draft, setDraft] = useState(null);
+  const [places, setPlaces] = useState([]);
+  // For each imported essay: the index of the essay it fills, "new" or "skip".
+  const [essayPlaces, setEssayPlaces] = useState([]);
+  const [keepQuestions, setKeepQuestions] = useState(true);
   const [pastedResult, setPastedResult] = useState("");
 
   /*
@@ -55,62 +55,16 @@ export default function GeneratorDocumentTools({
   const mounted = useRef(false);
   const promptRef = useRef(null);
   const pdfInputRef = useRef(null);
+  const prepareTicket = useRef(0);
   const diagnosticRef = useRef(null);
 
   const blocked = disabled || busy || importing;
-  const selected = slots.find(item => item.slot === slot);
-
-  const request = useCallback(async payload => {
-    const uid = auth.currentUser?.uid;
-
-    if (!uid) {
-      throw new Error("Sign in again before continuing.");
-    }
-
-    const response = await callApi(payload);
-
-    if (auth.currentUser?.uid !== uid) {
-      throw new Error(
-        "The signed-in account changed. Refresh this page."
-      );
-    }
-
-    return response.data;
-  }, [callApi]);
-
-  const refreshSlots = useCallback(async () => {
-    const result = await request({
-      action: "listDocuments"
-    });
-
-    if (!Array.isArray(result?.slots)) {
-      throw new Error(
-        "The server returned an invalid save-slot list."
-      );
-    }
-
-    if (mounted.current) {
-      setSlots(result.slots);
-    }
-  }, [request]);
-
   useEffect(() => {
     mounted.current = true;
-
-    if (!essayLanguage) {
-      refreshSlots().catch(error => {
-        if (mounted.current) {
-          setMessage(
-            error.message || "Could not load save slots."
-          );
-        }
-      });
-    }
-
     return () => {
       mounted.current = false;
     };
-  }, [essayLanguage, refreshSlots]);
+  }, []);
 
   async function run(task) {
     if (running.current || blocked) return;
@@ -134,119 +88,6 @@ export default function GeneratorDocumentTools({
     }
   }
 
-  function chooseSlot(value) {
-    const nextSlot = Number(value);
-    const saved = slots.find(item => item.slot === nextSlot);
-
-    setSlot(nextSlot);
-    setTitle(saved?.title || "");
-    setMessage("");
-  }
-
-  function save() {
-    run(async () => {
-      if (!selected) {
-        throw new Error("Refresh the save slots first.");
-      }
-
-      const name = title.trim();
-
-      if (!name) {
-        throw new Error("Enter a document name.");
-      }
-
-      if (
-        selected.occupied &&
-        !window.confirm(
-          `Overwrite slot ${slot}: "${selected.title}"?\n\n` +
-          "The previous saved document in this slot will be replaced."
-        )
-      ) {
-        return;
-      }
-
-      const document = getDocument();
-
-      await request({
-        action: "saveDocument",
-        slot,
-        title: name,
-        expectedVersion: selected.version,
-        document
-      });
-
-      if (!mounted.current) return;
-
-      setMessage(
-        `Document saved in slot ${slot}. ` +
-        "Later edits are not saved automatically."
-      );
-
-      await refreshSlots();
-    });
-  }
-
-  function load() {
-    run(async () => {
-      if (!selected?.occupied) {
-        throw new Error("This save slot is empty.");
-      }
-
-      const result = await request({
-        action: "loadDocument",
-        slot
-      });
-
-      if (!mounted.current) return;
-
-      if (
-        !window.confirm(
-          `Load "${result.title}" from slot ${slot}?\n\n` +
-          "This replaces the current editor, including both languages, " +
-          "sources, questions and answers. Unsaved changes will be lost."
-        )
-      ) {
-        return;
-      }
-
-      onLoadDocument(result.document);
-
-      setTitle(result.title);
-      setDraft(null);
-      setMessage(`Loaded "${result.title}".`);
-    });
-  }
-
-  function remove() {
-    run(async () => {
-      if (!selected?.occupied) {
-        throw new Error("This save slot is empty.");
-      }
-
-      if (
-        !window.confirm(
-          `Delete "${selected.title}" from slot ${slot}?\n\n` +
-          "This deletes the saved copy, not the current editor."
-        )
-      ) {
-        return;
-      }
-
-      await request({
-        action: "deleteDocument",
-        slot,
-        expectedVersion: selected.version
-      });
-
-      if (!mounted.current) return;
-
-      setTitle("");
-      setMessage(`Slot ${slot} deleted.`);
-
-      await refreshSlots();
-    });
-  }
-
   /*
    * A changed source selection invalidates the prepared file
    * and any draft made from the previous selection.
@@ -261,7 +102,7 @@ export default function GeneratorDocumentTools({
     const nextFile = event.target.files?.[0] || null;
 
     setPdfFile(nextFile);
-    invalidateSources();
+    prepareFiles(nextFile, photos);
   }
 
   function removePdf() {
@@ -271,7 +112,7 @@ export default function GeneratorDocumentTools({
       pdfInputRef.current.value = "";
     }
 
-    invalidateSources();
+    prepareFiles(null, photos);
   }
 
   function addPhotos(event) {
@@ -308,15 +149,13 @@ export default function GeneratorDocumentTools({
     }
 
     setPhotos(next);
-    invalidateSources();
+    prepareFiles(pdfFile, next);
   }
 
   function removePhoto(index) {
-    setPhotos(previous =>
-      previous.filter((_, photoIndex) => photoIndex !== index)
-    );
-
-    invalidateSources();
+    const next = photos.filter((_, photoIndex) => photoIndex !== index);
+    setPhotos(next);
+    prepareFiles(pdfFile, next);
   }
 
   function movePhoto(index, direction) {
@@ -330,46 +169,26 @@ export default function GeneratorDocumentTools({
       return;
     }
 
-    setPhotos(previous => {
-      const next = [...previous];
-
-      [next[index], next[target]] = [
-        next[target],
-        next[index]
-      ];
-
-      return next;
-    });
-
-    invalidateSources();
+    const next = [...photos];
+    [next[index], next[target]] = [next[target], next[index]];
+    setPhotos(next);
+    prepareFiles(pdfFile, next);
   }
 
-  function prepareFiles() {
-    run(async () => {
-      setPrepared(null);
-      setDraft(null);
-
-      const result = await prepareGeneratorFile(
-        pdfFile,
-        photos,
-        progress => {
-          if (mounted.current) {
-            setMessage(progress);
-          }
-        }
-      );
-
-      if (!mounted.current) return;
-
+  /** Joins the PDF and photos into one PDF in the browser. The latest choice of files wins. */
+  async function prepareFiles(pdf, list) {
+    const ticket = ++prepareTicket.current;
+    const current = () => mounted.current && ticket === prepareTicket.current;
+    invalidateSources();
+    if (!pdf && !list.length) return;
+    try {
+      const result = await prepareGeneratorFile(pdf, list, progress => { if (current()) setMessage(progress); });
+      if (!current()) return;
       setPrepared(result);
-
-      setMessage(
-        `Prepared ${result.pageCount} page(s): ` +
-        `${result.originalPages} original PDF page(s) and ` +
-        `${result.photoCount} photo page(s). ` +
-        "Nothing has been uploaded yet."
-      );
-    });
+      setMessage("");
+    } catch (error) {
+      if (current()) setMessage(error.message || "These files could not be prepared.");
+    }
   }
 
   function receiveDraft(result) {
@@ -411,13 +230,17 @@ export default function GeneratorDocumentTools({
 
       if (examDbqCount) {
         const { paper, blocks } = parsed.document;
-        if (paper.sections.length !== examDbqCount ||
-            !paper.sections.every(section => blocks.some(block => block.paperSectionId === section.id))) {
-          throw new Error(`This exam setup needs ${examDbqCount} DBQ groups. Select the matching setup or check and correct the draft JSON.`);
+        if (paper.sections.length > examDbqCount) {
+          throw new Error(`This exam setup has ${examDbqCount} DBQs, but the draft has ${paper.sections.length}. Select the matching setup or remove the extra DBQs from the draft JSON.`);
+        }
+        if (!paper.sections.every(section => blocks.some(block => block.paperSectionId === section.id))) {
+          throw new Error("Each DBQ in the draft needs at least one question. Check and correct the draft JSON.");
         }
       }
 
       setDraft(parsed);
+      if (placement && !essayLanguage) setPlaces(defaultPlaces(placement.draft, parsed.document));
+      if (essayLanguage) setEssayPlaces(defaultEssayPlaces(parsed.essays));
 
       setMessage(
         "AI draft received and checked. " +
@@ -532,6 +355,7 @@ export default function GeneratorDocumentTools({
           }
           if (mounted.current) {
             setDraft({ ...parsed, inspectedFiles: [] });
+            setEssayPlaces(defaultEssayPlaces(parsed.essays));
             setMessage("Essay draft checked. Compare it with the original before applying.");
           }
         } catch (error) {
@@ -583,15 +407,67 @@ export default function GeneratorDocumentTools({
     }
   }
 
+  /** Each imported essay goes to the essay with its printed number, or is added after the others. */
+  function defaultEssayPlaces(imported) {
+    const count = essayTargets?.length ?? 0;
+    const used = new Set();
+    return imported.map(({ number }) => {
+      if (number <= count && !used.has(number - 1)) {
+        used.add(number - 1);
+        return number - 1;
+      }
+      return "new";
+    });
+  }
+
+  /** The imported essays renumbered to the essays chosen for them, or a sentence saying what is wrong. */
+  function placedEssays() {
+    const chosen = essayPlaces.filter(place => typeof place === "number");
+    if (new Set(chosen).size !== chosen.length) return "Two imported essays are going to the same essay.";
+    if (essayPlaces.every(place => place === "skip")) return "Choose an essay for at least one imported essay.";
+    let next = essayTargets.length;
+    const placed = draft.essays.flatMap((essay, i) => {
+      const place = essayPlaces[i];
+      if (place === "skip") return [];
+      return [{ ...essay, number: place === "new" ? ++next : place + 1 }];
+    });
+    return next > 10 ? "A paper can hold 10 essays." : placed;
+  }
+
+  function placeDraft() {
+    if (!draft || blocked) return;
+    const problem = placesProblem(placement.draft, draft.document, places);
+    if (problem) {
+      setMessage(problem);
+      return;
+    }
+    const replaced = places.filter(place => place.type === "replace").map(place =>
+      targets.find(target => target.id === place.sectionId).label);
+    if (!window.confirm(
+      (replaced.length
+        ? `Replace ${replaced.join(" and ")}?\n\nTheir sources, questions and marking scheme will be replaced in both languages.`
+        : "Add the imported DBQs to the paper?") +
+      "\n\nAI extraction can contain mistakes. Review the result afterwards."
+    )) return;
+    placement.onPlace(draft.document, places);
+    setDraft(null);
+    setMessage("Imported DBQs placed. Check their sources, questions, marks and answers. They have not been saved to a slot.");
+  }
+
+  const targets = placement ? paperGroups(placement.draft).map(({ section }, index) => {
+    const topic = (section.topic || section.topicZh || "").replace(/\*{2,3}/g, "").trim();
+    return { id: section.id, label: `DBQ ${index + 1}${topic ? ` (${topic.length > 40 ? `${topic.slice(0, 40)}…` : topic})` : ""}` };
+  }) : [];
+
   function applyDraft() {
     if (!draft || blocked) return;
 
     if (
       !window.confirm(
         (essayLanguage
-          ? "Fill the numbered essays from this AI draft?\n\n" +
-            "Imported fields replace matching fields in the selected language only.\n\n"
-          : "Replace the current DBQ editor with this AI draft?\n\n" +
+          ? "Put the imported essays into the chosen essays?\n\n" +
+            "Imported rubric bands and points replace those of the chosen essays, in this language only.\n\n"
+          : "Replace every DBQ in the editor with this AI draft?\n\n" +
             "Both languages, sources, questions and answers will be replaced. " +
             "Unsaved DBQ changes will be lost.\n\n") +
         "AI extraction can contain mistakes. Review the result afterwards."
@@ -601,11 +477,13 @@ export default function GeneratorDocumentTools({
     }
 
     try {
-      if (essayLanguage) onImportEssays(draft.essays);
-      else onLoadDocument(draft.document);
+      if (essayLanguage) {
+        const placed = essayTargets ? placedEssays() : draft.essays;
+        if (typeof placed === "string") throw new Error(placed);
+        onImportEssays(placed, { keepQuestions: Boolean(essayTargets) && keepQuestions });
+      } else onImportDbqs(draft.document);
 
       setDraft(null);
-      setTitle("");
 
       setMessage(
         essayLanguage
@@ -621,610 +499,209 @@ export default function GeneratorDocumentTools({
   }
 
   return (
-    <section className="msg-panel msg-document-tools">
-      <h2>{essayLanguage ? "Import essay questions or marking schemes" : "Saved DBQ documents and AI import"}</h2>
+    <section className="msg-document-tools msg-poe-import">
+      {message && <p role="status" aria-live="polite" className="msg-document-message" style={{ whiteSpace: "pre-wrap" }}>{message}</p>}
 
-      {!essayLanguage && <>
-      <p className="msg-note">
-        Ten save slots belong to your signed-in administrator account.
-        Each slot includes both languages, sources, questions, answers
-        and worksheet settings. Saving is manual.
-      </p>
-
-      <div className="msg-document-controls">
-        <label className="msg-field">
-          <span>Save slot</span>
-
-          <select
-            value={slot}
-            disabled={blocked || !slots.length}
-            onChange={event => chooseSlot(event.target.value)}
-          >
-            {slots.length ? slots.map(item => (
-              <option key={item.slot} value={item.slot}>
-                {item.slot}. {item.occupied ? item.title : "Empty"}
-              </option>
-            )) : (
-              <option value={1}>Loading slots…</option>
-            )}
-          </select>
-        </label>
-
-        <label className="msg-field">
-          <span>Document name</span>
-
-          <input
-            type="text"
-            maxLength={120}
-            value={title}
-            disabled={blocked}
-            placeholder="For example: S4 Quiz 4"
-            onChange={event => setTitle(event.target.value)}
-          />
-        </label>
-
-        <button
-          type="button"
-          className="msg-primary"
-          disabled={blocked || !selected}
-          onClick={save}
-        >
-          {selected?.occupied ? "Overwrite slot" : "Save to slot"}
-        </button>
-
-        <button
-          type="button"
-          disabled={blocked || !selected?.occupied}
-          onClick={load}
-        >
-          Load
-        </button>
-
-        <button
-          type="button"
-          className="msg-danger"
-          disabled={blocked || !selected?.occupied}
-          onClick={remove}
-        >
-          Delete save
-        </button>
-
-        <button
-          type="button"
-          disabled={blocked}
-          onClick={() => run(refreshSlots)}
-        >
-          Refresh slots
-        </button>
-      </div>
-
-      {selected?.updatedAt && (
-        <p className="msg-note">
-          Last saved: {new Date(selected.updatedAt).toLocaleString()}
-        </p>
-      )}
-      </>}
-
-      <div
-        role="status"
-        aria-live="polite"
-        className="msg-document-message"
-        style={{ whiteSpace: "pre-wrap" }}
-      >
-        {message}
-      </div>
-
-      <hr />
-
-      <h3>Import a PDF, photos, or both</h3>
-
-      {examDbqCount && (
-        <p className="msg-note">
-          This exam setup expects {examDbqCount} DBQs. In a combined document, use this importer for the DBQs and the essay importer for the essays.
-        </p>
-      )}
-      {essayLanguage && (
-        <p className="msg-note">
-          Importing {essayLanguage === "zh" ? "Traditional Chinese" : "English"} essays only. Questions, rubric bands and suggested points are matched by the printed essay number.
-        </p>
-      )}
-      <p className="msg-note">
-        Select an optional PDF and/or multiple JPG, PNG or WebP photos.
-        For the automatic backend route, the PDF pages come first,
-        followed by one page per photo in the order shown below.
-        The finished file must be at most 20 MiB and 40 pages.
-      </p>
-
-      <p className="msg-warning">
-        Automatic import still sends a PDF to your existing backend.
-        Photos are placed onto PDF pages, so image recognition is not
-        guaranteed.
-        {!essayLanguage && " To send original photos directly to an AI, use the manual copy-and-paste method below."}
-      </p>
-
-      <label className="msg-field">
-        <span>Optional original PDF</span>
-
-        <input
-          ref={pdfInputRef}
-          type="file"
-          accept=".pdf,application/pdf"
-          disabled={blocked}
-          onChange={changePdf}
-        />
-      </label>
-
-      {pdfFile && (
-        <div className="msg-actions">
-          <span>
-            {pdfFile.name} — {sizeLabel(pdfFile.size)}
+      <ol className="msg-poe-steps">
+        <li>
+          <strong>Choose the pages</strong>
+          <span className="msg-note">
+            {" "}A PDF, photos, or both{examDbqCount ? `, with up to ${examDbqCount} DBQs` : ""}. Photos go after the PDF, in this order.
           </span>
-
-          <button
-            type="button"
-            disabled={blocked}
-            onClick={removePdf}
-          >
-            Remove PDF
-          </button>
-        </div>
-      )}
-
-      <label className="msg-field">
-        <span>Add photos — you can select more than one</span>
-
-        <input
-          type="file"
-          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-          multiple
-          disabled={blocked}
-          onChange={addPhotos}
-        />
-      </label>
-
-      <p className="msg-note">
-        You can use the photo picker again to add more photos.
-        HEIC/HEIF files must first be converted to JPG or PNG.
-        Choose clear, upright photos with readable text.
-      </p>
-
-      {photos.length > 0 && (
-        <div>
-          <h4>Photo order</h4>
-
-          <ol>
-            {photos.map((photo, index) => (
-              <li
-                key={`${index}-${photo.name}-${photo.lastModified}`}
-                style={{ marginBottom: "0.75rem" }}
-              >
-                <div style={{ overflowWrap: "anywhere" }}>
-                  {photo.name} — {sizeLabel(photo.size)}
-                </div>
-
-                <div className="msg-actions">
-                  <button
-                    type="button"
-                    disabled={blocked || index === 0}
-                    onClick={() => movePhoto(index, -1)}
-                    aria-label={`Move photo ${index + 1} up`}
-                  >
-                    ↑ Up
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={
-                      blocked || index === photos.length - 1
-                    }
-                    onClick={() => movePhoto(index, 1)}
-                    aria-label={`Move photo ${index + 1} down`}
-                  >
-                    ↓ Down
-                  </button>
-
-                  <button
-                    type="button"
-                    className="msg-danger"
-                    disabled={blocked}
-                    onClick={() => removePhoto(index)}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          <button
-            type="button"
-            disabled={blocked}
-            onClick={() => {
-              setPhotos([]);
-              invalidateSources();
-            }}
-          >
-            Remove all photos
-          </button>
-        </div>
-      )}
-
-      <div
-        className="msg-actions"
-        style={{ marginTop: "1rem" }}
-      >
-        <button
-          type="button"
-          className="msg-primary"
-          disabled={blocked || (!pdfFile && !photos.length)}
-          onClick={prepareFiles}
-        >
-          Prepare files for automatic import
-        </button>
-
-        {prepared && (
-          <button
-            type="button"
-            disabled={blocked}
-            onClick={() => downloadPreparedFile(prepared.file)}
-          >
-            Download prepared PDF
-          </button>
-        )}
-      </div>
-
-      {prepared ? (
-        <p className="msg-note">
-          Ready: {prepared.pageCount} page(s),{" "}
-          {sizeLabel(prepared.file.size)}.
-          Preparation happened in your browser.
-          Uploading starts only when you confirm generation below.
-        </p>
-      ) : (
-        <p className="msg-note">
-          Select your files and click “Prepare files for automatic
-          import” before using the Poe backend.
-          You do not need to prepare files to paste JSON.
-        </p>
-      )}
-
-      <PoeImportPanel
-        mode="generator"
-        essayLanguage={essayLanguage}
-        entries={[
-          {
-            role: "generator",
-            label: "Prepared PDF, including any photo pages",
-            file: prepared?.file || null
-          }
-        ]}
-        disabled={disabled || busy || !prepared}
-        onDraft={receiveDraft}
-        onInvalidate={() => setDraft(null)}
-        onBusyChange={setImporting}
-      />
-
-      <hr />
-
-      <h3>{essayLanguage ? "Paste essay import JSON" : "Manual alternative: copy prompt and paste result"}</h3>
-
-      {!essayLanguage && <>
-      <p className="msg-note">
-        This method does not call your Poe backend.
-        Use it if the backend fails, or if you want to attach the
-        original photos directly to your chosen AI.
-        Only send files you are authorized to share.
-      </p>
-
-      <ol className="msg-note">
-        <li>
-          Click “Copy import prompt”.
+          <div className="msg-file-row">
+            <label className="msg-field">
+              <span>PDF</span>
+              <input ref={pdfInputRef} type="file" accept=".pdf,application/pdf" disabled={blocked} onChange={changePdf} />
+            </label>
+            <label className="msg-field">
+              <span>Photos (JPG, PNG or WebP)</span>
+              <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple
+                disabled={blocked} onChange={addPhotos} />
+            </label>
+          </div>
+          {(pdfFile || photos.length > 0) && <ul className="msg-file-list">
+            {pdfFile && <li>
+              <span>{pdfFile.name} · {sizeLabel(pdfFile.size)}</span>
+              <button type="button" disabled={blocked} onClick={removePdf}>Remove</button>
+            </li>}
+            {photos.map((photo, index) => <li key={`${index}-${photo.name}-${photo.lastModified}`}>
+              <span>Photo {index + 1}: {photo.name} · {sizeLabel(photo.size)}</span>
+              <button type="button" disabled={blocked || index === 0} aria-label={`Move photo ${index + 1} up`} onClick={() => movePhoto(index, -1)}>↑</button>
+              <button type="button" disabled={blocked || index === photos.length - 1} aria-label={`Move photo ${index + 1} down`} onClick={() => movePhoto(index, 1)}>↓</button>
+              <button type="button" disabled={blocked} aria-label={`Remove photo ${index + 1}`} onClick={() => removePhoto(index)}>Remove</button>
+            </li>)}
+          </ul>}
+          {prepared && <p className="msg-note">
+            Ready to send: {prepared.pageCount} page{prepared.pageCount === 1 ? "" : "s"}, {sizeLabel(prepared.file.size)}.{" "}
+            <button type="button" className="msg-link-button" onClick={() => downloadPreparedFile(prepared.file)}>Download it</button>
+          </p>}
         </li>
 
         <li>
-          Open your chosen AI chat and paste the prompt.
+          <strong>Send to Poe</strong>
+          <PoeImportPanel
+            mode="generator"
+            essayLanguage={essayLanguage}
+            entries={[{ role: "generator", label: "Pages", file: prepared?.file || null }]}
+            disabled={disabled || busy || !prepared}
+            onDraft={receiveDraft}
+            onInvalidate={() => setDraft(null)}
+            onBusyChange={setImporting}
+          />
         </li>
 
         <li>
-          Attach your original PDF and/or original photos there.
-          Selecting files on this page does not attach them to
-          another website.
-        </li>
+          <strong>Check, then {essayLanguage ? "apply" : "put it in the paper"}</strong>
+          {!draft && <span className="msg-note"> Poe&apos;s draft appears here.</span>}
+          {draft && <div className="msg-import-draft">
+            {draft.warnings.length > 0 && <ul className="msg-warning">
+              {draft.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+            </ul>}
+            <p className="msg-note">
+              {essayLanguage
+                ? `Found essays ${draft.essays.map(essay => essay.number).join(", ")}.`
+                : `Found ${draft.document.paper.sections.length} DBQ${draft.document.paper.sections.length === 1 ? "" : "s"} with ${draft.document.blocks.length} question${draft.document.blocks.length === 1 ? "" : "s"}. Pictures become blank spaces to fill in Word.`}
+              {" "}Compare it with the original before using it.
+            </p>
 
-        <li>
-          Ask the AI to return the complete JSON result.
-        </li>
+            {essayLanguage && essayTargets && <fieldset className="msg-import-places">
+              <legend>Which essay should each one go to?</legend>
+              {draft.essays.map((essay, i) => <label className="msg-field" key={essay.number}>
+                <span>
+                  Imported essay {essay.number}
+                  <small> · {essay.criteria.filter(Boolean).length} of 8 bands, {essay.points.length} point{essay.points.length === 1 ? "" : "s"}</small>
+                </span>
+                <select value={String(essayPlaces[i] ?? "skip")} disabled={blocked} onChange={event => {
+                  const value = event.target.value;
+                  setEssayPlaces(previous => previous.map((place, j) => j !== i ? place
+                    : value === "new" || value === "skip" ? value : Number(value)));
+                }}>
+                  {essayTargets.map((target, j) => <option key={j} value={j}>
+                    Essay {j + 1}{target.trim() ? `: ${target.trim().slice(0, 50)}${target.trim().length > 50 ? "…" : ""}` : " (no question yet)"}
+                  </option>)}
+                  {essayTargets.length < 10 && <option value="new">Add as a new essay</option>}
+                  <option value="skip">Leave it out</option>
+                </select>
+              </label>)}
+              <label className="pv-check msg-checkbox">
+                <input type="checkbox" checked={keepQuestions} onChange={event => setKeepQuestions(event.target.checked)} />
+                <span>Keep the questions already in the paper. Only empty questions take the imported wording.</span>
+              </label>
+            </fieldset>}
 
-        <li>
-          Copy that result into the result box below and click
-          “Check pasted result”.
-        </li>
+            {!essayLanguage && placement && <fieldset className="msg-import-places">
+              <legend>Where should each DBQ go?</legend>
+              {importSummary(draft.document).map(item => <label className="msg-field" key={item.index}>
+                <span>
+                  DBQ {item.index + 1}{item.topic && `: ${item.topic}`}
+                  <small> · {item.sources} source{item.sources === 1 ? "" : "s"}, {item.questions} question{item.questions === 1 ? "" : "s"}
+                    {item.scheme ? ", with marking scheme" : ""}</small>
+                </span>
+                <select value={places[item.index]?.type === "replace" ? places[item.index].sectionId : places[item.index]?.type ?? "skip"}
+                  disabled={blocked} onChange={event => {
+                    const value = event.target.value;
+                    setPlaces(previous => previous.map((place, i) => i !== item.index ? place
+                      : value === "add" || value === "skip" ? { type: value } : { type: "replace", sectionId: value }));
+                  }}>
+                  {targets.map(target => <option key={target.id} value={target.id}>Replace {target.label}</option>)}
+                  <option value="add">Add as a new DBQ</option>
+                  <option value="skip">Leave it out</option>
+                </select>
+              </label>)}
+            </fieldset>}
 
-        <li>
-          Review the draft, then apply it to the editor.
-          Save to a slot separately if you want to keep it.
+            <div className="msg-actions">
+              {!essayLanguage && placement ? <>
+                <button type="button" className="msg-primary" disabled={blocked} onClick={placeDraft}>Put them in these places</button>
+                {placement.onPlaceOnPage && <button type="button" disabled={blocked} onClick={() => {
+                  placement.onPlaceOnPage(draft.document);
+                  setDraft(null);
+                  setMessage("Choose where each DBQ goes on the paper.");
+                }}>Choose places on the paper</button>}
+                <button type="button" disabled={blocked} onClick={applyDraft}>Replace every DBQ</button>
+              </> : <button type="button" className="msg-primary" disabled={blocked} onClick={applyDraft}>Apply</button>}
+              <button type="button" disabled={blocked} onClick={() => setDraft(null)}>Discard</button>
+            </div>
+
+            <details>
+              <summary>See the data Poe returned</summary>
+              <textarea readOnly rows={12} value={JSON.stringify(essayLanguage ? draft.essays : draft.document, null, 2)}
+                style={{ width: "100%", fontFamily: "monospace" }} />
+              {draft.inspectedFiles.length > 0 && <textarea readOnly rows={6} value={JSON.stringify(draft.inspectedFiles, null, 2)}
+                aria-label="Pages Poe says it read" style={{ width: "100%", fontFamily: "monospace" }} />}
+            </details>
+          </div>}
         </li>
       </ol>
 
-      <div className="msg-actions">
-        <button
-          type="button"
-          className="msg-primary"
-          disabled={blocked}
-          onClick={copyPrompt}
-        >
-          Copy import prompt
-        </button>
-      </div>
-
-      <label className="msg-field">
-        <span>
-          Import prompt — you can also select and copy it manually
-        </span>
-
-        <textarea
-          ref={promptRef}
-          readOnly
-          rows={8}
-          value={GENERATOR_MANUAL_PROMPT}
-          style={{
-            width: "100%",
-            fontFamily: "monospace"
-          }}
-        />
-      </label>
-      </>}
-
-      <label className="msg-field">
-        <span>Paste the complete AI JSON result here</span>
-
-        <textarea
-          rows={12}
-          value={pastedResult}
-          disabled={blocked}
-          placeholder={essayLanguage ? '{"warnings":[],"essays":[...]}' : '{"warnings":[],"document":{...}}'}
-          onPaste={event => {
-            if (blocked || essayLanguage) return;
-
-            const reply = event.clipboardData.getData("text/plain");
-            if (!reply.trim()) return;
-
-            event.preventDefault();
-            setPastedResult(reply);
-            receiveDraft({ text: reply });
-          }}
-          onChange={event => {
-            setPastedResult(event.target.value);
-            setDraft(null);
-          }}
-          style={{
-            width: "100%",
-            fontFamily: "monospace"
-          }}
-        />
-      </label>
-
-      <div className="msg-actions">
-        <button
-          type="button"
-          className="msg-primary"
-          disabled={blocked || !pastedResult.trim()}
-          onClick={checkPastedResult}
-        >
-          Check pasted result
-        </button>
-
-        <button
-          type="button"
-          disabled={blocked || !pastedResult}
-          onClick={() => {
-            setPastedResult("");
-            setDraft(null);
-            setMessage("");
-          }}
-        >
-          Clear pasted result
-        </button>
-      </div>
-
-      {rawAiResult && (
-        <section className="msg-import-draft">
-          <h3>Last AI response and troubleshooting</h3>
-
-          <p className="msg-note">
-            The last captured response is kept here even if validation
-            fails or you discard the draft. Copy or download this report
-            before leaving or reloading the page. A newly checked response
-            replaces this one.
-          </p>
-
-          {rawAiError && (
-            <p
-              className="msg-warning"
-              style={{ whiteSpace: "pre-wrap" }}
-            >
-              Validation error: {rawAiError}
-            </p>
-          )}
-
-          <p className="msg-note">
-            This report contains the AI response and may contain private
-            document information. Review it before sending it to anyone.
-          </p>
-
-          <label className="msg-field">
-            <span>
-              Diagnostic report — includes the captured response before repair
-            </span>
-
-            <textarea
-              ref={diagnosticRef}
-              readOnly
-              rows={12}
-              value={diagnosticReport()}
-              style={{
-                width: "100%",
-                height: "18rem",
-                fontFamily: "monospace"
-              }}
-            />
-          </label>
-
-          <div className="msg-actions">
-            <button
-              type="button"
-              className="msg-primary"
-              disabled={blocked}
-              onClick={copyDiagnosticReport}
-            >
-              Copy diagnostic report
-            </button>
-
-            <button
-              type="button"
-              disabled={blocked}
-              onClick={downloadDiagnosticReport}
-            >
-              Download diagnostic report (.txt)
-            </button>
-
-            <button
-              type="button"
-              disabled={blocked}
-              onClick={() => {
-                setPastedResult(rawAiResult);
-                setDraft(null);
-                setMessage(
-                  "Captured response copied into the result box. " +
-                  "Edit it there, then click “Check pasted result”."
-                );
-              }}
-            >
-              Put response into result box
-            </button>
-
-            <button
-              type="button"
-              className="msg-danger"
-              disabled={blocked}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    "Clear the captured response and its diagnostic report? " +
-                    "Download or copy it first if you need it."
-                  )
-                ) {
-                  return;
-                }
-
-                setRawAiResult("");
-                setRawAiError("");
-                setMessage("Captured diagnostic report cleared.");
-              }}
-            >
-              Clear captured response
-            </button>
-          </div>
-        </section>
-      )}
-
-      {draft && (
-        <div className="msg-import-draft">
-          <h3>AI draft ready for review</h3>
-
-          {draft.warnings.length ? (
-            <ul className="msg-warning">
-              {draft.warnings.map((warning, index) => (
-                <li key={index}>{warning}</li>
-              ))}
-            </ul>
-          ) : (
+      <details className="msg-descriptor-details">
+        <summary>Other ways: paste a reply from another AI</summary>
+        <div className="msg-descriptor-body">
+          {!essayLanguage && <>
             <p className="msg-note">
-              No warnings were reported. You must still compare
-              the extraction with the original PDF/photos.
+              Copy the prompt into any AI chat, attach the pages there, and paste its complete reply below.
             </p>
-          )}
-
-          {essayLanguage ? (
-            <p className="msg-note">Essay numbers found: {draft.essays.map(essay => essay.number).join(", ")}.</p>
-          ) : (
-            <>
-              <p className="msg-note">
-                {draft.document.paper.sections.length} main question group(s);{" "}
-                {draft.document.blocks.length} question block(s).
-              </p>
-
-              <p className="msg-warning">
-                Pictures are not stored in the editor document.
-                Picture placeholders may be reconstructed, but the
-                original pictures must be added to Word separately.
-              </p>
-            </>
-          )}
-
-          {draft.inspectedFiles.length > 0 && (
-            <details>
-              <summary>AI-reported attachment inspection</summary>
-
-              <p className="msg-note">
-                This is the AI&apos;s own report, not independent
-                proof that every attachment was read correctly.
-              </p>
-
-              <textarea
-                readOnly
-                rows={6}
-                value={JSON.stringify(
-                  draft.inspectedFiles,
-                  null,
-                  2
-                )}
-                style={{
-                  width: "100%",
-                  fontFamily: "monospace"
-                }}
-              />
-            </details>
-          )}
-
-          <details>
-            <summary>Inspect reconstructed editor data</summary>
-
-            <textarea
-              readOnly
-              rows={12}
-              value={JSON.stringify(
-                essayLanguage ? draft.essays : draft.document,
-                null,
-                2
-              )}
-              style={{
-                width: "100%",
-                fontFamily: "monospace"
+            <div className="msg-actions">
+              <button type="button" disabled={blocked} onClick={copyPrompt}>Copy the prompt</button>
+            </div>
+            <textarea ref={promptRef} readOnly rows={4} aria-label="Import prompt" value={GENERATOR_MANUAL_PROMPT}
+              style={{ width: "100%", fontFamily: "monospace" }} />
+          </>}
+          <label className="msg-field">
+            <span>Paste the reply</span>
+            <textarea rows={8} value={pastedResult} disabled={blocked}
+              placeholder={essayLanguage ? '{"warnings":[],"essays":[...]}' : '{"warnings":[],"document":{...}}'}
+              onPaste={event => {
+                if (blocked || essayLanguage) return;
+                const reply = event.clipboardData.getData("text/plain");
+                if (!reply.trim()) return;
+                event.preventDefault();
+                setPastedResult(reply);
+                receiveDraft({ text: reply });
               }}
-            />
-          </details>
-
+              onChange={event => {
+                setPastedResult(event.target.value);
+                setDraft(null);
+              }}
+              style={{ width: "100%", fontFamily: "monospace" }} />
+          </label>
           <div className="msg-actions">
-            <button
-              type="button"
-              className="msg-primary"
-              disabled={blocked}
-              onClick={applyDraft}
-            >
-              Apply AI draft to editor
+            <button type="button" className="msg-primary" disabled={blocked || !pastedResult.trim()} onClick={checkPastedResult}>
+              Check pasted result
             </button>
-
-            <button
-              type="button"
-              disabled={blocked}
-              onClick={() => setDraft(null)}
-            >
-              Discard draft
-            </button>
+            <button type="button" disabled={blocked || !pastedResult} onClick={() => {
+              setPastedResult("");
+              setDraft(null);
+              setMessage("");
+            }}>Clear</button>
           </div>
         </div>
-      )}
+      </details>
+
+      {rawAiResult && <details className="msg-descriptor-details" open={Boolean(rawAiError) || undefined}>
+        <summary>{rawAiError ? "The last reply could not be used" : "The last reply"}</summary>
+        <div className="msg-descriptor-body">
+          {rawAiError && <p className="msg-warning" style={{ whiteSpace: "pre-wrap" }}>{rawAiError}</p>}
+          <p className="msg-note">Copy or download this report to get help. It may contain private information.</p>
+          <textarea ref={diagnosticRef} readOnly rows={8} aria-label="Diagnostic report" value={diagnosticReport()}
+            style={{ width: "100%", fontFamily: "monospace" }} />
+          <div className="msg-actions">
+            <button type="button" disabled={blocked} onClick={copyDiagnosticReport}>Copy report</button>
+            <button type="button" disabled={blocked} onClick={downloadDiagnosticReport}>Download report</button>
+            <button type="button" disabled={blocked} onClick={() => {
+              setPastedResult(rawAiResult);
+              setDraft(null);
+              setMessage("The reply is in the paste box under “Other ways”. Edit it there, then check it again.");
+            }}>Edit the reply</button>
+            <button type="button" className="msg-danger" disabled={blocked} onClick={() => {
+              if (!window.confirm("Clear the last reply? Download it first if you need it.")) return;
+              setRawAiResult("");
+              setRawAiError("");
+              setMessage("");
+            }}>Clear</button>
+          </div>
+        </div>
+      </details>}
     </section>
   );
 }

@@ -5,7 +5,8 @@ import { loadAccessibleArchives } from './archiveAccessClient.js';
 import { useAuth } from './main.jsx';
 import { useLanguage } from './LanguageContext.jsx';
 import { BookOpen, Star, CheckCircle, Download, Loader2, FileText, Layers, Eye, FolderPlus, Folder, Trash2, Edit2, ChevronDown, X } from 'lucide-react';
-import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
+import { PDFDocument, rgb, degrees } from 'pdf-lib';
+import { drawDseCoverPage, drawDsePaper2Questions, embedDseFonts, readResponseWithProgress, textNeedsCjkFont } from './dseCombinedPdf.js';
 import { Viewer, Worker } from '@react-pdf-viewer/core';
 import { defaultLayoutPlugin } from '@react-pdf-viewer/default-layout';
 import '@react-pdf-viewer/core/lib/styles/index.css';
@@ -38,6 +39,7 @@ export default function List() {
   const [folders, setFolders] = useState({ favourites: [], done: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [isCombining, setIsCombining] = useState(false);
+  const [exportProgress, setExportProgress] = useState(null);
   const [previewPdfUrl, setPreviewPdfUrl] = useState(null);
   const [activeFolderId, setActiveFolderId] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -74,6 +76,7 @@ export default function List() {
     setActiveFolderId(null);
     setPreviewPdfUrl(null);
     setIsCombining(false);
+    setExportProgress(null);
     combineBusyRef.current = false;
 
     const cleanup = () => {
@@ -286,7 +289,7 @@ export default function List() {
     };
   };
 
-  const fetchQuestionPdf = async (fileUrl, effectiveEmail) => {
+  const fetchQuestionPdf = async (fileUrl, effectiveEmail, onProgress) => {
     let response;
 
     if (fileUrl.startsWith('/archive-pdf?')) {
@@ -325,7 +328,7 @@ export default function List() {
       throw new Error(`Question PDF request failed: HTTP ${response.status}.`);
     }
 
-    return response.arrayBuffer();
+    return readResponseWithProgress(response, onProgress);
   };
 
   const handleCombineAndDownload = async (year, paperType, action = 'download') => {
@@ -347,6 +350,23 @@ export default function List() {
     combineBusyRef.current = true;
     setIsCombining(true);
 
+    let lastPercent = -1;
+    let lastLabel = '';
+    const updateProgress = (percent, label, params = {}) => {
+      if (listSessionRef.current !== operationSession) return;
+      const rounded = Math.max(0, Math.min(100, Math.round(percent)));
+      const labelKey = `${label}|${JSON.stringify(params)}`;
+      if (rounded === lastPercent && labelKey === lastLabel) return;
+      lastPercent = rounded;
+      lastLabel = labelKey;
+      setExportProgress({ year, paperType, action, percent: rounded, label, params });
+    };
+
+    // Lets React paint the latest progress before CPU-heavy PDF work.
+    const yieldToBrowser = () => new Promise(resolve => setTimeout(resolve, 30));
+
+    updateProgress(2, 'Checking access…');
+
     try {
       // Recheck the current server policy before preparing an export.
       const freshArchives = await loadAccessibleArchives({
@@ -366,214 +386,48 @@ export default function List() {
       }
 
       const mergedPdf = await PDFDocument.create();
-
-      // Register fontkit to support custom fonts
-      const fontkit = await import('@pdf-lib/fontkit').then(m => m.default || m);
-      mergedPdf.registerFontkit(fontkit);
-
-      // Fetch Noto Sans CJK TC
-      const [fontBytes, boldFontBytes] = await Promise.all([
-        fetch('https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk@main/Sans/OTF/TraditionalChinese/NotoSansCJKtc-Regular.otf').then(res => res.arrayBuffer()),
-        fetch('https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk@main/Sans/OTF/TraditionalChinese/NotoSansCJKtc-Bold.otf').then(res => res.arrayBuffer())
-      ]);
-
-      const cjkFont = await mergedPdf.embedFont(fontBytes);
-      const cjkBoldFont = await mergedPdf.embedFont(boldFontBytes);
-      const engFont = await mergedPdf.embedFont(StandardFonts.Helvetica);
-      const engBoldFont = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
-
       const isPaper1 = paperType.includes('1');
+      const questionText = paperData.questions
+        .map(question => (isZh ? question.contentChi || question.content : question.content) || '')
+        .join('\n');
+      const includeCjk = isZh || textNeedsCjkFont(questionText);
+      const fontsEnd = includeCjk ? (isPaper1 ? 45 : 85) : 8;
+      const documentsEnd = 90;
 
-      // Helper to draw mixed text
-      const drawMixedText = (page, text, x, yPos, size, isBold = false, align = 'left', maxWidth = null, lineHeight = size * 1.2) => {
-        if (!text) return;
-        const lines = text.split('\n');
-        let currentY = yPos;
+      updateProgress(5, includeCjk ? 'Loading Chinese fonts…' : 'Preparing fonts…');
 
-        lines.forEach(lineStr => {
-          let t = String(lineStr);
-          const currentCjkFont = isBold ? cjkBoldFont : cjkFont;
-          const currentEngFont = isBold ? engBoldFont : engFont;
+      const fonts = await embedDseFonts(mergedPdf, {
+        includeCjk,
+        onProgress: fraction =>
+          updateProgress(5 + fraction * (fontsEnd - 5), 'Loading Chinese fonts…')
+      });
 
-          const measureWidth = (str) => {
-            let w = 0;
-            for (let i = 0; i < str.length; i++) {
-              const char = str[i];
-              const isCjk = /[\u3400-\u9FBF\u3000-\u303F\uFF00-\uFFEF]/.test(char);
-              w += (isCjk ? currentCjkFont : currentEngFont).widthOfTextAtSize(char, size);
-            }
-            return w;
-          };
-
-          if (maxWidth) {
-            while (measureWidth(t) > maxWidth && t.length > 0) { t = t.slice(0, -1); }
-            if (t.length < String(lineStr).length) t += '...';
-          }
-
-          const totalWidth = measureWidth(t);
-          let xPos = x;
-          if (align === 'center') xPos = x - totalWidth / 2;
-          if (align === 'right') xPos = x - totalWidth;
-
-          let currentX = xPos;
-          let currentChunk = '';
-          let currentIsCjk = null;
-
-          const drawChunk = (chunk, isCjk) => {
-            if (!chunk) return;
-            const f = isCjk ? currentCjkFont : currentEngFont;
-            page.drawText(chunk, { x: currentX, y: currentY, size, font: f, color: rgb(0, 0, 0) });
-            currentX += f.widthOfTextAtSize(chunk, size);
-          };
-
-          for (let i = 0; i < t.length; i++) {
-            const char = t[i];
-            const isCjk = /[\u3400-\u9FBF\u3000-\u303F\uFF00-\uFFEF]/.test(char);
-
-            if (currentIsCjk === null) {
-              currentIsCjk = isCjk;
-              currentChunk += char;
-            } else if (currentIsCjk === isCjk) {
-              currentChunk += char;
-            } else {
-              drawChunk(currentChunk, currentIsCjk);
-              currentChunk = char;
-              currentIsCjk = isCjk;
-            }
-          }
-          drawChunk(currentChunk, currentIsCjk);
-          currentY -= lineHeight;
-        });
-        return currentY;
-      };
-
-      // --- 1. GENERATE COVER PAGE ---
-      const coverPage = mergedPdf.addPage();
-      const { width, height } = coverPage.getSize();
-
-      const isOldFormat = ['2021', '2022', '2023', '2024'].includes(year.toString());
-
-      if (isZh) {
-        // Chinese Cover Page
-        drawMixedText(coverPage, `${year}-DSE`, 50, height - 60, 11, true);
-        drawMixedText(coverPage, `歷史`, 50, height - 76, 11, true);
-        drawMixedText(coverPage, `卷${isPaper1 ? '一' : '二'}`, 50, height - 92, 11, true);
-
-        coverPage.drawLine({ start: { x: 50, y: height - 120 }, end: { x: 250, y: height - 20 }, thickness: 3, color: rgb(0.4, 0.4, 0.4) });
-
-        drawMixedText(coverPage, `香 港 考 試 及 評 核 局`, width / 2, height - 90, 14, false, 'center');
-        drawMixedText(coverPage, `${year} 年 香 港 中 學 文 憑 考 試`, width / 2, height - 115, 14, false, 'center');
-
-        drawMixedText(coverPage, `歷史   試卷${isPaper1 ? '一' : '二'}`, width / 2, height - 200, 20, true, 'center');
-
-        drawMixedText(coverPage, `本試卷必須用中文作答`, width / 2, height - 250, 12, false, 'center');
-
-        let timeText = '';
-        if (isPaper1) {
-          timeText = isOldFormat ? `一小時四十五分鐘完卷 (上午八時三十分至上午十時十五分)` : `兩小時完卷 (上午八時三十分至上午十時三十分)`;
-        } else {
-          timeText = `一小時三十分鐘完卷 (上午十一時至下午十二時三十分)`;
-        }
-        drawMixedText(coverPage, timeText, width / 2, height - 270, 12, false, 'center');
-
-        drawMixedText(coverPage, `考生須知`, 50, height - 400, 12, true);
-
-        if (isPaper1) {
-          drawMixedText(coverPage, `1.`, 50, height - 430, 11);
-          if (isOldFormat) {
-            drawMixedText(coverPage, `本卷包括四題歷史資料題，考生可任擇三題作答。`, 70, height - 430, 11);
-          } else {
-            drawMixedText(coverPage, `本卷為歷史資料題，全部試題均須作答。每題佔分於題末括號內顯示，用以提示答案所需\n之篇幅；答案長度可為一小段或若干小段。`, 70, height - 430, 11, false, 'left', null, 16);
-          }
-
-          drawMixedText(coverPage, `2.`, 50, isOldFormat ? height - 460 : height - 480, 11);
-          if (isOldFormat) {
-            drawMixedText(coverPage, `答案須寫在答題簿內，每題(非指分題)必須另起新頁作答。`, 70, height - 460, 11);
-            drawMixedText(coverPage, `3.`, 50, height - 490, 11);
-            drawMixedText(coverPage, `考生須按各題的分題作答，否則會被扣分。`, 70, height - 490, 11);
-            drawMixedText(coverPage, `4.`, 50, height - 520, 11);
-            drawMixedText(coverPage, `每題的題目均註明該題涵蓋的課題。`, 70, height - 520, 11);
-          } else {
-            drawMixedText(coverPage, `倘若試題設有分題，考生必須就相應分題分部作答，否則可能被扣分。`, 70, height - 480, 11);
-            drawMixedText(coverPage, `3.`, 50, height - 510, 11);
-            drawMixedText(coverPage, `答案須寫在答題簿內，每題 (非指分題) 必須另起新頁作答。`, 70, height - 510, 11);
-            drawMixedText(coverPage, `4.`, 50, height - 540, 11);
-            drawMixedText(coverPage, `每題於題首處標示該題所涵蓋的課題。`, 70, height - 540, 11);
-          }
-        } else {
-          drawMixedText(coverPage, `1.`, 50, height - 430, 11);
-          drawMixedText(coverPage, `本卷包括七題論述題，考生可任擇兩題作答。`, 70, height - 430, 11);
-          drawMixedText(coverPage, `2.`, 50, height - 460, 11);
-          drawMixedText(coverPage, `答案須寫在答題簿內，每題必須另起新頁作答。`, 70, height - 460, 11);
-        }
-
-        coverPage.drawRectangle({ x: width - 200, y: 50, width: 150, height: 40, borderColor: rgb(0, 0, 0), borderWidth: 1, color: rgb(1, 1, 1) });
-        drawMixedText(coverPage, `考試結束前不可\n將試卷攜離試場`, width - 125, 75, 11, false, 'center', null, 14);
-        drawMixedText(coverPage, `${year}-DSE-HIST ${isPaper1 ? '1' : '2'}-1`, 50, 60, 10);
-      } else {
-        // English Cover Page
-        drawMixedText(coverPage, `${year}-DSE`, 50, height - 60, 11, true);
-        drawMixedText(coverPage, `HIST`, 50, height - 76, 11, true);
-        drawMixedText(coverPage, `PAPER ${isPaper1 ? '1' : '2'}`, 50, height - 92, 11, true);
-
-        coverPage.drawLine({ start: { x: 50, y: height - 120 }, end: { x: 250, y: height - 20 }, thickness: 3, color: rgb(0.4, 0.4, 0.4) });
-
-        drawMixedText(coverPage, `HISTORY      PAPER ${isPaper1 ? '1' : '2'}`, width / 2, height - 200, 18, true, 'center');
-
-        let timeText = '';
-        if (isPaper1) {
-          timeText = isOldFormat ? `8:30 am - 10:15 am (1 hour 45 minutes)` : `8:30 am - 10:30 am (2 hours)`;
-        } else {
-          timeText = `11:00 am - 12:30 pm (1 hour 30 minutes)`;
-        }
-        drawMixedText(coverPage, timeText, width / 2, height - 250, 11, false, 'center');
-        drawMixedText(coverPage, `This paper must be answered in English`, width / 2, height - 270, 11, false, 'center');
-
-        drawMixedText(coverPage, `INSTRUCTIONS`, 50, height - 400, 11, true);
-
-        if (isPaper1) {
-          drawMixedText(coverPage, `1.`, 50, height - 430, 10);
-          if (isOldFormat) {
-            drawMixedText(coverPage, `This paper consists of four data-based questions, of which candidates may attempt any THREE. The\nmaximum mark for each question is indicated in brackets after each question. It is a guide to the length of\nanswer required, which may vary from one to a few short paragraphs.`, 70, height - 430, 10, false, 'left', null, 14);
-          } else {
-            drawMixedText(coverPage, `This paper consists of historical data-based questions. Answer ALL questions. The maximum mark for\neach question is indicated in brackets at the end of each question. It is a guide to the length of answer\nrequired, which may vary from one to a few short paragraphs.`, 70, height - 430, 10, false, 'left', null, 14);
-          }
-
-          drawMixedText(coverPage, `2.`, 50, height - 480, 10);
-          drawMixedText(coverPage, `Where a question is divided into a number of sub-questions, you MUST divide your answer into different\nparts accordingly. You risk mark penalties if you do not do so.`, 70, height - 480, 10, false, 'left', null, 14);
-
-          drawMixedText(coverPage, `3.`, 50, height - 515, 10);
-          drawMixedText(coverPage, `Write your answers in the answer book. Start each question (not sub-question) on a new page.`, 70, height - 515, 10);
-
-          drawMixedText(coverPage, `4.`, 50, height - 535, 10);
-          drawMixedText(coverPage, `The topic covered by each question is indicated at the beginning of each question.`, 70, height - 535, 10);
-        } else {
-          drawMixedText(coverPage, `1.`, 50, height - 430, 10);
-          drawMixedText(coverPage, `This paper consists of seven essay-type questions, of which you may attempt any two.`, 70, height - 430, 10);
-
-          drawMixedText(coverPage, `2.`, 50, height - 450, 10);
-          drawMixedText(coverPage, `Write your answers in the answer book. Start each question on a new page.`, 70, height - 450, 10);
-        }
-
-        coverPage.drawRectangle({ x: width - 260, y: 50, width: 210, height: 40, borderColor: rgb(0, 0, 0), borderWidth: 1, color: rgb(1, 1, 1) });
-        drawMixedText(coverPage, `Not to be taken away before the\nend of the examination session`, width - 155, 75, 10, false, 'center', null, 12);
-        drawMixedText(coverPage, `${year}-DSE-HIST ${isPaper1 ? '1' : '2'}-1`, 50, 60, 10);
-      }
-
-      // --- 2. ADD ONLY COMPLETE, PERMITTED CONTENT ---
       assertCurrentSession();
 
+      drawDseCoverPage(mergedPdf, fonts, { year, isZh, isPaper1 });
+
+      // Add only complete, permitted content.
       if (isPaper1) {
-        for (const document of paperData.documents) {
+        const documentCount = paperData.documents.length;
+        const documentShare = (documentsEnd - fontsEnd) / Math.max(documentCount, 1);
+
+        for (const [index, document] of paperData.documents.entries()) {
           assertCurrentSession();
 
           const fileUrl = isZh
             ? document.fileUrlChi
             : document.fileUrl;
 
+          const documentStart = fontsEnd + index * documentShare;
+          const documentLabel = 'Loading question {current} of {total}…';
+          const documentParams = { current: index + 1, total: documentCount };
+
+          updateProgress(documentStart, documentLabel, documentParams);
+
           const arrayBuffer = await fetchQuestionPdf(
             fileUrl,
-            user.email
+            user.email,
+            fraction => updateProgress(documentStart + fraction * documentShare * 0.9, documentLabel, documentParams)
           );
 
           assertCurrentSession();
@@ -590,82 +444,32 @@ export default function List() {
           );
 
           copiedPages.forEach(page => mergedPdf.addPage(page));
+          updateProgress(documentStart + documentShare, documentLabel, documentParams);
         }
       } else {
-        const paper2Doc = {
-          subQuestions: paperData.questions
-        };
-
-        const qPage = mergedPdf.addPage();
-        let currentY = height - 80;
-
-        drawMixedText(qPage, isZh ? `任擇兩題作答。` : `Answer any TWO questions.`, 50, currentY, 14, true);
-        currentY -= 40;
-
-        paper2Doc.subQuestions.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })).forEach(sq => {
-          let contentToUse = isZh ? (sq.contentChi || sq.content || '') : (sq.content || '');
-
-          // Remove weird spaces between Chinese characters to fix layout issues
-          if (isZh) {
-            contentToUse = contentToUse.replace(/([^\x00-\x7F])\s+([^\x00-\x7F])/g, '$1$2').replace(/\s+/g, ' ');
-          }
-
-          const rawText = `${sq.label}.   ${contentToUse}`;
-          const text = rawText.replace(/\u00A0/g, ' ');
-
-          const paragraphs = text.split(/\r?\n|\\n/);
-
-          paragraphs.forEach((paragraph) => {
-            if (!paragraph.trim()) return;
-
-            let line = '';
-            let testY = currentY;
-
-            const measureWidth = (str) => {
-              let w = 0;
-              for (let i = 0; i < str.length; i++) {
-                const char = str[i];
-                const isCjk = /[\u3400-\u9FBF\u3000-\u303F\uFF00-\uFFEF]/.test(char);
-                w += (isCjk ? cjkFont : engFont).widthOfTextAtSize(char, 12);
-              }
-              return w;
-            };
-
-            const words = isZh ? paragraph.split('') : paragraph.split(' ');
-
-            for (let i = 0; i < words.length; i++) {
-              const testLine = isZh ? line + words[i] : line + words[i] + ' ';
-              const testWidth = measureWidth(testLine);
-              if (testWidth > width - 120 && i > 0) {
-                drawMixedText(qPage, line, 50, testY, 12);
-                line = (isZh ? '      ' : '      ') + words[i] + (isZh ? '' : ' ');
-                testY -= 16;
-              } else {
-                line = testLine;
-              }
-            }
-            if (line.trim().length > 0) {
-              drawMixedText(qPage, line, 50, testY, 12);
-              testY -= 16;
-            }
-            currentY = testY;
-          });
-          currentY -= 30; // Extra space between questions
+        drawDsePaper2Questions(mergedPdf, fonts, {
+          year,
+          isZh,
+          questions: paperData.questions
         });
       }
+
+      updateProgress(documentsEnd + 2, 'Building the PDF…');
+      await yieldToBrowser();
 
       // Add Watermark for non-admins
       if (!user?.isAdmin) {
         const pages = mergedPdf.getPages();
         const watermarkText = `Downloaded by: ${user?.email || 'Viewer'}`;
+        const watermarkFont = fonts.sans.regular;
 
         pages.forEach(page => {
           const { width: pw, height: ph } = page.getSize();
           page.drawText(watermarkText, {
-            x: pw / 2 - engFont.widthOfTextAtSize(watermarkText, 35) / 2,
+            x: pw / 2 - watermarkFont.widthOfTextAtSize(watermarkText, 35) / 2,
             y: ph / 2,
             size: 35,
-            font: engFont,
+            font: watermarkFont,
             color: rgb(0.7, 0.7, 0.7),
             opacity: 0.4,
             rotate: degrees(45),
@@ -675,6 +479,7 @@ export default function List() {
 
       const mergedPdfBytes = await mergedPdf.save();
       assertCurrentSession();
+      updateProgress(100, action === 'view' ? 'Opening preview…' : 'Starting download…');
 
       const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
@@ -703,6 +508,7 @@ export default function List() {
       if (listSessionRef.current === operationSession) {
         combineBusyRef.current = false;
         setIsCombining(false);
+        setExportProgress(null);
       }
     }
   };
@@ -890,6 +696,16 @@ export default function List() {
 
                     {['Paper 1 (DBQ)', 'Paper 2 (Essay)'].map(paperType => {
                       const availability = getDsePaperData(year, paperType);
+                      const progress =
+                        exportProgress?.year === year && exportProgress?.paperType === paperType
+                          ? exportProgress
+                          : null;
+                      const progressLabel = progress
+                        ? Object.entries(progress.params || {}).reduce(
+                          (label, [key, value]) => label.replace(`{${key}}`, value),
+                          t(progress.label)
+                        )
+                        : '';
 
                       return (
                         <td key={paperType} className="p-2 sm:p-4 align-top">
@@ -911,7 +727,9 @@ export default function List() {
                                 }
                                 className="flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-40"
                               >
-                                <Eye size={14} />
+                                {progress?.action === 'view'
+                                  ? <Loader2 size={14} className="animate-spin" />
+                                  : <Eye size={14} />}
                                 {t('View')}
                               </button>
 
@@ -923,10 +741,37 @@ export default function List() {
                                 }
                                 className="flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 disabled:opacity-40"
                               >
-                                <Download size={14} />
+                                {progress?.action === 'download'
+                                  ? <Loader2 size={14} className="animate-spin" />
+                                  : <Download size={14} />}
                                 {t('Download')}
                               </button>
                             </div>
+
+                            {progress && (
+                              <div
+                                className="max-w-xs space-y-1"
+                                role="progressbar"
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={progress.percent}
+                                aria-label={progressLabel}
+                              >
+                                <div className="flex items-center justify-between gap-2 text-xs font-medium text-blue-700">
+                                  <span className="flex items-center gap-1">
+                                    <Loader2 size={12} className="animate-spin" />
+                                    {progressLabel}
+                                  </span>
+                                  <span className="tabular-nums">{progress.percent}%</span>
+                                </div>
+                                <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+                                  <div
+                                    className="h-full rounded-full bg-blue-600 transition-[width] duration-300 ease-out"
+                                    style={{ width: `${progress.percent}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
 
                             {!availability.ready && (
                               <p className="max-w-sm text-xs text-amber-800">

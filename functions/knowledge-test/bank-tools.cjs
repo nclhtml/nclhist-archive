@@ -293,6 +293,133 @@ module.exports = function makeBankTools({
         return { ok: true, id };
     }
 
+    const CREATE_CODES = {
+        mc: "MC",
+        blank: "FIB",
+        matching: "MAT",
+        event: "EVT"
+    };
+
+    // Adds one record from the in-app form. The server assigns the next
+    // free ID in the topic's MANUAL batch, e.g. WW1-MANUAL-MC-0001.
+    async function create(actor, data) {
+        requireAdmin(actor);
+        requireActualAccount(actor);
+
+        const requestId = idOf(data.requestId);
+        const raw = data.record;
+
+        requireValue(
+            raw && typeof raw === "object" && !Array.isArray(raw),
+            "Invalid question or event."
+        );
+
+        const code = CREATE_CODES[raw.type];
+
+        requireValue(
+            code,
+            "Choose a multiple-choice, fill-in-the-blank, matching or timeline-event record."
+        );
+
+        requireValue(
+            raw.topic !== "question-type",
+            "Add essay question-type recognition records through the Excel workbook."
+        );
+
+        const prefix = `${String(raw.topic || "").toUpperCase()}-MANUAL-${code}-`;
+
+        // Validate the content before reserving an ID.
+        const probe = foundation.cleanRecord({
+            ...raw,
+            id: `${prefix}0001`,
+            demo: false
+        });
+
+        const fingerprint = hash(JSON.stringify({ create: probe }));
+        const receiptRef = editRequests.doc(
+            hash(`${actor.uid}:${requestId}`)
+        );
+
+        return db.runTransaction(async tx => {
+            const [receipt, catalogSnapshot] = await Promise.all([
+                tx.get(receiptRef),
+                tx.get(catalogRef)
+            ]);
+
+            // Safely recognize retries after an uncertain response.
+            if (receipt.exists) {
+                requireValue(
+                    receipt.data().fingerprint === fingerprint,
+                    "This save request was already used for different content.",
+                    "failed-precondition"
+                );
+                return { ok: true, id: receipt.data().id };
+            }
+
+            const items = catalogSnapshot.data()?.items || [];
+
+            requireValue(
+                items.length < 2500,
+                "The bank has reached the supported 2,500-record limit.",
+                "failed-precondition"
+            );
+
+            const used = items
+                .map(item => String(item.id || ""))
+                .filter(id => id.startsWith(prefix))
+                .map(id => Number(id.slice(prefix.length)))
+                .filter(Number.isInteger);
+
+            const id = `${prefix}${String(
+                (used.length ? Math.max(...used) : 0) + 1
+            ).padStart(4, "0")}`;
+
+            const reference = questions.doc(id);
+            const existing = await tx.get(reference);
+
+            requireValue(
+                !existing.exists,
+                "A record with the next ID already exists. Rebuild the bank index, then try again.",
+                "failed-precondition"
+            );
+
+            const cleaned = foundation.cleanRecord({ ...probe, id });
+            const now = Date.now();
+
+            const record = {
+                ...cleaned,
+                reportHold: false,
+                createdAt: now,
+                updatedAt: now,
+                updatedBy: actor.email
+            };
+
+            const map = new Map(items.map(item => [item.id, item]));
+            map.set(id, foundation.catalogItem(record));
+
+            const audit = await bankAudit.prepare(tx, actor, {
+                operationId: requestId,
+                kind: "direct-create",
+                ids: [id]
+            });
+
+            // All reads are complete.
+            tx.create(reference, record);
+            tx.set(catalogRef, foundation.catalogData([...map.values()]));
+
+            tx.create(receiptRef, {
+                fingerprint,
+                id,
+                ownerUid: actor.uid,
+                createdAt: now
+            });
+
+            bankAudit.apply(tx, audit);
+
+            return { ok: true, id };
+        });
+    }
+
     async function submitReport(actor, data) {
         requireActualAccount(actor);
 
@@ -547,6 +674,22 @@ module.exports = function makeBankTools({
     async function listReports(actor, data) {
         requireSuperadmin(actor);
 
+        if (data.bankId) {
+            // Open reports that currently hold one bank record.
+            const snapshot = await reports
+                .where("bankIds", "array-contains", idOf(data.bankId))
+                .limit(100)
+                .get();
+
+            return {
+                records: snapshot.docs
+                    .map(document => ({ ...document.data(), id: document.id }))
+                    .filter(record => record.status === "open")
+                    .sort((a, b) => a.createdAt - b.createdAt),
+                next: null
+            };
+        }
+
         let query = reports
             .where("status", "==", "open")
             .orderBy("__name__")
@@ -762,6 +905,7 @@ module.exports = function makeBankTools({
         search,
         read,
         save,
+        create,
         submitReport,
         readAudit,
         readReport,

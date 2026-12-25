@@ -160,6 +160,7 @@ function extractParagraphs(value) {
 }
 
 const MAX_DOCUMENT_BYTES = 900000;
+const MAX_JUNIOR_BYTES = 6000000;
 
 const PRESETS = [
   "auto",
@@ -754,6 +755,294 @@ description: text(source.description, 10000),
   return result;
 }
 
+const SENIOR_SETUPS = ["two", "twoEssay", "fourDbq", "essayPaper"];
+const JUNIOR_TITLES = [
+  "First Term Uniform Test", "First Term Examination", "Second Term Test",
+  "Second Term Examination", "Pre-Mock Examination", "Mock Examination", "custom"
+];
+const EDITOR_STEPS = ["setup", "paper", "scheme", "download"];
+
+function textFields(raw, limits) {
+  return Object.fromEntries(Object.entries(limits).map(([field, max]) => [field, text(raw[field], max)]));
+}
+
+function essayQuestions(raw, minimum) {
+  const ids = new Set();
+  const essays = array(raw, 10, "essay questions").map(value => {
+    const essay = object(value, "essay question");
+    return { id: identifier(essay.id, ids), ...textFields(essay, { en: 20000, zh: 20000 }) };
+  });
+  if (essays.length < minimum) fail(`Keep at least ${minimum} essay question${minimum === 1 ? "" : "s"}.`);
+  return essays;
+}
+
+function essaySchemes(raw, essays) {
+  const source = object(raw, "essay marking schemes");
+  const entries = [];
+  for (const { id } of essays) {
+    for (const language of ["en", "zh"]) {
+      const key = `${id}:${language}`;
+      if (!Object.hasOwn(source, key)) continue;
+      const scheme = object(source[key], "essay marking scheme");
+      const criteria = array(scheme.criteria, 8, "essay rubric bands");
+      if (criteria.length !== 8) fail("An essay rubric needs eight bands.");
+      const points = array(scheme.points, 40, "suggested essay points").map(value =>
+        textFields(object(value, "essay point"), { text: 20000, heading: 200 }));
+      entries.push([key, { criteria: criteria.map(value => text(value)), points }]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
+function seniorCover(raw) {
+  const cover = object(raw, "exam settings");
+  const setup = choice(cover.setup, SENIOR_SETUPS, undefined, "exam setup");
+  return {
+    setup,
+    form: choice(cover.form, ["S4", "S5", "S6"], undefined, "exam form"),
+    ...textFields(cover, {
+      schoolEn: 180, schoolZh: 180, termEn: 180, termZh: 180, academicYear: 40,
+      date: 10, startTime: 5, durationHours: 20, durationMinutes: 20,
+      timingEn: 2000, timingZh: 2000, dbqWeight: 20, essayWeight: 20,
+      essayMarks: 20, essayAttempts: 20
+    }),
+    // Even DBQ-only settings can contain the default, inactive essay row.
+    essays: essayQuestions(cover.essays, setup === "essayPaper" ? 2 : 1)
+  };
+}
+
+function juniorPhoto(raw) {
+  if (raw == null) return null;
+  const photo = object(raw, "photo");
+  const data = text(photo.data, 140000);
+  const bytes = Buffer.from(data, "base64");
+  if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8 ||
+      bytes.readUInt16BE(bytes.length - 2) !== 0xffd9 || bytes.toString("base64") !== data) {
+    fail("Invalid question photo. Insert the image again.");
+  }
+  return {
+    data,
+    width: number(photo.width, undefined, 1, 1500, true),
+    height: number(photo.height, undefined, 1, 1500, true)
+  };
+}
+
+function juniorMedia(question, available) {
+  const media = {};
+  if (question.photo) media.photo = juniorPhoto(question.photo);
+  if (question.continuation) media.continuation = text(question.continuation, 2000);
+  if (question.source) {
+    const source = object(question.source, "question source");
+    media.source = {
+      ...textFields(source, { instruction: 2000, extract: 20000 }),
+      span: number(source.span, 1, 1, available, true),
+      ...juniorPhotoFields(source)
+    };
+  }
+  return media;
+}
+
+function juniorPhotoFields(item) {
+  return {
+    ...(item.photo ? { photo: juniorPhoto(item.photo) } : {}),
+    ...(boolean(item.photoPlaceholder) ? { photoPlaceholder: true } : {})
+  };
+}
+
+function matchingBlocks(raw) {
+  const ids = new Set();
+  let count = 0;
+  function items(values, numbered) {
+    const rows = array(values, numbered ? 100 : 26, "matching items");
+    if (!rows.length) fail("Keep at least one matching item.");
+    if (numbered) count += rows.length;
+    return rows.map(value => {
+      const item = object(value, "matching item");
+      return {
+        id: identifier(item.id, ids), text: text(item.text, 2000),
+        ...juniorPhotoFields(item), ...schemeAnswers(item)
+      };
+    });
+  }
+  const blocks = array(raw, 40, "matching layouts").map(value => {
+    const block = object(value, "matching layout");
+    const kind = choice(block.kind, ["columns", "table", "figure"], undefined, "matching layout");
+    const base = {
+      id: identifier(block.id, ids), kind, ...textFields(block, { instruction: 2000, title: 200 }),
+      ...(block.startsNewSet === undefined ? {} : { startsNewSet: boolean(block.startsNewSet) }),
+      ...(block.reuseChoices === undefined ? {} : { reuseChoices: boolean(block.reuseChoices) })
+    };
+    if (kind === "figure") return { ...base, ...(block.photo ? { photo: juniorPhoto(block.photo) } : {}) };
+    if (kind === "columns") return {
+      ...base, rightTitle: text(block.rightTitle, 200),
+      items: items(block.items, true), answers: items(block.answers, false)
+    };
+    const labels = choice(block.labels, ["numbers", "letters"], undefined, "matching item labels");
+    return {
+      ...base, labels, columns: number(block.columns, 2, 1, 4, true),
+      items: items(block.items, labels === "numbers")
+    };
+  });
+  return { blocks, count };
+}
+
+/** Marking scheme answers of one item: a box, sequence slot or answer line each. null follows the answer sheet. */
+function schemeAnswers(item) {
+  if (item.schemeAnswers === undefined) return {};
+  const values = array(item.schemeAnswers, 60, "marking scheme answers")
+    .map(value => value === null ? null : text(value, 2000));
+  return values.some(value => value !== null && value !== "") ? { schemeAnswers: values } : {};
+}
+
+/** Answer-sheet settings of a written question: extra guidance in its space, and its number of lines. */
+function answerSpace(item) {
+  return {
+    ...schemeAnswers(item),
+    ...(item.schemeRows !== undefined && item.schemeRows !== null && item.schemeRows !== ""
+      ? { schemeRows: number(item.schemeRows, undefined, 1, 60, true) } : {}),
+    ...(item.answerHint ? { answerHint: text(item.answerHint, 2000) } : {}),
+    ...(item.answerRows !== undefined && item.answerRows !== null && item.answerRows !== ""
+      ? { answerRows: number(item.answerRows, undefined, 1, 60, true) } : {})
+  };
+}
+
+function juniorWritten(raw, type) {
+  const ids = new Set();
+  return array(raw, 100, "written questions").map(value => {
+    const item = object(value, "written question");
+    const id = identifier(item.id, ids);
+    if (type === "blanks") return { id, statement: text(item.statement, 2000), ...answerSpace(item) };
+    if (type === "short") return { id, ...textFields(item, { prompt: 2000, marks: 120 }), ...answerSpace(item) };
+    const events = array(item.events, 3, "sequencing events");
+    if (events.length !== 3) fail("A sequence needs three event fields.");
+    return { id, topic: text(item.topic, 2000), events: events.map(event => text(event, 2000)), ...answerSpace(item) };
+  });
+}
+
+function juniorDbqSets(raw) {
+  const ids = new Set();
+  function prompt(item) {
+    return { id: identifier(item.id, ids), ...textFields(item, { prompt: 2000, marks: 120 }), ...answerSpace(item) };
+  }
+  return array(raw, 26, "DBQ sets").map(value => {
+    const set = object(value, "DBQ set");
+    const sources = array(set.sources, 2, "DBQ sources").map(entry => {
+      const source = object(entry, "DBQ source");
+      return {
+        id: identifier(source.id, ids),
+        ...textFields(source, { description: 2000, extract: 20000, caption: 2000, glossary: 2000 }),
+        photoPlaceholder: boolean(source.photoPlaceholder)
+      };
+    });
+    const questions = array(set.questions, 26, "DBQ questions").map(entry => {
+      const question = object(entry, "DBQ question");
+      return {
+        ...prompt(question),
+        subquestions: array(question.subquestions, 26, "DBQ subquestions")
+          .map(part => prompt(object(part, "DBQ subquestion")))
+      };
+    });
+    if (!sources.length || !questions.length) fail("Each DBQ set needs at least one source and one question.");
+    return { id: identifier(set.id, ids), marks: text(set.marks, 20), sources, questions };
+  });
+}
+
+function juniorDraft(raw) {
+  const draft = object(raw, "junior exam");
+  const cover = object(draft.cover, "exam cover");
+  const sectionIds = new Set();
+  const sections = array(draft.sections, 26, "exam sections").map(value => {
+    const section = object(value, "exam section");
+    const type = choice(section.type, ["mc", "matching", "chronology", "blanks", "short", "dbq", "custom"],
+      undefined, "section type");
+    const questionIds = new Set();
+    const questions = array(section.questions, 100, "multiple-choice questions").map((value, index) => {
+      const question = object(value, "multiple-choice question");
+      const options = array(question.options, 4, "multiple-choice options");
+      if (options.length !== 4) fail("A multiple-choice question needs four option fields.");
+      return {
+        id: identifier(question.id, questionIds),
+        ...(boolean(question.pageBreakBefore) ? { pageBreakBefore: true } : {}),
+        ...juniorMedia(question, section.questions.length - index),
+        prompt: text(question.prompt, 4000),
+        options: options.map(option => text(option, 1000)),
+        singleColumn: boolean(question.singleColumn),
+        ...schemeAnswers(question)
+      };
+    });
+    if (type === "mc" ? !questions.length : questions.length) {
+      fail("The question fields do not match the section type.");
+    }
+    return {
+      id: identifier(section.id, sectionIds),
+      type,
+      ...textFields(section, { title: 180, marks: 20, questionCount: 20 }),
+      ...(section.instruction !== undefined ? { instruction: text(section.instruction, 2000) } : {}),
+      ...(boolean(section.pageBreakBefore) ? { pageBreakBefore: true } : {}),
+      onMcSheet: boolean(section.onMcSheet),
+      ...schemeAnswers(section),
+      ...(type === "matching" && section.matching ? { matching: matchingBlocks(section.matching).blocks } : {}),
+      ...(["chronology", "blanks", "short"].includes(type) && section.written !== undefined
+        ? { written: juniorWritten(section.written, type) } : {}),
+      ...(type === "dbq" && section.dbqSets !== undefined ? { dbqSets: juniorDbqSets(section.dbqSets) } : {}),
+      questions
+    };
+  });
+  if (!sections.length) fail("Keep at least one exam section.");
+  return {
+    titleChoice: choice(draft.titleChoice, JUNIOR_TITLES, undefined, "examination title"),
+    ...(draft.printStyle === "uniformTest" ? { printStyle: "uniformTest" } : {}),
+    ...textFields(draft, { customTitle: 180, duration: 20 }),
+    useMcSheet: boolean(draft.useMcSheet),
+    cover: {
+      form: choice(cover.form, ["S1", "S2", "S3"], undefined, "exam form"),
+      ...textFields(cover, { schoolEn: 180, academicYear: 40, date: 10, startTime: 5 })
+    },
+    sections
+  };
+}
+
+function normalizeSavedDocument(raw) {
+  const input = object(raw, "saved document");
+  if (input.version !== 2) return normalizeGeneratorDocument(input);
+  const limit = input.kind === "juniorExam" ? MAX_JUNIOR_BYTES : MAX_DOCUMENT_BYTES;
+  if (Buffer.byteLength(JSON.stringify(input), "utf8") > limit) {
+    fail("This document is too large to save.");
+  }
+
+  const kind = choice(input.kind, ["practiceDbq", "practiceEssay", "seniorExam", "juniorExam"],
+    undefined, "document type");
+  let result = { version: 2, kind };
+  if (kind === "juniorExam") {
+    const junior = juniorDraft(input.junior);
+    result = {
+      ...result,
+      junior,
+      step: choice(input.step, ["type", "cover", "sections", "answers", "download", ...junior.sections.map(item => item.id)],
+        "type", "editor step")
+    };
+  } else {
+    result.editor = normalizeGeneratorDocument(input.editor);
+    if (kind === "practiceEssay") {
+      result.essays = essayQuestions(input.essays, 1);
+      result.essaySchemes = essaySchemes(input.essaySchemes, result.essays);
+      result.essayLanguage = choice(input.essayLanguage, ["en", "zh"], "en", "essay language");
+      result.step = choice(input.step, ["setup", "essays"], "setup", "editor step");
+    } else if (kind === "seniorExam") {
+      result.exam = seniorCover(input.exam);
+      result.essaySchemes = essaySchemes(input.essaySchemes, result.exam.essays);
+      result.step = choice(input.step, [...EDITOR_STEPS, "cover"], "setup", "editor step");
+    } else {
+      result.step = choice(input.step, EDITOR_STEPS, "setup", "editor step");
+    }
+  }
+
+  if (Buffer.byteLength(JSON.stringify(result), "utf8") > limit) {
+    fail("This document is too large to save.");
+  }
+  return result;
+}
+
 /*
  * Authentication and administrator authorization are
  * performed by markingSchemeApi before calling this.
@@ -770,7 +1059,7 @@ async function handleGeneratorDocumentAction(data, context) {
 
   if (data.action === "listDocuments") {
     const snapshot = await slots
-      .select("title", "version", "updatedAt")
+      .select("title", "version", "updatedAt", "kind")
       .get();
 
     const bySlot = new Map(
@@ -786,6 +1075,7 @@ async function handleGeneratorDocumentAction(data, context) {
           slot,
           occupied: Boolean(saved),
           title: saved?.title || "",
+          kind: saved ? saved.kind || "legacyDbq" : "",
           version: saved?.version || "",
           updatedAt:
             saved?.updatedAt?.toMillis?.() || null
@@ -803,18 +1093,23 @@ async function handleGeneratorDocumentAction(data, context) {
   }
 
   const reference = slots.doc(String(data.slot));
+  const chunkRef = index => reference.collection("parts").doc(String(index));
 
   if (data.action === "loadDocument") {
-    const snapshot = await reference.get();
+    const saved = await db.runTransaction(async transaction => {
+      const snapshot = await transaction.get(reference);
 
-    if (!snapshot.exists) {
-      throw new functions.https.HttpsError(
-        "not-found",
-        "This save slot is empty."
-      );
-    }
-
-    const saved = snapshot.data();
+      if (!snapshot.exists) {
+        throw new functions.https.HttpsError("not-found", "This save slot is empty.");
+      }
+      const saved = snapshot.data();
+      if (!saved.parts) return saved;
+      const chunks = await Promise.all(Array.from({ length: saved.parts }, (_, i) => transaction.get(chunkRef(i))));
+      if (chunks.some(chunk => !chunk.exists)) {
+        throw new functions.https.HttpsError("data-loss", "Part of this saved paper is missing.");
+      }
+      return { ...saved, json: Buffer.concat(chunks.map(chunk => chunk.data().bytes)).toString("utf8") };
+    });
 
     let document;
 
@@ -829,7 +1124,7 @@ async function handleGeneratorDocumentAction(data, context) {
 
     return {
       title: saved.title,
-      document: normalizeGeneratorDocument(document)
+      document: normalizeSavedDocument(document)
     };
   }
 
@@ -851,7 +1146,7 @@ async function handleGeneratorDocumentAction(data, context) {
   }
 
   const document = data.action === "saveDocument"
-    ? normalizeGeneratorDocument(data.document)
+    ? normalizeSavedDocument(data.document)
     : null;
 
   await db.runTransaction(async transaction => {
@@ -868,14 +1163,22 @@ async function handleGeneratorDocumentAction(data, context) {
       );
     }
 
+    // Photo-heavy papers exceed Firestore's single-document limit. Replace all parts atomically.
+    const bytes = document && Buffer.from(JSON.stringify(document));
+    const parts = bytes && bytes.length > MAX_DOCUMENT_BYTES ? Math.ceil(bytes.length / MAX_DOCUMENT_BYTES) : 0;
+    for (let i = parts; i < (snapshot.data()?.parts || 0); i++) transaction.delete(chunkRef(i));
     if (data.action === "deleteDocument") {
       transaction.delete(reference);
       return;
     }
 
+    for (let i = 0; i < parts; i++) {
+      transaction.set(chunkRef(i), { bytes: bytes.subarray(i * MAX_DOCUMENT_BYTES, (i + 1) * MAX_DOCUMENT_BYTES) });
+    }
     transaction.set(reference, {
       title,
-      json: JSON.stringify(document),
+      kind: document.kind || "legacyDbq",
+      ...(parts ? { parts } : { json: bytes.toString("utf8") }),
       version: randomUUID(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
@@ -1232,6 +1535,10 @@ layouts, uncertain question/source matching or other data loss.
 `.trim();
 
 module.exports = {
+  juniorDraft,
+  juniorMedia,
+  matchingBlocks, juniorWritten, juniorDbqSets, schemeAnswers,
+  MAX_JUNIOR_BYTES,
   normalizeGeneratorDocument,
   handleGeneratorDocumentAction,
   GENERATOR_IMPORT_PROMPT,

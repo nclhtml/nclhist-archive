@@ -13,7 +13,9 @@ import {
     query,
     where,
     setDoc,
-    onSnapshot
+    onSnapshot,
+    arrayUnion,
+    arrayRemove
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { useAuth } from './main.jsx';
@@ -29,14 +31,26 @@ import {
 } from './assessmentScoring.js';
 
 import {
+    buildTopicPerformance,
+    getMarkedStudentIds,
+    isCorrection,
+    isPaperGroup,
+    rankStudent
+} from './topicPercentile.js';
+import { hasAnyMark } from './dseChecklist.js';
+import DashboardTabs from './features/dashboard/DashboardTabs.jsx';
+import DseChecklist from './features/dashboard/DseChecklist.jsx';
+import PerformanceGraph from './features/dashboard/PerformanceGraph.jsx';
+import SummaryCards from './features/dashboard/SummaryCards.jsx';
+import TopicPerformance from './features/dashboard/TopicPerformance.jsx';
+import {
     loadClassAssessments,
     loadClassStudents,
     loadLinkedArchives,
     expandArchiveDocuments,
     loadArchiveCatalogue
 } from './dashboardData.js';
-import { BookOpen, Edit, Trash2, Plus, Save, X, ExternalLink, Loader2, FileText, GripHorizontal, Check, Star, BarChart2, Download, Search, ChevronDown, CalendarDays, LayoutGrid, Users } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { BookOpen, Edit, Trash2, Plus, Save, X, ExternalLink, Loader2, FileText, GripHorizontal, Check, Star, BarChart2, Download, Search, ChevronDown, CalendarDays, LayoutGrid, ListChecks, Users } from 'lucide-react';
 import { useLanguage } from './LanguageContext.jsx';
 import { Viewer, Worker } from '@react-pdf-viewer/core';
 import { defaultLayoutPlugin } from '@react-pdf-viewer/default-layout';
@@ -291,6 +305,23 @@ const getDashboardItemAccess = (item, linkableDocs, isAdmin) => {
         linkedDoc,
         hasLinkedDoc,
         isEffectivelyDisclosed
+    };
+};
+
+// Dummy accounts have no real marks, so results are generated from the ID.
+const getGeneratedStats = item => {
+    const id = String(item.id || '');
+    const fullMark = getAssessmentFullMark(item);
+    const first = id.charCodeAt(0) || 0;
+    const last = id.charCodeAt(id.length - 1) || 0;
+    const percentage = (first + last) % 41 + 60;
+    const shift = ((id.charCodeAt(1) || 0) % 20) - 10;
+
+    return {
+        total: (percentage / 100) * fullMark,
+        fullMark,
+        percentage,
+        percentile: Math.max(0, Math.min(100, percentage + shift))
     };
 };
 
@@ -590,6 +621,8 @@ export default function StudentDashboard() {
     const [selectedCommentId, setSelectedCommentId] = useState(null);
     const [doneItems, setDoneItems] = useState([]); // NEW: Mark as done state
     const [starredItems, setStarredItems] = useState([]); // NEW: Starring state
+    const [dseSelfChecks, setDseSelfChecks] = useState([]);
+    const [selfCheckFailed, setSelfCheckFailed] = useState(false);
 
     // Recommendation State
     const [showRecommendations, setShowRecommendations] = useState(false);
@@ -607,6 +640,13 @@ export default function StudentDashboard() {
 
     // NEW: work list view. Always starts with the date list.
     const [workView, setWorkView] = useState('date');
+    const [workSearch, setWorkSearch] = useState('');
+    const [workFilter, setWorkFilter] = useState('all');
+    const [activeTab, setActiveTab] = useState('overview');
+
+    // null until the class list is known; see dashboardAccessClient.js.
+    const [classStudentIds, setClassStudentIds] = useState(null);
+    const [newestDseYear, setNewestDseYear] = useState(null);
 
     // NEW: extra class details for the administrator class picker.
     const [classInfo, setClassInfo] = useState({});
@@ -716,6 +756,8 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
         setStudentMap({});
         setDoneItems([]);
         setStarredItems([]);
+        setDseSelfChecks([]);
+        setSelfCheckFailed(false);
         setMaxUnlockedTier(0);
         setIsEditing(false);
         setEditForm(null);
@@ -726,6 +768,11 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
         setPreviewPdfUrl(null);
         setGraphMetric('percentage');
         setWorkView('date');
+        setWorkSearch('');
+        setWorkFilter('all');
+        setActiveTab('overview');
+        setClassStudentIds(null);
+        setNewestDseYear(null);
         setClassInfo({});
         setShowExportDialog(false);
         setExportClassOptions([]);
@@ -991,6 +1038,7 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
                 setMaxUnlockedTier(unlockedTier);
                 setDoneItems(progressSnap.data()?.doneItems || []);
                 setStarredItems(progressSnap.data()?.starredItems || []);
+                setDseSelfChecks(progressSnap.data()?.dseSelfChecks || []);
             } catch (error) {
                 if (cancelled) return;
 
@@ -1059,6 +1107,8 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
 
         const applyClassData = data => {
             setStudentMap(data.names);
+            setClassStudentIds(data.classStudentIds);
+            setNewestDseYear(data.newestDseYear);
             setArchives(data.archives);
             setLinkableDocs(data.documents);
             setAllItems(data.assessments);
@@ -1106,7 +1156,7 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
                         ? Promise.resolve(cachedStudents)
                         : loadClassStudents(selectedClass);
 
-                const [receivedAssessments, classStudents] =
+                const [classResponse, classStudents] =
                     await Promise.all([
                         loadAssignedClassAssessments(
                             selectedClass,
@@ -1119,15 +1169,9 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
 
                 if (cancelled) return;
 
-                if (!Array.isArray(receivedAssessments)) {
-                    throw new Error(
-                        'The assessment service returned an invalid response.'
-                    );
-                }
-
                 // No administrator exception.
                 // Filter before loading document links or storing dashboard data.
-                const assessments = receivedAssessments.filter(
+                const assessments = classResponse.assessments.filter(
                     dashboardItemCanAppear
                 );
 
@@ -1203,6 +1247,16 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
 
                 const data = {
                     names,
+                    newestDseYear: classResponse.newestDseYear,
+                    classStudentIds: classResponse.classStudentIds ?? (
+                        user.isAdmin
+                            ? classStudents
+                                .filter(student =>
+                                    !student.isDeleted && !student.isDummy
+                                )
+                                .map(student => student.id)
+                            : null
+                    ),
                     archives: linkedArchives,
                     documents,
                     assessments
@@ -1303,6 +1357,31 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
             }, { merge: true });
         } catch (error) {
             console.error("Error saving star:", error);
+        }
+    };
+
+    // Saved per user. An impersonating superadmin can only view the checks.
+    const toggleDseSelfCheck = async (key) => {
+        if (!user?.email || user.isImpersonating) return;
+
+        const wasChecked = dseSelfChecks.includes(key);
+        const apply = checked => setDseSelfChecks(previous =>
+            checked
+                ? [...new Set([...previous, key])]
+                : previous.filter(entry => entry !== key)
+        );
+
+        setSelfCheckFailed(false);
+        apply(!wasChecked);
+
+        try {
+            await setDoc(doc(db, "user_progress", user.email.toLowerCase().trim()), {
+                dseSelfChecks: wasChecked ? arrayRemove(key) : arrayUnion(key)
+            }, { merge: true });
+        } catch (error) {
+            console.error("Error saving DSE self-check:", error);
+            apply(wasChecked);
+            setSelfCheckFailed(true);
         }
     };
 
@@ -1511,23 +1590,7 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
 
         // Keep generated dummy-account results consistent with the table.
         if (!user?.isAdmin && currentStudentData?.isDummy) {
-            const id = String(item.id || '');
-            const first = id.charCodeAt(0) || 0;
-            const last = id.charCodeAt(id.length - 1) || 0;
-            const percentage = (first + last) % 41 + 60;
-
-            return {
-                total: (percentage / 100) * fullMark,
-                fullMark,
-                percentage,
-                percentile: Math.max(
-                    0,
-                    Math.min(
-                        100,
-                        percentage + ((id.charCodeAt(1) || 0) % 20) - 10
-                    )
-                )
-            };
+            return getGeneratedStats(item);
         }
 
         if (!item.marks) return emptyResult;
@@ -1579,20 +1642,12 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
             return emptyResult;
         }
 
-        let percentile = null;
-
-        if (allTotals.length > 0) {
-            const below = allTotals.filter(
-                mark => mark < total
-            ).length;
-
-            const equal = allTotals.filter(
-                mark => mark === total
-            ).length;
-
-            percentile =
-                ((below + 0.5 * equal) / allTotals.length) * 100;
-        }
+        const percentile = rankStudent({
+            item,
+            studentId: currentStudentId,
+            classStudentIds,
+            getTotal: id => getAssessmentStudentTotal(item, id)
+        });
 
         return {
             total,
@@ -1610,11 +1665,7 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
                 return false;
             }
 
-            if (
-                (item.name || '').toLowerCase().includes('corr')
-            ) {
-                return false;
-            }
+            if (isCorrection(item)) return false;
 
             // Administrators retain their class-average graph.
             if (user?.isAdmin) return true;
@@ -1686,171 +1737,161 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
             };
         }).filter(point =>
             excludeNoMarks
-                ? point.percentage !== null
+                ? point[graphMetric] !== null
                 : true
         );
     }, [
         items,
         linkableDocs,
         graphCategories,
+        graphMetric,
         excludeNoMarks,
         currentStudentId,
         currentStudentData,
+        classStudentIds,
         user?.isAdmin,
         studentMap
     ]);
 
+    // Students never receive hints about undisclosed marks.
+    const disclosedItems = React.useMemo(() => (
+        user?.isAdmin
+            ? items
+            : items.filter(item =>
+                getDashboardItemAccess(item, linkableDocs, false)
+                    .isEffectivelyDisclosed
+            )
+    ), [items, linkableDocs, user?.isAdmin]);
+
+    const isDummyStudent =
+        !user?.isAdmin && currentStudentData?.isDummy === true;
+
     const topicStats = React.useMemo(() => {
-        if (!user?.isAdmin && !currentStudentId && !currentStudentData?.isDummy) return [];
+        if (!user?.isAdmin && !currentStudentId) return [];
 
-        const topicGroups = {
-            "China": ["China Diplomacy", "China Modernisation (First half)", "China Modernisation (Second half)", "Communist Revolution"],
-            "Hong Kong": ["HK Economic Development", "HK Political Development", "HK Relationship with China", "HK Roles in Asia-Pacific Rim", "HK Social and Cultural Development"],
-            "Japan": ["Japan Diplomacy", "Japan Economy", "Japan Militarism", "Japan Modernisation"],
-            "First World War": ["First World War"],
-            "Second World War": ["Second World War"],
-            "Cold War": ["Cold War Development", "End of Cold War"],
-            "International Cooperation": ["International Political and Social Cooperation", "International Economic Cooperation"],
-            "Others": ["Elective", "General"]
-        };
-
-        let stats = {
-            "Paper 1 (DBQ)": { totalPercent: 0, count: 0 },
-            "Paper 2 (Essay)": { totalPercent: 0, count: 0 }
-        };
-        Object.keys(topicGroups).forEach(g => stats[g] = { totalPercent: 0, count: 0 });
-
-        const getDocGroups = (docId) => {
-            if (!docId) return [];
-            const parts = docId.split('_');
-            const baseId = parts[0];
-            const childId = parts[1];
-
-            const doc = archives.find(a => a.id === baseId);
-            if (!doc) return [];
-
-            let tagsAndTopics = [];
-            const extractTags = (obj) => {
-                if (!obj) return;
-                if (obj.topic) tagsAndTopics.push(...(Array.isArray(obj.topic) ? obj.topic : [obj.topic]));
-                if (obj.tags) tagsAndTopics.push(...(Array.isArray(obj.tags) ? obj.tags : [obj.tags]));
-            };
-
-            extractTags(doc);
-
-            if (childId && doc.subQuestions) {
-                const child = doc.subQuestions.find(sq => sq.id.toString() === childId);
-                extractTags(child);
-            } else if (!childId && doc.subQuestions) {
-                doc.subQuestions.forEach(sq => extractTags(sq));
-            }
-
-            let matchedGroups = new Set();
-
-            // 1. Check Topics (Case-Insensitive & Trimmed for safety)
-            for (let t of tagsAndTopics) {
-                if (!t) continue;
-                const tLower = t.toLowerCase().trim();
-                for (let [group, tags] of Object.entries(topicGroups)) {
-                    if (tags.some(tag => tag.toLowerCase().trim() === tLower)) {
-                        matchedGroups.add(group);
-                    }
-                }
-            }
-
-            // 2. Check Paper 1 / Paper 2 explicitly by tags, title, or keywords (DBQ/Essay)
-            const p = doc.paperType ? doc.paperType.toString().toLowerCase() : ''; // <-- FIXED: Changed doc.paper to doc.paperType
-            const tTitle = doc.title ? doc.title.toLowerCase() : '';
-
-            const isPaper1 = p.includes('1') || tTitle.includes('paper 1') || tTitle.includes('dbq') ||
-                tagsAndTopics.some(t => t && (t.toLowerCase().includes('paper 1') || t.toLowerCase().includes('dbq')));
-
-            const isPaper2 = p.includes('2') || tTitle.includes('paper 2') || tTitle.includes('essay') ||
-                tagsAndTopics.some(t => t && (t.toLowerCase().includes('paper 2') || t.toLowerCase().includes('essay')));
-
-            if (isPaper1) {
-                matchedGroups.add("Paper 1 (DBQ)");
-            }
-            if (isPaper2) {
-                matchedGroups.add("Paper 2 (Essay)");
-            }
-
-            return Array.from(matchedGroups);
-        };
-
-        items.forEach(item => {
-            if (!(item.name || '').toLowerCase().includes('corr')) {
-                if (!item.marks) return;
-
-                const getPercent = (secId, isSub, fullMark) => {
-                    if (user?.isAdmin) {
-                        const allTotals = Object.keys(item.marks).filter(k =>
-                            !k.includes('_') &&
-                            Object.prototype.hasOwnProperty.call(studentMap, k)
-                        ).map(k => {
-                            const m = parseFloat(isSub ? item.marks[k]?.[secId] : (secId ? item.marks[k]?.[secId] : item.marks[k]));
-                            return isNaN(m) ? null : m;
-                        }).filter(v => v !== null);
-                        if (allTotals.length === 0 || fullMark <= 0) return null;
-                        return ((allTotals.reduce((a, b) => a + b, 0) / allTotals.length) / fullMark) * 100;
-                    } else {
-                        if (currentStudentData?.isDummy) return (item.id.charCodeAt(0) % 41) + 60;
-                        const m = parseFloat(isSub ? item.marks[currentStudentId]?.[secId] : (secId ? item.marks[currentStudentId]?.[secId] : item.marks[currentStudentId]));
-                        return (!isNaN(m) && fullMark > 0) ? (m / fullMark) * 100 : null;
-                    }
-                };
-
-                if (item.sectionsConfig) {
-                    item.sectionsConfig.forEach(sec => {
-                        const groups = getDocGroups(sec.linkedDocId);
-                        if (groups.length > 0) {
-                            let secPercent = null;
-                            if (sec.hasSubSections) {
-                                // Simplified average for subsections
-                                secPercent = getPercent(sec.subSections[0].id, true, sec.fullMark);
-                            } else {
-                                secPercent = getPercent(sec.id, true, sec.fullMark);
-                            }
-
-                            if (!excludeNoMarks || (secPercent !== null && secPercent > 0)) {
-                                groups.forEach(g => {
-                                    stats[g].totalPercent += (secPercent || 0);
-                                    stats[g].count += 1;
-                                });
-                            }
-                        }
-                    });
-                } else {
-                    const groups = getDocGroups(item.linkedDocId);
-                    if (groups.length > 0) {
-                        const percent = getPercent(null, false, item.fullMark || 100);
-                        if (!excludeNoMarks || (percent !== null && percent > 0)) {
-                            groups.forEach(g => {
-                                stats[g].totalPercent += (percent || 0);
-                                stats[g].count += 1;
-                            });
-                        }
-                    }
-                }
-            }
+        return buildTopicPerformance({
+            items: disclosedItems,
+            archives,
+            studentId: user?.isAdmin ? null : currentStudentId,
+            classStudentIds,
+            getGeneratedValue: isDummyStudent
+                ? item => getGeneratedStats(item).percentile
+                : null
         });
+    }, [
+        disclosedItems,
+        archives,
+        currentStudentId,
+        classStudentIds,
+        isDummyStudent,
+        user?.isAdmin
+    ]);
 
-        return Object.entries(stats)
-            .filter(([_, data]) => data.count > 0)
-            .map(([group, data]) => ({
-                topic: group,
-                average: data.totalPercent / data.count
-            }))
-            .sort((a, b) => {
-                // Pin Paper 1 and Paper 2 to the top of the table
-                const aIsPaper = a.topic.includes('Paper');
-                const bIsPaper = b.topic.includes('Paper');
-                if (aIsPaper && !bIsPaper) return -1;
-                if (!aIsPaper && bIsPaper) return 1;
-                // Otherwise sort by highest average score
-                return b.average - a.average;
+    const classHasMarks = item =>
+        getMarkedStudentIds(item, classStudentIds)
+            .some(id => hasAnyMark(item, id));
+
+    const itemHasMark = item => {
+        if (user?.isAdmin) return classHasMarks(item);
+        if (isDummyStudent) return true;
+        return Boolean(currentStudentId) && hasAnyMark(item, currentStudentId);
+    };
+
+    const isNotHandedIn = item =>
+        !user?.isAdmin &&
+        Boolean(currentStudentId) &&
+        !isCorrection(item) &&
+        !itemHasMark(item) &&
+        classHasMarks(item);
+
+    const summaryCards = (() => {
+        const average = values => values.length
+            ? values.reduce((sum, value) => sum + value, 0) / values.length
+            : null;
+
+        const results = disclosedItems
+            .filter(item => !isCorrection(item))
+            .map(item => ({ item, ...calculateItemStats(item) }))
+            .filter(result => result.percentage !== null);
+
+        const latest = [...results].sort((a, b) =>
+            (Date.parse(b.item.date || '') || 0) -
+            (Date.parse(a.item.date || '') || 0)
+        )[0];
+
+        const averageScore = average(results.map(result => result.percentage));
+        const averagePercentile = average(
+            results
+                .map(result => result.percentile)
+                .filter(value => value !== null)
+        );
+
+        const topics = topicStats.filter(stat => !isPaperGroup(stat.topic));
+        const works = items.filter(item => !isCorrection(item));
+        const openWork = filter => () => {
+            setWorkFilter(filter);
+            setWorkSearch('');
+            setActiveTab('work');
+        };
+
+        const cards = [
+            {
+                label: user?.isAdmin ? t('Latest class average') : t('Latest result'),
+                value: latest
+                    ? `${formatAssessmentMark(latest.total)} / ${formatAssessmentMark(latest.fullMark)}`
+                    : '—',
+                detail: latest?.item.name
+            },
+            {
+                label: user?.isAdmin ? t('Class average') : t('Your average'),
+                value: averageScore !== null ? `${averageScore.toFixed(1)}%` : '—',
+                detail: `${t('Works counted')}: ${results.length}`
+            },
+            {
+                label: t('Strongest and weakest topics'),
+                value: topics.length ? t(topics[0].topic) : '—',
+                detail: topics.length > 1
+                    ? `${t('Weakest')}: ${t(topics[topics.length - 1].topic)}`
+                    : '',
+                onClick: () => setActiveTab('topics')
+            }
+        ];
+
+        if (user?.isAdmin) {
+            cards.splice(2, 0, {
+                label: t('Students in class'),
+                value: classStudentIds?.length ?? '—'
             });
-    }, [items, archives, currentStudentId, currentStudentData, excludeNoMarks, user?.isAdmin, studentMap]);
+            cards.push({
+                label: t('Works without marks'),
+                value: works.filter(item => !itemHasMark(item)).length,
+                detail: t('See work list'),
+                onClick: openWork('none')
+            });
+        } else {
+            cards.splice(2, 0, {
+                label: t('Average percentile'),
+                value: averagePercentile !== null
+                    ? averagePercentile.toFixed(0)
+                    : '—',
+                detail: classStudentIds
+                    ? t('Compared with your class')
+                    : t('Compared with everyone who took the work')
+            });
+            cards.push({
+                label: t('Not handed in / absent'),
+                value: works.filter(isNotHandedIn).length,
+                detail: t('See work list'),
+                onClick: openWork('none')
+            });
+        }
+
+        return cards;
+    })();
+
+    const comparisonText = classStudentIds
+        ? t('Percentile compares you with your own class. 50 is the class middle; 70 means you did better than about 70% of the class.')
+        : t('Percentile compares you with everyone who took the same work. 50 is the middle; 70 means you did better than about 70% of them.');
 
     // NEW: Calculate Student Percentiles for Admin
     const studentPercentileStats = React.useMemo(() => {
@@ -2185,9 +2226,29 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
         user?.isAdmin,
         currentStudentId,
         currentStudentData,
+        classStudentIds,
         studentMap
     ]);
     // --- END GRAPH LOGIC ---
+
+    const workKeyword = workSearch.trim().toLowerCase();
+    const isWorkFiltered = Boolean(workKeyword) || workFilter !== 'all';
+
+    const isWorkVisible = item => {
+        if (workFilter === 'marked' && !itemHasMark(item)) return false;
+        if (workFilter === 'none' && itemHasMark(item)) return false;
+
+        return !workKeyword ||
+            [item.name, item.term, item.category, t(item.category), formatDisplayDate(item.date)]
+                .some(value =>
+                    String(value || '').toLowerCase().includes(workKeyword)
+                );
+    };
+
+    const visibleItems = isWorkFiltered ? items.filter(isWorkVisible) : items;
+
+    // A filtered list must never be saved as the class order.
+    const canDrag = isEditing && !isWorkFiltered;
 
     // --- RECOMMENDATION LOGIC ---
     const generateRecommendations = (recommendationArchives = archives) => {
@@ -2486,6 +2547,28 @@ const [pdfFileName, setPdfFileName] = useState('Assessment_Content.pdf');
         }
 
         setRecommendedQuestions(finalRecs.slice(0, 20));
+    };
+    const handleRecommend = async () => {
+        const requestIdentity = activeDashboardRef.current;
+
+        setCatalogueLoading(true);
+
+        try {
+            const catalogue = await getCatalogue();
+
+            if (activeDashboardRef.current !== requestIdentity) return;
+
+            generateRecommendations(catalogue);
+            setShowRecommendations(true);
+        } catch (error) {
+            console.error('Error generating recommendations:', error);
+
+            if (activeDashboardRef.current === requestIdentity) {
+                alert('Could not load recommendations. Please try again.');
+            }
+        } finally {
+            setCatalogueLoading(false);
+        }
     };
     // --- END RECOMMENDATION LOGIC ---
 
@@ -3516,8 +3599,6 @@ const filteredItems = sourceItems.filter(item => {
     }
 
     // ===== NEW: shared pieces used by both work-list views =====
-    const dateColumnCount = isEditing ? 9 : 7;
-
     const getSmallWording = item => {
         if (!['Assignments', 'Quizzes'].includes(item.category)) return null;
 
@@ -3602,23 +3683,23 @@ const filteredItems = sourceItems.filter(item => {
 
                     if (finalTotal !== null) {
                         studentMark = (
-                            <div className="flex flex-col items-center justify-center text-[10px] md:text-sm leading-tight">
-                                <span className="font-bold text-blue-700 text-[11px] md:text-base mb-0.5 md:mb-0">
+                            <div className="flex flex-col items-center justify-center text-sm leading-tight">
+                                <span className="font-bold text-blue-700 text-base">
                                     {formatAssessmentMark(finalTotal)}
                                     {' / '}
                                     {formatAssessmentMark(getAssessmentFullMark(item))}
                                 </span>
 
-                                <div className="flex flex-col text-[8px] md:text-xs text-slate-500 font-normal mt-0.5 md:mt-1 gap-0.5">
+                                <div className="flex flex-col text-xs text-slate-500 font-normal mt-1 gap-0.5">
                                     {breakdown.map((text, partIndex) => (
-                                        <span key={partIndex} className="whitespace-nowrap">
+                                        <span key={partIndex} className="md:whitespace-nowrap">
                                             {text}
                                         </span>
                                     ))}
                                 </div>
 
                                 {deduction > 0 && (
-                                    <span className="text-[8px] md:text-xs text-red-500 mt-0.5">
+                                    <span className="text-xs text-red-500 mt-0.5">
                                         - {formatAssessmentMark(deduction)} {t("(Deduction)")}
                                     </span>
                                 )}
@@ -3635,249 +3716,289 @@ const filteredItems = sourceItems.filter(item => {
 
         if (React.isValidElement(studentMark)) return studentMark;
 
-        return studentMark !== '-'
-            ? `${studentMark} / ${formatAssessmentMark(getAssessmentFullMark(item))}`
-            : '-';
+        if (studentMark !== '-') {
+            return `${studentMark} / ${formatAssessmentMark(getAssessmentFullMark(item))}`;
+        }
+
+        if (user?.isAdmin || !currentStudentId || isCorrection(item)) return '-';
+
+        return isNotHandedIn(item)
+            ? <span className="text-xs font-bold text-rose-700">{t('Not handed in / absent')}</span>
+            : <span className="text-xs font-medium text-slate-500">{t('Not marked yet')}</span>;
     };
 
-    const renderProgressButtons = (docId, large) => {
-        const box = large ? 'md:w-7 md:h-7' : 'md:w-6 md:h-6';
-        const icon = large ? 'md:w-3.5 md:h-3.5' : 'md:w-3 md:h-3';
+    const renderProgressButtons = docId => {
         const isStarred = starredItems.includes(docId);
         const isDone = doneItems.includes(docId);
+        const base = 'inline-flex h-7 w-7 items-center justify-center rounded border transition-colors';
+        const idle = 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50';
 
         return (
-            <div className="flex gap-0.5">
+            <div className="flex gap-1">
                 <button
                     type="button"
                     onClick={() => toggleStar(docId)}
-                    className={`inline-flex items-center justify-center w-4 h-4 ${box} rounded border transition-colors ${isStarred ? 'bg-yellow-100 border-yellow-300 text-yellow-600' : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50'}`}
+                    aria-pressed={isStarred}
+                    aria-label={t("Star / To-Do Later")}
+                    className={`${base} ${isStarred ? 'bg-yellow-100 border-yellow-300 text-yellow-600' : idle}`}
                     title={t("Star / To-Do Later")}
                 >
-                    <Star size={8} className={`${icon} ${isStarred ? 'fill-current' : ''}`} />
+                    <Star size={14} className={isStarred ? 'fill-current' : ''} />
                 </button>
                 <button
                     type="button"
                     onClick={() => toggleMarkAsDone(docId)}
-                    className={`inline-flex items-center justify-center w-4 h-4 ${box} rounded border transition-colors ${isDone ? 'bg-green-100 border-green-300 text-green-700' : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50'}`}
+                    aria-pressed={isDone}
+                    aria-label={t("Mark as Done")}
+                    className={`${base} ${isDone ? 'bg-green-100 border-green-300 text-green-700' : idle}`}
                     title={isDone ? t("Done") : t("Mark as Done")}
                 >
-                    <Check size={8} className={`${icon} ${isDone ? 'opacity-100' : 'opacity-30'}`} />
+                    <Check size={14} className={isDone ? '' : 'opacity-40'} />
                 </button>
             </div>
         );
     };
 
-    // Same document-link and comment rules as before.
-    const renderQuestionSet = (item, access) => {
-        const { linkedDoc, hasLinkedDoc, isEffectivelyDisclosed } = access;
+    const renderDocumentLink = (document, label) => {
         const archiveLang = language.startsWith('zh') ? 'zh' : 'en';
 
         return (
-            <div className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-3">
-                {!isEffectivelyDisclosed && !user?.isAdmin && !hasLinkedDoc ? (
-                    <span className="text-[8px] md:text-xs text-slate-400 italic">{t("Available after disclosure")}</span>
-                ) : item.sectionsConfig && item.sectionsConfig.some(sec => sec.linkedDocId) ? (
-                    <div className="flex flex-col gap-1 md:gap-2 items-center">
-                        {item.sectionsConfig.filter(sec => sec.linkedDocId).map(sec => {
-                            const lDoc = linkableDocs.find(a => a.id === sec.linkedDocId);
+            <div key={`${document.id}-${label}`} className="flex flex-wrap items-center justify-center gap-2">
+                <a
+                    href={`/?search=${encodeURIComponent(document.title)}&viewId=${encodeURIComponent(document.id)}&archiveLang=${archiveLang}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded border border-blue-100 bg-blue-50 px-2 py-1 text-sm font-medium text-blue-600 shadow-sm hover:text-blue-800"
+                >
+                    <FileText size={14} className="shrink-0" /> {label}
+                </a>
+                {!user?.isAdmin && renderProgressButtons(document.id)}
+            </div>
+        );
+    };
 
-                            return lDoc ? (
-                                <div key={sec.id} className="flex items-center gap-0.5 md:gap-2 flex-wrap justify-center">
-                                    <a href={`/?search=${encodeURIComponent(lDoc.title)}&viewId=${encodeURIComponent(lDoc.id)}&archiveLang=${archiveLang}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[8px] md:text-xs text-blue-600 hover:text-blue-800 font-medium bg-blue-50 px-1 py-0.5 md:px-2 md:py-1 rounded border border-blue-100 shadow-sm">
-                                        <FileText size={8} className="md:w-3 md:h-3" /> {sec.name}
-                                    </a>
-                                    {!user?.isAdmin && renderProgressButtons(lDoc.id, false)}
-                                </div>
-                            ) : null;
-                        })}
-                    </div>
-                ) : linkedDoc ? (
-                    <div className="flex items-center gap-0.5 md:gap-2 flex-wrap justify-center">
-                        <a href={`/?search=${encodeURIComponent(linkedDoc.title)}&viewId=${encodeURIComponent(linkedDoc.id)}&archiveLang=${archiveLang}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[8px] md:text-sm text-blue-600 hover:text-blue-800 font-medium bg-blue-50 px-1 py-0.5 md:px-2 md:py-1 rounded border border-blue-100 shadow-sm">
-                            <FileText size={8} className="md:w-3.5 md:h-3.5" /> {t("View")}
-                        </a>
-                        {!user?.isAdmin && renderProgressButtons(linkedDoc.id, true)}
-                    </div>
-                ) : (
-                    <span className="text-[8px] md:text-xs text-slate-400 italic">{t("No file attached")}</span>
+    const renderDocuments = (item, access) => {
+        const { linkedDoc, hasLinkedDoc, isEffectivelyDisclosed } = access;
+
+        if (!isEffectivelyDisclosed && !user?.isAdmin && !hasLinkedDoc) {
+            return (
+                <span className="text-xs text-slate-500 italic">
+                    {t("Available after disclosure")}
+                </span>
+            );
+        }
+
+        const sections = (item.sectionsConfig || [])
+            .filter(section => section.linkedDocId);
+
+        if (sections.length) {
+            return (
+                <div className="flex flex-col items-start gap-2 md:items-center">
+                    {sections.map(section => {
+                        const document = linkableDocs.find(
+                            entry => entry.id === section.linkedDocId
+                        );
+
+                        return document
+                            ? renderDocumentLink(document, section.name)
+                            : null;
+                    })}
+                </div>
+            );
+        }
+
+        return linkedDoc
+            ? renderDocumentLink(linkedDoc, t("View"))
+            : (
+                <span className="text-xs text-slate-500 italic">
+                    {t("No file attached")}
+                </span>
+            );
+    };
+
+    // Same document-link and comment rules as before.
+    const getTeacherComment = (item, access) =>
+        !user?.isAdmin &&
+        currentStudentId &&
+        access.isEffectivelyDisclosed &&
+        item.marks?.[`${currentStudentId}_comment`];
+
+    const renderOpenComment = (item, access) => {
+        const comment = getTeacherComment(item, access);
+        if (!comment || selectedCommentId !== item.id) return null;
+
+        return (
+            <div className="mt-2 w-full rounded-lg border border-amber-200 bg-amber-50 p-3 text-left text-sm font-normal text-slate-700">
+                <div className="mb-1 font-bold text-slate-800">{t("Teacher's Comment")}</div>
+                <div className="whitespace-pre-wrap leading-relaxed">{comment}</div>
+            </div>
+        );
+    };
+
+    const renderQuestionSet = (item, access, inCard = false) => {
+        const isOpen = selectedCommentId === item.id;
+
+        return (
+            <div className={`flex flex-wrap items-center gap-2 ${inCard ? '' : 'justify-center'}`}>
+                {renderDocuments(item, access)}
+
+                {getTeacherComment(item, access) && (
+                    <button
+                        type="button"
+                        onClick={() => setSelectedCommentId(isOpen ? null : item.id)}
+                        aria-expanded={isOpen}
+                        title={t("Click to view teacher's comment")}
+                        className="inline-flex min-h-7 items-center justify-center rounded-lg bg-amber-100 px-2 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-200"
+                    >
+                        {t("Teacher's Comment")}
+                    </button>
                 )}
 
-                {!user?.isAdmin && currentStudentId && item.marks?.[`${currentStudentId}_comment`] && isEffectivelyDisclosed && (
-                    <div className="relative group inline-block mt-1 md:mt-0">
-                        <button
-                            type="button"
-                            onClick={() => setSelectedCommentId(selectedCommentId === item.id ? null : item.id)}
-                            className="inline-flex items-center justify-center w-4 h-4 md:w-6 md:h-6 bg-amber-100 text-amber-700 rounded-full font-bold hover:bg-amber-200 transition-colors cursor-pointer text-[8px] md:text-sm"
-                        >
-                            !
-                        </button>
-
-                        {selectedCommentId !== item.id && (
-                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 md:mb-3 hidden group-hover:block w-max max-w-[200px] md:max-w-xs bg-slate-800 text-white text-[10px] md:text-sm font-medium px-2 py-1 md:px-3 md:py-2 rounded shadow-lg z-10 pointer-events-none">
-                                {t("Click to view teacher's comment")}
-                                <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800"></div>
-                            </div>
-                        )}
-
-                        {selectedCommentId === item.id && (
-                            <div className="absolute top-1/2 -translate-y-1/2 right-full mr-2 md:left-full md:mr-0 md:ml-4 w-48 md:w-64 bg-white rounded-xl shadow-[0_0_20px_rgba(0,0,0,0.1)] border border-slate-200 p-3 md:p-4 z-40 text-left cursor-default">
-                                <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); setSelectedCommentId(null); }}
-                                    className="absolute top-2 right-2 md:top-3 md:right-3 text-slate-400 hover:text-slate-600 transition-colors"
-                                >
-                                    <X size={14} className="md:w-4 md:h-4" />
-                                </button>
-                                <h3 className="text-xs md:text-sm font-bold text-slate-800 mb-1.5 md:mb-2 flex items-center gap-1 md:gap-1.5">
-                                    <FileText size={14} className="text-amber-500 md:w-4 md:h-4" />
-                                    {t("Teacher's Comment")}
-                                </h3>
-                                <div className="bg-amber-50/50 border border-amber-100 rounded-lg p-2 md:p-3 text-slate-700 text-[10px] md:text-sm whitespace-pre-wrap leading-relaxed">
-                                    {item.marks[`${currentStudentId}_comment`]}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                )}
+                {inCard && renderOpenComment(item, access)}
             </div>
         );
     };
 
     const renderEditButtons = item => (
-        <div className="flex justify-center gap-1 md:gap-2">
-            <button type="button" onClick={() => openAddModal(item)} className="text-slate-400 hover:text-blue-600"><Edit size={12} className="md:w-4 md:h-4" /></button>
-            <button type="button" onClick={() => handleDelete(item.id)} className="text-slate-400 hover:text-red-600"><Trash2 size={12} className="md:w-4 md:h-4" /></button>
+        <div className="flex justify-center gap-2">
+            <button type="button" aria-label={t("Edit Item")} onClick={() => openAddModal(item)} className="inline-flex items-center justify-center p-1 text-slate-400 hover:text-blue-600"><Edit size={16} /></button>
+            <button type="button" aria-label={t("Delete")} onClick={() => handleDelete(item.id)} className="inline-flex items-center justify-center p-1 text-slate-400 hover:text-red-600"><Trash2 size={16} /></button>
         </div>
+    );
+
+    const renderWorkName = item => {
+        const smallWording = getSmallWording(item);
+
+        return (
+            <>
+                <div className="leading-tight">{item.name}</div>
+                {smallWording && (
+                    <div className="mt-1 line-clamp-2 text-xs font-normal italic text-slate-500">
+                        {smallWording}
+                    </div>
+                )}
+            </>
+        );
+    };
+
+    const renderWorkCard = item => {
+        const access = getDashboardItemAccess(item, linkableDocs, user?.isAdmin);
+        const style = getCategoryStyle(item.category);
+
+        return (
+            <li key={item.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                            <span className={`rounded-md px-2 py-0.5 font-bold ${style.badge}`}>
+                                {t(item.category)}
+                            </span>
+                            {formatDisplayDate(item.date)}
+                        </div>
+                        <div className="font-bold text-slate-800">{renderWorkName(item)}</div>
+                    </div>
+                    <div className="max-w-[45%] shrink-0 text-center text-base font-bold text-blue-700">
+                        {getStudentMarkContent(item, access)}
+                    </div>
+                </div>
+
+                <div className="mt-3 flex items-start justify-between gap-2 border-t border-slate-100 pt-3">
+                    <div className="min-w-0 flex-1">{renderQuestionSet(item, access, true)}</div>
+                    {isEditing && renderEditButtons(item)}
+                </div>
+            </li>
+        );
+    };
+
+    const countTermFrom = index => {
+        let count = 1;
+
+        while (
+            index + count < visibleItems.length &&
+            visibleItems[index + count].term === visibleItems[index].term
+        ) count++;
+
+        return count;
+    };
+
+    const startsTerm = index =>
+        index === 0 || visibleItems[index - 1].term !== visibleItems[index].term;
+
+    // Numbers stay the same when the list is searched or filtered.
+    const workNumbers = new Map(
+        items.map((item, index) => [item.id, items.length - index])
     );
 
     // "By date" row: the original list, with clear term separators.
     const renderDateRow = (item, index) => {
         const access = getDashboardItemAccess(item, linkableDocs, user?.isAdmin);
-        const smallWording = getSmallWording(item);
         const style = getCategoryStyle(item.category);
-
-        let showTerm = false;
-        let rowSpan = 1;
-
-        if (index === 0 || items[index - 1].term !== item.term) {
-            showTerm = true;
-
-            for (let i = index + 1; i < items.length; i++) {
-                if (items[i].term === item.term) rowSpan++;
-                else break;
-            }
-        }
-
-        const startsNewTerm = showTerm && index > 0;
+        const showTerm = startsTerm(index);
+        const rowSpan = showTerm ? countTermFrom(index) : 1;
 
         return (
-            <React.Fragment key={item.id}>
-                {showTerm && (
-                    <tr className="md:hidden">
-                        <td
-                            colSpan={dateColumnCount}
-                            className="bg-slate-700 px-2 py-1.5 text-[11px] font-bold text-white"
-                        >
-                            {item.term || t('Unassigned')} · {rowSpan} {t('items')}
-                        </td>
-                    </tr>
+            <tr
+                key={item.id}
+                className={`hover:bg-slate-50 ${draggedIndex === index ? 'opacity-50 bg-blue-50' : ''}`}
+                style={showTerm && index > 0 ? { borderTop: '3px solid #64748b' } : undefined}
+                draggable={canDrag}
+                onDragStart={canDrag ? () => handleDragStart(index) : undefined}
+                onDragOver={canDrag ? event => handleDragOver(event, index) : undefined}
+                onDragEnd={canDrag ? handleDrop : undefined}
+            >
+                {isEditing && (
+                    <td className={`p-3 text-center align-middle ${canDrag ? 'cursor-move text-slate-400 hover:text-slate-600' : 'text-slate-200'}`}>
+                        <GripHorizontal size={16} className="mx-auto" />
+                    </td>
                 )}
 
-                <tr
-                    className={`hover:bg-slate-50 ${draggedIndex === index ? 'opacity-50 bg-blue-50' : ''}`}
-                    style={startsNewTerm ? { borderTop: '3px solid #64748b' } : undefined}
-                    draggable={isEditing}
-                    onDragStart={isEditing ? () => handleDragStart(index) : undefined}
-                    onDragOver={isEditing ? (e) => handleDragOver(e, index) : undefined}
-                    onDragEnd={isEditing ? handleDrop : undefined}
-                >
-                    {isEditing && (
-                        <td className="p-1 md:p-4 text-center cursor-move text-slate-400 hover:text-slate-600 align-middle">
-                            <GripHorizontal size={14} className="mx-auto md:w-4 md:h-4" />
-                        </td>
-                    )}
-
-                    {/* Mobile Combined Column */}
-                    <td className="p-1 md:hidden align-top text-center border-r border-slate-100">
-                        <div className="text-[9px] font-bold text-slate-700 leading-tight">{formatDisplayDate(item.date)}</div>
-                        <div className="text-[8px] text-slate-500 mt-0.5">#{items.length - index}</div>
-                        <div className={`mt-1 inline-block px-1 py-[2px] ${style.badge} text-[8px] font-bold rounded tracking-tighter`}>
-                            {t(item.category)}
+                {showTerm && (
+                    <td rowSpan={rowSpan} className="border-r-2 border-slate-300 bg-slate-100 p-3 text-center align-middle">
+                        <div className="font-bold text-slate-800">{item.term || t('Unassigned')}</div>
+                        <div className="mt-1 text-xs font-medium text-slate-500">{rowSpan} {t('items')}</div>
+                    </td>
+                )}
+                <td className="p-3 text-center font-medium text-slate-500">{workNumbers.get(item.id)}</td>
+                <td className="p-3">
+                    <span className={`rounded-md px-2 py-1 text-xs font-bold ${style.badge}`}>
+                        {t(item.category)}
+                    </span>
+                </td>
+                <td className="p-3 font-medium text-slate-800">
+                    {renderWorkName(item)}
+                    {item.date && (
+                        <div className="mt-1 text-xs font-normal text-slate-500">
+                            {formatDisplayDate(item.date)}
                         </div>
-                    </td>
-
-                    {/* PC Separate Columns */}
-                    {showTerm && (
-                        <td rowSpan={rowSpan} className="hidden md:table-cell p-4 text-center align-middle bg-slate-100 border-r-2 border-slate-300">
-                            <div className="font-bold text-slate-800">{item.term || t('Unassigned')}</div>
-                            <div className="mt-1 text-xs font-medium text-slate-500">{rowSpan} {t('items')}</div>
-                        </td>
                     )}
-                    <td className="hidden md:table-cell p-4 text-center font-medium text-slate-500">{items.length - index}</td>
-                    <td className="hidden md:table-cell p-4">
-                        <span className={`px-2 py-1 ${style.badge} text-xs font-bold rounded-md`}>
-                            {t(item.category)}
-                        </span>
-                    </td>
-
-                    <td className="p-1.5 md:p-4 font-medium text-slate-800 text-[11px] md:text-base align-top md:align-middle">
-                        <div className="leading-tight">{item.name}</div>
-                        {item.date && (
-                            <div className="hidden md:block text-xs text-slate-500 mt-0.5 font-normal">
-                                {formatDisplayDate(item.date)}
-                            </div>
-                        )}
-                        {smallWording && (
-                            <div className="text-[9px] md:text-xs text-slate-400 mt-1 line-clamp-2 italic font-normal">
-                                {smallWording}
-                            </div>
-                        )}
-                    </td>
-                    <td className="p-1 md:p-4 text-center font-bold text-blue-700 text-[9px] md:text-base align-top md:align-middle">
-                        {getStudentMarkContent(item, access)}
-                    </td>
-                    <td className="p-1 md:p-4 text-center align-top md:align-middle">
-                        {renderQuestionSet(item, access)}
-                    </td>
-                    {isEditing && (
-                        <td className="p-1 md:p-4 text-center align-middle">
-                            {renderEditButtons(item)}
-                        </td>
-                    )}
-                </tr>
-            </React.Fragment>
+                    {renderOpenComment(item, access)}
+                </td>
+                <td className="p-3 text-center font-bold text-blue-700">
+                    {getStudentMarkContent(item, access)}
+                </td>
+                <td className="p-3 text-center">{renderQuestionSet(item, access)}</td>
+                {isEditing && <td className="p-3 text-center">{renderEditButtons(item)}</td>}
+            </tr>
         );
     };
 
     // "By category" row.
     const renderCategoryRow = (item, number) => {
         const access = getDashboardItemAccess(item, linkableDocs, user?.isAdmin);
-        const smallWording = getSmallWording(item);
 
         return (
-            <tr key={item.id} className="hover:bg-slate-50 align-top md:align-middle">
-                <td className="p-2 md:p-3 text-center text-xs md:text-sm font-bold text-slate-500">{number}</td>
-                <td className="p-2 md:p-3 text-xs md:text-sm text-slate-600 whitespace-nowrap">{formatDisplayDate(item.date) || '—'}</td>
-                <td className="p-2 md:p-3 text-xs md:text-base font-medium text-slate-800">
-                    <div className="leading-tight">{item.name}</div>
-                    {smallWording && (
-                        <div className="text-[10px] md:text-xs text-slate-400 mt-1 line-clamp-2 italic font-normal">
-                            {smallWording}
-                        </div>
-                    )}
+            <tr key={item.id} className="align-middle hover:bg-slate-50">
+                <td className="p-3 text-center text-sm font-bold text-slate-500">{number}</td>
+                <td className="p-3 text-sm text-slate-600 whitespace-nowrap">{formatDisplayDate(item.date) || '—'}</td>
+                <td className="p-3 font-medium text-slate-800">
+                    {renderWorkName(item)}
+                    {renderOpenComment(item, access)}
                 </td>
-                <td className="p-2 md:p-3 text-center font-bold text-blue-700 text-xs md:text-base">
+                <td className="p-3 text-center font-bold text-blue-700">
                     {getStudentMarkContent(item, access)}
                 </td>
-                <td className="p-2 md:p-3 text-center">
-                    {renderQuestionSet(item, access)}
-                </td>
-                {isEditing && (
-                    <td className="p-2 md:p-3 text-center">
-                        {renderEditButtons(item)}
-                    </td>
-                )}
+                <td className="p-3 text-center">{renderQuestionSet(item, access)}</td>
+                {isEditing && <td className="p-3 text-center">{renderEditButtons(item)}</td>}
             </tr>
         );
     };
@@ -3906,7 +4027,7 @@ const filteredItems = sourceItems.filter(item => {
     };
 
     return (
-        <div className="dashboard-page w-full min-w-0 max-w-6xl mx-auto p-3 md:p-6">
+        <div className="dashboard-page page-frame min-w-0 py-3 md:py-6">
             {catalogueLoading && (
                 <div
                     role="status"
@@ -3934,7 +4055,10 @@ const filteredItems = sourceItems.filter(item => {
                             Export BIS
                         </button>
                         <button
-                            onClick={() => setIsEditing(!isEditing)}
+                            onClick={() => {
+                                if (!isEditing) setActiveTab('work');
+                                setIsEditing(!isEditing);
+                            }}
                             className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${isEditing ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
                         >
                             {isEditing ? t('Done Editing') : t('Edit List')}
@@ -3948,9 +4072,8 @@ const filteredItems = sourceItems.filter(item => {
                 )}
             </div>
 
-            {/* Class/Group picker (NEW) */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-4 pb-2">
-                {classes.length > 0 && (
+            {classes.length > 0 && (
+                <div className="mb-4">
                     <ClassPicker
                         classes={classes}
                         selectedClass={selectedClass}
@@ -3959,349 +4082,63 @@ const filteredItems = sourceItems.filter(item => {
                         currentEmail={user?.email}
                         t={t}
                     />
-                )}
-
-                {!user?.isAdmin && (
-                    <div className="flex gap-2 w-full sm:w-auto">
-                        <button onClick={() => handleBulkMarkAsDone(true)} className="flex-1 sm:flex-none px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-lg text-xs font-bold hover:bg-green-100 transition-colors">
-                            {t("Mark All as Done")}
-                        </button>
-                        <button onClick={() => handleBulkMarkAsDone(false)} className="flex-1 sm:flex-none px-3 py-1.5 bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-xs font-bold hover:bg-slate-100 transition-colors">
-                            {t("Clear All")}
-                        </button>
-                    </div>
-                )}
-            </div>
-
-            {/* --- PERFORMANCE GRAPH --- */}
-            {items.length > 0 && (
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 w-full mb-6 p-4 md:p-6">
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <BarChart2 className="text-blue-600" />
-                            {t("Performance Overview")}
-                        </h2>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="flex flex-wrap items-center gap-3 bg-slate-50 px-3 py-1.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-700">
-                                {['Assignments', 'Quizzes', 'Uniform Test', 'Exam'].map(cat => (
-                                    <label key={cat} className="flex items-center gap-1.5 cursor-pointer hover:text-blue-600 transition-colors">
-                                        <input
-                                            type="checkbox"
-                                            checked={graphCategories.includes(cat)}
-                                            onChange={(e) => {
-                                                if (e.target.checked) setGraphCategories([...graphCategories, cat]);
-                                                else setGraphCategories(graphCategories.filter(c => c !== cat));
-                                            }}
-                                            className="cursor-pointer accent-blue-600 w-3.5 h-3.5"
-                                        />
-                                        {t(cat)}
-                                    </label>
-                                ))}
-                            </div>
-                            <label className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 cursor-pointer hover:text-blue-600 transition-colors">
-                                <input
-                                    type="checkbox"
-                                    checked={excludeNoMarks}
-                                    onChange={(e) => setExcludeNoMarks(e.target.checked)}
-                                    className="cursor-pointer accent-blue-600 w-3.5 h-3.5"
-                                />
-                                {t("Exclude missing marks")}
-                            </label>
-                            {!user?.isAdmin && (
-                                <select
-                                    value={graphMetric}
-                                    onChange={(e) => setGraphMetric(e.target.value)}
-                                    className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 outline-none focus:border-blue-500 cursor-pointer"
-                                >
-                                    <option value="percentage">{t("Percentage (%)")}</option>
-                                    <option value="percentile">{t("Percentile")}</option>
-                                </select>
-                            )}
-                            {user?.isAdmin && (
-                                <div className="px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg text-sm font-bold text-blue-700">
-                                    {t("Class Average (%)")}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                    <div className="w-full h-64 md:h-80">
-                        {graphData.length === 0 ? (
-                            <div className="w-full h-full flex items-center justify-center text-slate-500">
-                                {t("No data available for the selected categories.")}
-                            </div>
-                        ) : (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart
-                                    data={graphData}
-                                    margin={{
-                                        top: 5,
-                                        right: 20,
-                                        bottom: 15,
-                                        left: 0
-                                    }}
-                                >
-                                    <CartesianGrid
-                                        strokeDasharray="3 3"
-                                        vertical={false}
-                                        stroke="#e2e8f0"
-                                    />
-
-                                    <XAxis
-                                        dataKey="assessmentId"
-                                        type="category"
-                                        allowDuplicatedCategory={false}
-                                        tickFormatter={assessmentId => {
-                                            const point = graphData.find(
-                                                entry =>
-                                                    entry.assessmentId ===
-                                                    assessmentId
-                                            );
-
-                                            return point
-                                                ? `${point.name} · ${t(point.category)}`
-                                                : '';
-                                        }}
-                                        tick={{
-                                            fontSize: 10,
-                                            fill: '#64748b'
-                                        }}
-                                        tickMargin={10}
-                                        angle={-25}
-                                        textAnchor="end"
-                                        height={75}
-                                        minTickGap={12}
-                                    />
-
-                                    <YAxis
-                                        domain={[0, 100]}
-                                        tick={{
-                                            fontSize: 12,
-                                            fill: '#64748b'
-                                        }}
-                                        tickFormatter={value =>
-                                            `${value}${graphMetric === 'percentage'
-                                                ? '%'
-                                                : ''
-                                            }`
-                                        }
-                                    />
-
-                                    <Tooltip
-                                        filterNull={true}
-                                        content={({ active, payload }) => {
-                                            if (!active || !payload?.length) {
-                                                return null;
-                                            }
-
-                                            // Read the actual hovered record,
-                                            // not another record with its name.
-                                            const point = payload[0]?.payload;
-
-                                            if (!point) return null;
-
-                                            const metricValue =
-                                                point[graphMetric];
-
-                                            if (
-                                                metricValue === null ||
-                                                metricValue === undefined
-                                            ) {
-                                                return null;
-                                            }
-
-                                            return (
-                                                <div className="max-w-xs rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg">
-                                                    <div className="font-bold text-slate-800">
-                                                        {point.name}
-                                                    </div>
-
-                                                    <div className="mt-1 text-xs text-slate-500">
-                                                        {t(point.category)}
-                                                        {point.term
-                                                            ? ` · ${point.term}`
-                                                            : ''}
-                                                    </div>
-
-                                                    {point.date && (
-                                                        <div className="mt-1 text-xs text-slate-500">
-                                                            {point.date}
-                                                        </div>
-                                                    )}
-
-                                                    <div className="mt-2 font-semibold text-blue-700">
-                                                        {graphMetric === 'percentage'
-                                                            ? `${t('Score')}: ${formatAssessmentMark(metricValue)}%`
-                                                            : `${t('Percentile')}: ${formatAssessmentMark(metricValue)}`}
-                                                    </div>
-
-                                                    {point.total !== null && (
-                                                        <div className="mt-1 text-slate-700">
-                                                            {user?.isAdmin
-                                                                ? t('Class Average')
-                                                                : t('Mark')}
-                                                            {': '}
-                                                            {formatAssessmentMark(point.total)}
-                                                            {' / '}
-                                                            {formatAssessmentMark(point.fullMark)}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        }}
-                                    />
-
-                                    <Legend
-                                        wrapperStyle={{ paddingTop: '10px' }}
-                                    />
-
-                                    <Line
-                                        type="linear"
-                                        dataKey={graphMetric}
-                                        name={
-                                            graphMetric === 'percentage'
-                                                ? t('Score (%)')
-                                                : t('Percentile')
-                                        }
-                                        stroke="#2563eb"
-                                        strokeWidth={3}
-                                        connectNulls={false}
-                                        isAnimationActive={false}
-                                        dot={{
-                                            r: 4,
-                                            fill: '#2563eb',
-                                            strokeWidth: 2,
-                                            stroke: '#fff'
-                                        }}
-                                        activeDot={{
-                                            r: 6,
-                                            fill: '#1d4ed8',
-                                            strokeWidth: 0
-                                        }}
-                                    />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        )}
-                    </div>
                 </div>
             )}
-            {/* --- END PERFORMANCE GRAPH --- */}
 
-            {/* --- TOPIC PERFORMANCE TABLE --- */}
-            {topicStats.length > 0 && (
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 w-full mb-6 overflow-hidden">
-                    <div className="p-4 md:p-6 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-                        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <BookOpen className="text-blue-600" />
-                            {t("Performance by Topic")}
-                        </h2>
-                        {!user?.isAdmin && (
-                            <button
-                                type="button"
-                                disabled={catalogueLoading}
-                                onClick={async () => {
-                                    const requestIdentity =
-                                        activeDashboardRef.current;
-
-                                    setCatalogueLoading(true);
-
-                                    try {
-                                        const catalogue = await getCatalogue();
-
-                                        if (
-                                            activeDashboardRef.current !==
-                                            requestIdentity
-                                        ) return;
-
-                                        generateRecommendations(catalogue);
-                                        setShowRecommendations(true);
-                                    } catch (error) {
-                                        console.error(
-                                            'Error generating recommendations:',
-                                            error
-                                        );
-
-                                        if (
-                                            activeDashboardRef.current ===
-                                            requestIdentity
-                                        ) {
-                                            alert(
-                                                'Could not load recommendations. Please try again.'
-                                            );
-                                        }
-                                    } finally {
-                                        setCatalogueLoading(false);
-                                    }
-                                }}
-                                className="px-3 py-2 bg-amber-500 text-white text-sm font-bold rounded-lg hover:bg-amber-600 flex items-center justify-center gap-2 disabled:opacity-50"
-                            >
-                                {catalogueLoading ? (
-                                    <Loader2 size={16} className="animate-spin" />
-                                ) : (
-                                    <Star size={16} className="fill-current" />
-                                )}
-                                {catalogueLoading
-                                    ? t("Loading...")
-                                    : t("Get Recommendations")}
-                            </button>
-                        )}
-                    </div>
-                    <table className="w-full text-left">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] md:text-sm uppercase">
-                            <tr>
-                                <th className="p-3 md:p-4 font-bold">{t("Topic Area")}</th>
-                                <th className="p-3 md:p-4 text-center font-bold w-32">{t("Average Score")}</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {topicStats.filter(s => !s.topic.includes('Paper')).map((stat, idx, arr) => (
-                                <tr key={idx} className="hover:bg-slate-50 relative">
-                                    <td className="p-3 md:p-4 font-medium text-slate-700 text-sm md:text-base flex items-center gap-3">
-                                        {t(stat.topic)}
-                                        {idx === 0 && (
-                                            <span className="text-[10px] md:text-xs font-bold text-green-600 bg-green-100 px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-                                                {t("Strongest ↓")}
-                                            </span>
-                                        )}
-                                        {idx === arr.length - 1 && arr.length > 1 && (
-                                            <span className="text-[10px] md:text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-                                                {t("Weakest")}
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="p-3 md:p-4 text-center font-bold text-blue-700 text-sm md:text-base">
-                                        {stat.average.toFixed(1)}%
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        {topicStats.some(s => s.topic.includes('Paper')) && (
-                            <>
-                                <thead className="bg-slate-50 border-y border-slate-200 text-slate-600 text-[10px] md:text-sm uppercase">
-                                    <tr>
-                                        <th className="p-3 md:p-4 font-bold">{t("Paper Breakdown")}</th>
-                                        <th className="p-3 md:p-4 text-center font-bold w-32">{t("Average Score")}</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {topicStats.filter(s => s.topic.includes('Paper')).sort((a, b) => a.topic.localeCompare(b.topic)).map((stat, idx) => (
-                                        <tr key={`paper-${idx}`} className="hover:bg-slate-50 bg-slate-50/50">
-                                            <td className="p-3 md:p-4 font-medium text-slate-700 text-sm md:text-base">{t(stat.topic)}</td>
-                                            <td className="p-3 md:p-4 text-center font-bold text-blue-700 text-sm md:text-base">
-                                                {stat.average.toFixed(1)}%
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </>
-                        )}
-                    </table>
-                </div>
+            {!user?.isAdmin && !currentStudentId && (
+                <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    {t("Your account is not linked to a student record in this class, so your marks cannot be shown. Please ask your teacher.")}
+                </p>
             )}
-            {/* --- END TOPIC PERFORMANCE TABLE --- */}
 
-            {/* --- ADMIN STUDENT PERCENTILE TABLE --- */}
+            <SummaryCards cards={summaryCards} />
+
+            <DashboardTabs
+                label={t("Dashboard sections")}
+                active={activeTab}
+                onChange={setActiveTab}
+                tabs={[
+                    { id: 'overview', label: t('Overview'), icon: BarChart2 },
+                    { id: 'topics', label: t('Topics'), icon: BookOpen },
+                    { id: 'dse', label: t('DSE Checklist'), icon: ListChecks },
+                    { id: 'work', label: t('Work List'), icon: FileText }
+                ]}
+            />
+
+            <div
+                role="tabpanel"
+                id="dashboard-panel"
+                aria-labelledby={`dashboard-tab-${activeTab}`}
+                className="min-w-0"
+            >
+            {activeTab === 'overview' && (
+                <PerformanceGraph
+                    data={graphData}
+                    metric={graphMetric}
+                    onMetricChange={setGraphMetric}
+                    categories={graphCategories}
+                    onCategoriesChange={setGraphCategories}
+                    excludeNoMarks={excludeNoMarks}
+                    onExcludeNoMarksChange={setExcludeNoMarks}
+                    isAdmin={Boolean(user?.isAdmin)}
+                    comparisonText={comparisonText}
+                    t={t}
+                />
+            )}
+
+            {activeTab === 'topics' && (
+                <>
+                    <TopicPerformance
+                        stats={topicStats}
+                        isAdmin={Boolean(user?.isAdmin)}
+                        comparisonText={comparisonText}
+                        onRecommend={handleRecommend}
+                        recommending={catalogueLoading}
+                        t={t}
+                    />
+
             {user?.isAdmin && items.length > 0 && (
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 w-full mb-6 overflow-hidden">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 w-full mt-4 overflow-hidden">
                     <div className="p-4 md:p-6 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                             <BarChart2 className="text-purple-600" />
@@ -4324,7 +4161,8 @@ const filteredItems = sourceItems.filter(item => {
                             <option value="International Cooperation">{t("International Cooperation")}</option>
                         </select>
                     </div>
-                    <table className="w-full text-left">
+                    <div className="overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-left">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] md:text-sm uppercase">
                             <tr>
                                 <th className="p-3 md:p-4 font-bold">{t("Student Name")}</th>
@@ -4364,185 +4202,268 @@ const filteredItems = sourceItems.filter(item => {
                             )}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             )}
-            {/* --- END ADMIN STUDENT PERCENTILE TABLE --- */}
+                </>
+            )}
 
-            {/* --- NEW: WORK LIST WITH VIEW SWITCH --- */}
-            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800">
-                    <FileText className="text-blue-600" size={20} />
-                    {t("Work List")}
-                </h2>
+            {activeTab === 'dse' && (user?.isAdmin || currentStudentId) && (
+                <DseChecklist
+                    items={items}
+                    archives={archives}
+                    studentId={currentStudentId}
+                    classStudentIds={classStudentIds}
+                    newestYear={newestDseYear}
+                    isAdmin={Boolean(user?.isAdmin)}
+                    isDummy={isDummyStudent}
+                    disclosedItems={disclosedItems}
+                    selfChecks={dseSelfChecks}
+                    onToggleSelfCheck={toggleDseSelfCheck}
+                    selfCheckFailed={selfCheckFailed}
+                    isImpersonating={Boolean(user?.isImpersonating)}
+                    t={t}
+                />
+            )}
 
-                <div
-                    role="group"
-                    aria-label={t("Choose how to show the work list")}
-                    className="grid grid-cols-2 gap-1 rounded-xl border-2 border-slate-300 bg-white p-1 sm:inline-grid"
-                >
-                    {[
-                        ['date', CalendarDays, t('By date')],
-                        ['category', LayoutGrid, t('By category')]
-                    ].map(([value, Icon, label]) => (
-                        <button
-                            key={value}
-                            type="button"
-                            aria-pressed={workView === value}
-                            onClick={() => setWorkView(value)}
-                            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold transition-colors ${workView === value
-                                ? 'bg-blue-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                        >
-                            <Icon size={16} /> {label}
-                        </button>
-                    ))}
+            {activeTab === 'work' && (
+            <>
+            <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center">
+                <div className="relative min-w-0 flex-1">
+                    <Search
+                        size={16}
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                        type="search"
+                        value={workSearch}
+                        onChange={event => setWorkSearch(event.target.value)}
+                        placeholder={t("Search work...")}
+                        aria-label={t("Search work...")}
+                        className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-base outline-none focus:border-blue-500"
+                    />
                 </div>
+
+                {[
+                    {
+                        label: t("Filter by mark"),
+                        value: workFilter,
+                        onChange: setWorkFilter,
+                        options: [
+                            ['all', t('All')],
+                            ['marked', t('Marked')],
+                            ['none', t('No mark')]
+                        ]
+                    },
+                    {
+                        label: t("Choose how to show the work list"),
+                        value: workView,
+                        onChange: setWorkView,
+                        options: [
+                            ['date', <><CalendarDays size={16} /> {t('By date')}</>],
+                            ['category', <><LayoutGrid size={16} /> {t('By category')}</>]
+                        ]
+                    }
+                ].map(group => (
+                    <div
+                        key={group.label}
+                        role="group"
+                        aria-label={group.label}
+                        className="flex gap-1 rounded-lg border border-slate-300 bg-white p-0.5"
+                    >
+                        {group.options.map(([value, label]) => (
+                            <button
+                                key={value}
+                                type="button"
+                                aria-pressed={group.value === value}
+                                onClick={() => group.onChange(value)}
+                                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors ${group.value === value
+                                    ? 'bg-blue-600 text-white'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                ))}
             </div>
 
-            {workView === 'date' ? (
-                <>
-                    <p className="compact-phone-only mb-2 text-xs text-slate-500">
-                        {t("Swipe the work table sideways to see all columns.")}
-                    </p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-slate-600" role="status">
+                    {visibleItems.length} / {items.length} {t('items')}
+                </p>
 
-                    <div className="dashboard-work-table bg-white rounded-xl shadow-sm border-2 border-slate-300 w-full overflow-x-auto">
+                {!user?.isAdmin && (
+                    <div className="flex gap-2">
+                        <button type="button" onClick={() => handleBulkMarkAsDone(true)} className="min-h-[36px] rounded-lg border border-green-200 bg-green-50 px-3 text-xs font-bold text-green-700 transition-colors hover:bg-green-100">
+                            {t("Mark All as Done")}
+                        </button>
+                        <button type="button" onClick={() => handleBulkMarkAsDone(false)} className="min-h-[36px] rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100">
+                            {t("Clear All")}
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {isEditing && (isWorkFiltered || workView !== 'date') && (
+                <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    {workView !== 'date'
+                        ? t("To change the order by dragging, switch to By date.")
+                        : t("To change the order by dragging, clear the search and filter.")}
+                </p>
+            )}
+
+            {visibleItems.length === 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+                    {items.length === 0
+                        ? t("No assignments or quizzes found.")
+                        : t("No work matches your search or filter.")}
+                </div>
+            ) : workView === 'date' ? (
+                <>
+                    <ul className="compact-phone-only dashboard-work-cards space-y-3">
+                        {visibleItems.map((item, index) => (
+                            <React.Fragment key={item.id}>
+                                {startsTerm(index) && (
+                                    <li className="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold text-white">
+                                        {item.term || t('Unassigned')} · {countTermFrom(index)} {t('items')}
+                                    </li>
+                                )}
+                                {renderWorkCard(item)}
+                            </React.Fragment>
+                        ))}
+                    </ul>
+
+                    <div className="compact-desktop-only w-full overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm">
                         <table className="w-full text-left">
-                            <thead className="bg-slate-50 border-b-2 border-slate-300 text-slate-600 text-[9px] md:text-sm uppercase">
+                            <thead className="border-b-2 border-slate-300 bg-slate-50 text-sm text-slate-600">
                                 <tr>
-                                    {isEditing && <th className="p-1 md:p-4 w-6 md:w-12 text-center"></th>}
-                                    <th className="p-1 md:hidden w-14 text-center">{t("Info")}</th>
-                                    <th className="hidden md:table-cell p-4 w-32 text-center border-r-2 border-slate-300">{t("Term")}</th>
-                                    <th className="hidden md:table-cell p-4 w-16 text-center">{t("No.")}</th>
-                                    <th className="hidden md:table-cell p-4 w-32">{t("Origin")}</th>
-                                    <th className="p-1 md:p-4">{t("Name of Work")}</th>
-                                    <th className="p-1 md:p-4 w-12 md:w-32 text-center">{t("Mark")}</th>
-                                    <th className="p-1 md:p-4 w-[72px] md:w-40 text-center">
-                                        <span className="md:hidden">{t("Action")}</span>
-                                        <span className="hidden md:inline">{t("Question Set")}</span>
-                                    </th>
-                                    {isEditing && <th className="p-1 md:p-4 w-10 md:w-24 text-center">{t("Edit")}</th>}
+                                    {isEditing && <th className="w-12 p-3"></th>}
+                                    <th className="w-32 border-r-2 border-slate-300 p-3 text-center">{t("Term")}</th>
+                                    <th className="w-16 p-3 text-center">{t("No.")}</th>
+                                    <th className="w-32 p-3">{t("Origin")}</th>
+                                    <th className="p-3">{t("Name of Work")}</th>
+                                    <th className="w-32 p-3 text-center">{t("Mark")}</th>
+                                    <th className="w-48 p-3 text-center">{t("Question Set")}</th>
+                                    {isEditing && <th className="w-24 p-3 text-center">{t("Edit")}</th>}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200">
-                                {items.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={dateColumnCount} className="p-8 text-center text-slate-500">
-                                            {t("No assignments or quizzes found.")}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    items.map((item, index) => renderDateRow(item, index))
-                                )}
+                                {visibleItems.map(renderDateRow)}
                             </tbody>
                         </table>
                     </div>
                 </>
             ) : (
                 <div className="space-y-6">
-                    {items.length === 0 ? (
-                        <div className="rounded-xl border-2 border-slate-300 bg-white p-8 text-center text-slate-500">
-                            {t("No assignments or quizzes found.")}
-                        </div>
-                    ) : (
-                        <>
-                            {isEditing && (
-                                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                                    {t("To change the order by dragging, switch to By date.")}
-                                </p>
-                            )}
+                    {/* Category performance summary */}
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {categoryView.overall.map(({ category, stats }) => {
+                            const style = getCategoryStyle(category);
 
-                            {/* Category performance summary */}
-                            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                                {categoryView.overall.map(({ category, stats }) => {
-                                    const style = getCategoryStyle(category);
-
-                                    return (
-                                        <div key={category} className={`rounded-xl border-2 ${style.border} ${style.soft} p-3`}>
-                                            <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wide ${style.text}`}>
-                                                <span className={`h-2.5 w-2.5 rounded-full ${style.bar}`} />
-                                                {t(category)}
-                                            </div>
-                                            <div className="mt-1 text-2xl font-extrabold text-slate-800">
-                                                {stats.average !== null ? `${stats.average.toFixed(1)}%` : '—'}
-                                            </div>
-                                            <div className="text-[11px] text-slate-600">
-                                                {user?.isAdmin ? t('Class average') : t('Your average')} · {stats.count} {t('items')}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
-                            {categoryView.terms.map(termGroup => (
-                                <section
-                                    key={termGroup.term || '__unassigned'}
-                                    className="overflow-hidden rounded-xl border-2 border-slate-400 bg-white shadow-sm"
-                                >
-                                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-800 px-4 py-3 text-white">
-                                        <h3 className="text-base font-bold md:text-lg">
-                                            {termGroup.term || t('Unassigned')}
-                                        </h3>
-                                        <span className="text-xs text-slate-200">
-                                            {termGroup.count} {t('items')}
-                                        </span>
+                            return (
+                                <div key={category} className={`rounded-xl border-2 ${style.border} ${style.soft} p-3`}>
+                                    <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wide ${style.text}`}>
+                                        <span className={`h-2.5 w-2.5 rounded-full ${style.bar}`} />
+                                        {t(category)}
                                     </div>
+                                    <div className="mt-1 text-2xl font-extrabold text-slate-800">
+                                        {stats.average !== null ? `${stats.average.toFixed(1)}%` : '—'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-600">
+                                        {user?.isAdmin ? t('Class average') : t('Your average')} · {stats.count} {t('items')}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    {categoryView.terms.map(termGroup => {
+                        const groups = termGroup.categories
+                            .map(group => ({
+                                ...group,
+                                rows: group.items
+                                    .map((item, index) => ({
+                                        item,
+                                        number: group.items.length - index
+                                    }))
+                                    .filter(row => isWorkVisible(row.item))
+                            }))
+                            .filter(group => group.rows.length);
 
-                                    <div className="space-y-4 p-3 md:p-4">
-                                        {termGroup.categories.map(group => {
-                                            const style = getCategoryStyle(group.category);
+                        if (!groups.length) return null;
 
-                                            return (
-                                                <div key={group.category} className={`overflow-hidden rounded-lg border-2 ${style.border}`}>
-                                                    <div className={`flex flex-wrap items-center justify-between gap-2 border-b-2 ${style.border} ${style.soft} px-3 py-2`}>
-                                                        <div className="flex items-center gap-2">
-                                                            <span className={`h-3 w-3 rounded-full ${style.bar}`} />
-                                                            <h4 className={`text-sm font-bold md:text-base ${style.text}`}>
-                                                                {t(group.category)}
-                                                            </h4>
-                                                            <span className="text-xs text-slate-600">
-                                                                {group.items.length} {t('items')}
-                                                            </span>
-                                                        </div>
-                                                        <div className="text-xs font-bold text-slate-700 md:text-sm">
-                                                            {user?.isAdmin ? t('Class average') : t('Your average')}
-                                                            {': '}
-                                                            {group.stats.average !== null
-                                                                ? `${group.stats.average.toFixed(1)}%`
-                                                                : '—'}
-                                                        </div>
-                                                    </div>
+                        return (
+                            <section
+                                key={termGroup.term || '__unassigned'}
+                                className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-700 px-4 py-3 text-white">
+                                    <h3 className="text-base font-bold md:text-lg">
+                                        {termGroup.term || t('Unassigned')}
+                                    </h3>
+                                    <span className="text-xs text-slate-200">
+                                        {termGroup.count} {t('items')}
+                                    </span>
+                                </div>
 
-                                                    <div className="overflow-x-auto">
-                                                        <table className="w-full min-w-[520px] text-left">
-                                                            <thead className="border-b border-slate-200 bg-white text-[10px] uppercase text-slate-500 md:text-xs">
-                                                                <tr>
-                                                                    <th className="w-12 p-2 text-center md:p-3">{t("No.")}</th>
-                                                                    <th className="w-24 p-2 md:p-3">{t("Date")}</th>
-                                                                    <th className="p-2 md:p-3">{t("Name of Work")}</th>
-                                                                    <th className="w-28 p-2 text-center md:p-3">{t("Mark")}</th>
-                                                                    <th className="w-40 p-2 text-center md:p-3">{t("Question Set")}</th>
-                                                                    {isEditing && <th className="w-16 p-2 text-center md:p-3">{t("Edit")}</th>}
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody className="divide-y divide-slate-100">
-                                                                {group.items.map((item, idx) =>
-                                                                    renderCategoryRow(item, group.items.length - idx)
-                                                                )}
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
+                                <div className="space-y-4 p-3 md:p-4">
+                                    {groups.map(group => {
+                                        const style = getCategoryStyle(group.category);
+
+                                        return (
+                                            <div key={group.category} className={`overflow-hidden rounded-lg border ${style.border}`}>
+                                                <div className={`flex flex-wrap items-center justify-between gap-2 border-b ${style.border} ${style.soft} px-3 py-2`}>
+                                                    <h4 className={`text-sm font-bold md:text-base ${style.text}`}>
+                                                        {t(group.category)}
+                                                        <span className="ml-2 text-xs font-normal text-slate-600">
+                                                            {group.items.length} {t('items')}
+                                                        </span>
+                                                    </h4>
+                                                    <span className="text-sm font-bold text-slate-700">
+                                                        {user?.isAdmin ? t('Class average') : t('Your average')}
+                                                        {': '}
+                                                        {group.stats.average !== null
+                                                            ? `${group.stats.average.toFixed(1)}%`
+                                                            : '—'}
+                                                    </span>
                                                 </div>
-                                            );
-                                        })}
-                                    </div>
-                                </section>
-                            ))}
-                        </>
-                    )}
+
+                                                <ul className="compact-phone-only dashboard-work-cards space-y-2 p-2">
+                                                    {group.rows.map(row => renderWorkCard(row.item))}
+                                                </ul>
+
+                                                <div className="compact-desktop-only overflow-x-auto">
+                                                    <table className="w-full text-left">
+                                                        <thead className="border-b border-slate-200 bg-white text-xs text-slate-600">
+                                                            <tr>
+                                                                <th className="w-12 p-3 text-center">{t("No.")}</th>
+                                                                <th className="w-24 p-3">{t("Date")}</th>
+                                                                <th className="p-3">{t("Name of Work")}</th>
+                                                                <th className="w-32 p-3 text-center">{t("Mark")}</th>
+                                                                <th className="w-48 p-3 text-center">{t("Question Set")}</th>
+                                                                {isEditing && <th className="w-20 p-3 text-center">{t("Edit")}</th>}
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-slate-100">
+                                                            {group.rows.map(row =>
+                                                                renderCategoryRow(row.item, row.number)
+                                                            )}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        );
+                    })}
                 </div>
             )}
-            {/* --- END WORK LIST --- */}
+            </>
+            )}
+            </div>
 
             {/* Admin Add/Edit Modal */}
             {showAddModal && user?.isAdmin && editForm && (

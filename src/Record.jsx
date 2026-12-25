@@ -1557,7 +1557,7 @@ export default function Record() {
   }
 
   return (
-    <div className="record-page w-full min-w-0 max-w-6xl mx-auto p-3 md:p-6 bg-gray-50 min-h-screen font-sans relative">
+    <div className="record-page page-frame min-w-0 py-3 md:py-6 bg-gray-50 min-h-screen font-sans relative">
 
       {/* Custom Confirmation Modal */}
       {confirmDialog.isOpen && (

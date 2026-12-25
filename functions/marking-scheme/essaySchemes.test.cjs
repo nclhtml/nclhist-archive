@@ -234,6 +234,26 @@ const teacher = "teacher@example.invalid";
 const teacherContext = { auth: { token: { email: teacher, email_verified: true } } };
 records.set(`user_roles/${teacher}`, { role: "admin" });
 
+test("junior question paper downloads without a marking scheme or answer key", async () => {
+  const { base64, filename } = await markingSchemeApi.run({
+    action: "exportJuniorExam",
+    cover: {
+      form: "S3", schoolEn: "Example School", termEn: "Second Term Examination",
+      academicYear: "2026-2027", durationHours: "1", durationMinutes: "0"
+    },
+    useMcSheet: false,
+    sections: [{
+      type: "mc", title: "Multiple-choice Questions", marks: "1", onMcSheet: false,
+      questions: [{ prompt: "Which happened first?", options: ["A", "B", "C", "D"], singleColumn: false }]
+    }]
+  }, teacherContext);
+  const zip = await JSZip.loadAsync(base64, { base64: true });
+  const body = await zip.file("word/document.xml").async("string");
+  assert.match(filename, /S3-history-exam-question-paper-en\.docx$/);
+  assert.match(body, /Which happened first\?/);
+  assert.doesNotMatch(body, /Suggested Answer|Marking Scheme/);
+});
+
 function examRequest(setup, language) {
   const count = { two: 2, twoEssay: 2, fourDbq: 4, essayPaper: 0 }[setup];
   const sections = Array.from({ length: count }, (_, i) => ({ id: `dbq-${i + 1}` }));

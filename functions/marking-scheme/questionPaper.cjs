@@ -1466,6 +1466,14 @@ function buildQuestionPaper(data, {
       ? ""
       : section.topic.trim();
 
+    // The exam cover tells students that each question starts with its topic.
+    if (examMode && !topic) {
+      fail(
+        "invalid-argument",
+        `Enter the topic of DBQ ${sectionIndex + 1}${language === "zh" ? " in Chinese" : ""}.`
+      );
+    }
+
     const sourceInstruction = instruction(
       section.sources,
       language
@@ -1652,6 +1660,17 @@ async function exportQuestionPaper(data, exam = null) {
   const language = data.language || "en";
   const paperTag = exam?.paperNumber ? `-paper-${exam.paperNumber}` : "";
 
+  return {
+    filename: exam
+      ? `${exam.form}-history-exam${paperTag}-question-paper-${language}.docx`
+      : language === "zh"
+        ? "question-paper-chinese.docx"
+        : "question-paper-english.docx",
+    base64: await packQuestionPaper(children, exam)
+  };
+}
+
+async function packQuestionPaper(children, exam, footerKind = "paper") {
   const document = new Document({
     numbering: PAPER_NUMBERING,
     styles: {
@@ -1677,7 +1696,7 @@ async function exportQuestionPaper(data, exam = null) {
 
     sections: [
       {
-        ...(exam ? { footers: { default: examFooter(exam, "paper") } } : {}),
+        ...(exam ? { footers: { default: examFooter(exam, footerKind) } } : {}),
         properties: {
           page: {
             size: {
@@ -1708,20 +1727,13 @@ async function exportQuestionPaper(data, exam = null) {
     );
   }
 
-  return {
-    filename: exam
-      ? `${exam.form}-history-exam${paperTag}-question-paper-${language}.docx`
-      : language === "zh"
-        ? "question-paper-chinese.docx"
-        : "question-paper-english.docx",
-
-    base64
-  };
+  return base64;
 }
 
 module.exports = {
   buildQuestionPaper,
   exportQuestionPaper,
+  packQuestionPaper,
   PAPER_NUMBERING,
   paperTableStyles
 };

@@ -54,6 +54,7 @@ module.exports = function makeBankAudit({ db, requireValue }) {
 
         const label = {
             "direct-edit": "Direct question-bank edit",
+            "direct-create": "New question added in the bank editor",
             "excel-import": "Excel question-bank import",
             "essay-install": "Essay recognition installation"
         }[kind] || "Question-bank change";

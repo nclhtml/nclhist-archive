@@ -321,7 +321,7 @@ export default function ArchiveVersionAssignments() {
     );
 
   return (
-    <section className="m-3 md:m-6 rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4">
+    <section className="my-3 md:my-6 rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4">
       <details>
         <summary className="cursor-pointer font-bold text-indigo-950">
           Document Version Linking — choose the exact version assigned to a class

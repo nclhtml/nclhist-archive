@@ -8,7 +8,6 @@
 .record-page,
 .trend-page {
     min-width: 0;
-    max-width: 100%;
 }
 
 .dashboard-page > *,
@@ -26,12 +25,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-}
-
-.dashboard-work-table {
-    max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
 }
 
 .record-page .overflow-x-auto {
@@ -135,40 +128,11 @@
     font-size: 0.8125rem;
 }
 
-/* Allow the two dashboard summary tables to scroll rather than clip. */
-.site-shell[data-phone-layout="true"] .dashboard-page > .overflow-hidden {
-    overflow-x: auto;
-}
-
-.site-shell[data-phone-layout="true"] .dashboard-page > .overflow-hidden > table {
-    min-width: 420px;
-}
-
-/* Use readable table text rather than squeezing everything into 8px. */
-.site-shell[data-phone-layout="true"] .dashboard-work-table > table {
-    min-width: 560px;
-}
-
-.site-shell[data-phone-layout="true"] .dashboard-work-table th,
-.site-shell[data-phone-layout="true"] .dashboard-work-table td {
-    padding: 0.625rem;
-    font-size: 0.8125rem !important;
-}
-
-.site-shell[data-phone-layout="true"] .dashboard-work-table td [class*="text-"] {
-    font-size: 0.75rem !important;
-}
-
-.site-shell[data-phone-layout="true"] .dashboard-work-table button,
-.site-shell[data-phone-layout="true"] .dashboard-work-table a {
+/* Comfortable touch targets in the phone work cards. */
+.dashboard-work-cards button,
+.dashboard-work-cards a {
     min-width: 40px;
     min-height: 40px;
-}
-
-.site-shell[data-phone-layout="true"] .dashboard-work-table button svg,
-.site-shell[data-phone-layout="true"] .dashboard-work-table a svg {
-    width: 15px;
-    height: 15px;
 }
 
 /* Record page */

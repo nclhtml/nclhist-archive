@@ -1,3 +1,30 @@
+/* Shared by the top bar and the pages, so their edges line up. */
+:root {
+  --page-gutter: clamp(1rem, 2.5vw, 3rem);
+  --page-width: max(1600px, 84vw);
+  --page-inset: max(var(--page-gutter), calc((100% - var(--page-width)) / 2));
+}
+
+.site-shell[data-phone-layout="true"] {
+  --page-gutter: 0.75rem;
+  --page-inset: var(--page-gutter);
+}
+
+/* A page whose content lines up with the top bar. */
+.page-frame {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--page-width) + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+
+/* The background fills the window; only the content lines up. */
+.page-bleed,
+.site-shell[data-phone-layout="false"] .marks-body {
+  padding-inline: var(--page-inset);
+}
+
 /* Application shell: remove fixed-width starter-layout constraints. */
 html {
   width: 100%;
@@ -22,11 +49,14 @@ body {
 
 .site-shell,
 .archive-shell,
-.archive-main,
 .archive-layout,
 .archive-results {
   min-width: 0;
   max-width: 100%;
+}
+
+.archive-main {
+  min-width: 0;
 }
 
 .site-shell *,
@@ -148,6 +178,82 @@ body {
   border-radius: 0.5rem;
   color: #0f172a;
   font-size: 16px;
+}
+
+/* Computers and tablets: the top bar scales with the window.
+   Phones keep their own compact bar below. */
+.site-shell[data-phone-layout="false"] .site-header {
+  --bar-text: clamp(0.8125rem, 0.7rem + 0.22vw, 1.0625rem);
+  --bar-gap: clamp(0.5rem, 1.1vw, 1.5rem);
+  --bar-space: clamp(0.5rem, 1.7vh, 1.125rem);
+
+  padding: var(--bar-space) var(--page-gutter) 0;
+}
+
+.site-shell[data-phone-layout="false"] .site-header > div {
+  max-width: var(--page-width);
+}
+
+.site-shell[data-phone-layout="false"] .site-header-row {
+  gap: var(--bar-gap);
+  margin-bottom: calc(var(--bar-space) * 0.6);
+}
+
+.site-shell[data-phone-layout="false"] .site-brand {
+  gap: var(--bar-gap);
+}
+
+.site-shell[data-phone-layout="false"] .site-title {
+  font-size: clamp(1.125rem, 0.8rem + 0.75vw, 1.875rem);
+  line-height: 1.3;
+}
+
+.site-shell[data-phone-layout="false"] .site-language,
+.site-shell[data-phone-layout="false"] .site-account > button,
+.site-shell[data-phone-layout="false"] .site-signout {
+  gap: 0.45em;
+  padding: 0.5em 0.85em;
+  font-size: var(--bar-text);
+  line-height: 1.4;
+}
+
+.site-shell[data-phone-layout="false"] :is(.site-language, .site-signout) svg,
+.site-shell[data-phone-layout="false"] .site-account .relative > button > svg {
+  width: calc(var(--bar-text) * 1.25);
+  height: calc(var(--bar-text) * 1.25);
+}
+
+.site-shell[data-phone-layout="false"] .site-account > div {
+  gap: calc(var(--bar-gap) * 0.75);
+}
+
+.site-shell[data-phone-layout="false"] .site-account-name {
+  max-width: clamp(8rem, 20vw, 22rem);
+}
+
+.site-shell[data-phone-layout="false"] .site-account-name > div {
+  overflow: hidden;
+  font-size: var(--bar-text);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-shell[data-phone-layout="false"] .site-account-name > div + div {
+  font-size: calc(var(--bar-text) * 0.86);
+}
+
+.site-shell[data-phone-layout="false"] .site-desktop-navigation {
+  column-gap: clamp(1rem, 2vw, 2.75rem);
+}
+
+.site-shell[data-phone-layout="false"] .site-nav-group summary,
+.site-shell[data-phone-layout="false"] .site-nav-dropdown a {
+  font-size: calc(var(--bar-text) * 1.06);
+}
+
+.site-shell[data-phone-layout="false"] .site-nav-dropdown {
+  width: calc(var(--bar-text) * 16);
 }
 
 /* Phones, including the landscape-phone layout */

@@ -1,27 +1,21 @@
 import React, {
     useEffect,
     useLayoutEffect,
-    useRef,
     useState
 } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "../../firebase.js";
 import { useAuth } from "../../main.jsx";
 import useCloudAnswers from "./useCloudAnswers.js";
-import QuestionPrompt from "./QuestionPrompt.jsx";
 import SchedulePlanner from "./SchedulePlanner.jsx";
 import AssignmentPriority from "./AssignmentPriority.jsx";
 import AdminAssignmentTest from "./AdminAssignmentTest.jsx";
 import { rememberKnowledgeLoginReturn } from "./loginReturn.js";
 import { useLanguage } from "../../LanguageContext.jsx";
 import FoundationRunner from "./FoundationRunner.jsx";
-import BankEditorPanel from "./BankEditorPanel.jsx";
-import {
-    ReportedQuestionEditor,
-    BankProofreadingEditor,
-    ResolvedKnowledgeQuestion
-} from "./KnowledgeQuestionReports.jsx";
+import BankWorkspace from "./BankWorkspace.jsx";
+import { ResolvedKnowledgeQuestion } from "./KnowledgeQuestionReports.jsx";
 
 import {
     StudentPracticeHome,
@@ -39,11 +33,6 @@ import {
     hkTime,
     assignmentStatus
 } from "./api.js";
-
-import {
-    readWorkbook,
-    downloadWorkbook
-} from "./workbook.js";
 
 import "./knowledge-test.css";
 
@@ -1112,450 +1101,9 @@ function AdminPanel({ home, busy, run, onProfile }) {
     );
 }
 
-function Bank({
-    busy,
-    run,
-    refreshHome,
-    readOnly = false,
-    reportId = "",
-    initialEditId = "",
-    auditId = ""
-}) {
-    const [bank, setBank] = useState({ rows: [], total: 0 });
-    const [search, setSearch] = useState("");
-    const [offset, setOffset] = useState(0);
-    const [upload, setUpload] = useState(null);
-    const [errors, setErrors] = useState([]);
-    const [message, setMessage] = useState("");
-
-    // Every batch in one prepared workbook shares this ID.
-    // Retain it after a network interruption.
-    const importAuditId = useRef("");
-
-    const load = async (nextOffset = offset, nextSearch = search) => {
-        setBank(await knowledgeApi("bank", { offset: nextOffset, search: nextSearch, size: 30 }));
-        setOffset(nextOffset);
-    };
-
-    useEffect(() => {
-        run(() => load(0, ""));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const validate = async rows => {
-        const found = [];
-        for (let i = 0; i < rows.length; i += 75) {
-            setMessage(`Validating ${Math.min(i + 75, rows.length)} / ${rows.length}…`);
-            const result = await knowledgeApi("validate", { rows: rows.slice(i, i + 75) });
-            found.push(...result.errors);
-        }
-        return found;
-    };
-
-    const deleteAllDemos = async () => {
-        const confirmation = window.prompt(
-            "Permanently delete ALL demo questions from the question bank?\n\n" +
-            "This deletes records marked Demo = TRUE, including inactive demos.\n" +
-            "Real questions and previous exercise reports will not be deleted.\n\n" +
-            "Export the bank first if you want a backup.\n\n" +
-            "Type DELETE DEMOS to continue."
-        );
-
-        if (confirmation !== "DELETE DEMOS") {
-            setMessage("Demo deletion cancelled.");
-            return;
-        }
-
-        // Discard any prepared upload so it cannot accidentally
-        // re-import a previously prepared demonstration bank.
-        setUpload(null);
-        setErrors([]);
-
-        let deleted = 0;
-
-        try {
-            while (true) {
-                setMessage(
-                    `Deleting demonstration questions… ${deleted} deletion(s) confirmed.`
-                );
-
-                const result = await knowledgeApi("deleteDemos", {
-                    confirmation
-                });
-
-                deleted += result.deleted || 0;
-
-                if (result.done) break;
-            }
-
-            setMessage(
-                `Demo cleanup complete. ${deleted} question-bank record(s) deleted. ` +
-                "Previous exercise reports and mistake-history snapshots were retained."
-            );
-
-            await load(0);
-            await refreshHome();
-        } catch (error) {
-            setMessage(
-                `${deleted} deletion(s) were confirmed before the interruption. ` +
-                "You can safely press Delete all demo questions again to finish. " +
-                "Some additional deletions may already have completed."
-            );
-
-            throw error;
-        }
-    };
-
-    const importRows = async () => {
-        if (!upload?.length) return;
-
-        const rows = upload;
-
-        if (!importAuditId.current) {
-            importAuditId.current = crypto.randomUUID();
-        }
-
-        let imported = 0;
-
-        try {
-            for (let i = 0; i < rows.length; i += 75) {
-                const batch = rows.slice(i, i + 75);
-                setMessage(`Importing ${imported} / ${rows.length}…`);
-                await knowledgeApi("import", {
-                    rows: batch,
-                    auditBatchId: importAuditId.current
-                });
-                imported += batch.length;
-            }
-
-            setUpload(null);
-            const eventCount = rows.filter(row => row.type === "event").length;
-
-            setMessage(
-                `Imported ${imported} records: ` +
-                `${imported - eventCount} questions and ${eventCount} Timeline events.`
-            );
-            await load(0);
-            await refreshHome();
-        } catch (error) {
-            setMessage(
-                `${imported} questions were confirmed saved before the interruption. ` +
-                "You may retry the same import; stable IDs prevent duplicate questions."
-            );
-            throw error;
-        }
-    };
-
-    const deletePreviousBatch = async () => {
-        const entered = window.prompt(
-            "Enter the exact batch prefix to delete.\n\n" +
-            "Example: WW1-B01\n\n" +
-            "This removes questions AND Timeline events whose IDs use " +
-            "that batch prefix, including inactive records.\n\n" +
-            "Other batches and saved exercise history will not be deleted."
-        );
-
-        if (entered === null) return;
-
-        const prefix = entered.trim();
-
-        if (!prefix) {
-            setMessage("Batch deletion cancelled: no prefix entered.");
-            return;
-        }
-
-        const confirmation = window.prompt(
-            `Permanently delete question and event batch ${prefix}?\n\n` +
-            "Export the bank first if you need a backup.\n" +
-            "Deletion happens in batches and cannot be undone here.\n\n" +
-            `Type DELETE ${prefix} to continue.`
-        );
-
-        if (confirmation !== `DELETE ${prefix}`) {
-            setMessage("Batch deletion cancelled.");
-            return;
-        }
-
-        setUpload(null);
-        setErrors([]);
-
-        let deleted = 0;
-
-        try {
-            while (true) {
-                setMessage(
-                    `Deleting ${prefix}… ${deleted} record removal(s) confirmed.`
-                );
-
-                const result = await knowledgeApi("deleteBatch", {
-                    prefix,
-                    confirmation
-                });
-
-                deleted += result.deleted || 0;
-
-                if (result.done) break;
-            }
-
-            setMessage(
-                deleted
-                    ? `Deleted ${deleted} question/event records from ${prefix}. ` +
-                    "Saved exercise reports and mistake history were retained."
-                    : `No indexed records matched ${prefix}. ` +
-                    "Check the IDs in the bank. If necessary, rebuild the bank index first."
-            );
-
-            await load(0);
-            await refreshHome();
-        } catch (error) {
-            setMessage(
-                `${deleted} record removal(s) were confirmed before the interruption. ` +
-                "Some additional deletions may already have completed. " +
-                `You can retry the same ${prefix} deletion to finish.`
-            );
-
-            throw error;
-        }
-    };
-
-    const exportBank = async () => {
-        let rows = [];
-        let nextOffset = 0;
-
-        while (true) {
-            const result = await knowledgeApi("bank", { offset: nextOffset, size: 75 });
-            rows.push(...result.rows);
-            nextOffset += result.rows.length;
-
-            if (nextOffset >= result.total || !result.rows.length) break;
-        }
-
-        await downloadWorkbook(rows, "knowledge-test-bank.xlsx");
-    };
-
-    return (
-        <>
-            {reportId ? (
-                <ReportedQuestionEditor
-                    key={reportId}
-                    reportId={reportId}
-                    busy={busy}
-                    run={run}
-                    refreshHome={refreshHome}
-                />
-            ) : auditId ? (
-                <BankProofreadingEditor
-                    key={auditId}
-                    auditId={auditId}
-                    busy={busy}
-                    run={run}
-                    refreshHome={refreshHome}
-                />
-            ) : (
-                <BankEditorPanel
-                    key={initialEditId || "ordinary-bank"}
-                    busy={busy}
-                    run={run}
-                    refreshHome={refreshHome}
-                    readOnly={readOnly}
-                    initialId={initialEditId}
-                />
-            )}
-
-            <details className="kt-card kt-prompt-panel">
-                <summary>
-                    AI question authoring — click to expand or collapse
-                </summary>
-
-                <QuestionPrompt />
-            </details>
-
-            <section className="kt-card">
-                <h2>Question bank</h2>
-                <p className="kt-muted">
-                    Edit questions and timeline events in Excel, then re-import using
-                    the same IDs. MC, Blank and ordinary Matching supply foundation
-                    questions. Timeline supplies individual events for both generated
-                    chronology formats. Legacy Sequencing rows are retained but not
-                    used in new exercises. Set Active to FALSE to deactivate a record.
-                    Omitted records are not deleted.
-                </p>
-
-                <div className="kt-row">
-                    <button
-                        className="kt-secondary"
-                        disabled={busy}
-                        onClick={() => run(() => downloadWorkbook([], "knowledge-test-template.xlsx"))}
-                    >Download empty template</button>
-
-                    <button className="kt-secondary" disabled={busy} onClick={() => run(exportBank)}>
-                        Export bank for editing
-                    </button>
-
-                    <button
-                        className="kt-secondary"
-                        disabled={busy}
-                        onClick={() => run(async () => {
-                            const result = await knowledgeApi("reindexBank");
-
-                            setMessage(
-                                `Indexed ${result.indexed} question/event records. ` +
-                                `${result.legacySequences} legacy sequencing records ` +
-                                "were retained but will not be selected for new exercises."
-                            );
-
-                            await load(0);
-                            await refreshHome();
-                        })}
-                    >
-                        Upgrade / rebuild bank index
-                    </button>
-
-                    <button
-                        className="kt-danger"
-                        disabled={busy}
-                        onClick={() => run(deletePreviousBatch)}
-                    >
-                        Delete previous batch
-                    </button>
-
-                    <button
-                        className="kt-danger"
-                        disabled={busy}
-                        onClick={() => run(deleteAllDemos)}
-                    >
-                        Delete all demo questions
-                    </button>
-                </div>
-
-                <label className="kt-field kt-spaced">
-                    Upload Excel workbook
-                    <input
-                        type="file"
-                        accept=".xlsx"
-                        disabled={busy}
-                        onChange={event => {
-                            const file = event.target.files?.[0];
-                            event.target.value = "";
-                            if (!file) return;
-
-                            run(async () => {
-                                setUpload(null);
-                                setErrors([]);
-                                const parsed = await readWorkbook(file);
-
-                                if (parsed.errors.length) {
-                                    setErrors(parsed.errors);
-                                    setMessage("Please fix the workbook errors.");
-                                    return;
-                                }
-
-                                const found = await validate(parsed.questions);
-                                setErrors(found);
-                                importAuditId.current = crypto.randomUUID();
-                                setUpload(found.length ? null : parsed.questions);
-                                setMessage(found.length
-                                    ? "Please fix the workbook errors."
-                                    : `${parsed.questions.length} valid question/event records ready for import.`);
-                            });
-                        }}
-                    />
-                </label>
-
-                {message && <p className="kt-notice">{message}</p>}
-
-                {!!errors.length && (
-                    <div className="kt-error">
-                        <strong>{errors.length} validation error(s)</strong>
-                        <ul>{errors.slice(0, 100).map((error, i) => <li key={i}>{error}</li>)}</ul>
-                    </div>
-                )}
-
-                {upload && (
-                    <div className="kt-import-preview">
-                        <h3>
-                            Import preview — {upload.length} records:
-                            {" "}{upload.filter(row => row.type !== "event").length} questions
-                            {" · "}{upload.filter(row => row.type === "event").length} Timeline events
-                        </h3>
-                        <p className="kt-muted">
-                            Showing the first 20. Imports are saved in batches, not as one workbook-wide transaction.
-                        </p>
-                        <div className="kt-table-wrap">
-                            <table>
-                                <thead><tr><th>ID</th><th>Topic</th><th>Type</th><th>Question</th></tr></thead>
-                                <tbody>
-                                    {upload.slice(0, 20).map(q => (
-                                        <tr key={q.id}><td>{q.id}</td><td>{topicName(q.topic)}</td><td>{q.type}</td><td>{q.prompt}</td></tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        <button disabled={busy} onClick={() => run(importRows)}>Confirm import</button>
-                    </div>
-                )}
-            </section>
-
-            <section className="kt-card">
-                <form
-                    className="kt-row"
-                    onSubmit={event => {
-                        event.preventDefault();
-                        run(() => load(0));
-                    }}
-                >
-                    <label className="kt-field kt-grow">
-                        Search ID or opening question text
-                        <input value={search} onChange={e => setSearch(e.target.value)} />
-                    </label>
-                    <button disabled={busy}>Search</button>
-                </form>
-
-                <p className="kt-muted">{bank.total} matching questions</p>
-
-                <div className="kt-table-wrap">
-                    <table>
-                        <thead><tr><th>ID / Topic</th><th>Question</th><th>Type</th><th>Status</th><th /></tr></thead>
-                        <tbody>
-                            {bank.rows.map(q => (
-                                <tr key={q.id}>
-                                    <td>{q.id}<small>{topicName(q.topic)}</small></td>
-                                    <td>{q.prompt}<small>{q.demo ? "DEMO" : q.subtopic}</small></td>
-                                    <td>{q.type}</td>
-                                    <td>{q.active ? "Active" : "Inactive"}</td>
-                                    <td>
-                                        <button
-                                            className="kt-secondary"
-                                            disabled={busy}
-                                            onClick={() => run(async () => {
-                                                await knowledgeApi("import", { rows: [{ ...q, active: !q.active }] });
-                                                await load();
-                                                await refreshHome();
-                                            })}
-                                        >{q.active ? "Deactivate" : "Activate"}</button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div className="kt-row kt-spaced">
-                    <button className="kt-secondary" disabled={busy || offset === 0} onClick={() => run(() => load(Math.max(0, offset - 30)))}>
-                        Previous
-                    </button>
-                    <span>Page {Math.floor(offset / 30) + 1}</span>
-                    <button className="kt-secondary" disabled={busy || offset + 30 >= bank.total} onClick={() => run(() => load(offset + 30))}>
-                        Next
-                    </button>
-                </div>
-            </section>
-        </>
-    );
-}
-
 export default function KnowledgeTest() {
     const location = useLocation();
+    const navigate = useNavigate();
 
     const parameters = new URLSearchParams(location.search);
     const incomingReportId = parameters.get("ktReport") || "";
@@ -1940,11 +1488,15 @@ onBack={() => run(async () => {
                 )}
 
                 {tab === "bank" && home.actor.admin && (
-                    <Bank
+                    <BankWorkspace
                         busy={busy}
                         run={run}
                         refreshHome={refreshHome}
                         readOnly={home.actor.readOnly === true}
+                        superadmin={
+                            home.actor.superadmin === true &&
+                            !home.actor.readOnly
+                        }
                         reportId={
                             home.actor.superadmin
                                 ? incomingReportId
@@ -1960,6 +1512,17 @@ onBack={() => run(async () => {
                                 ? incomingAuditId
                                 : ""
                         }
+                        onClearLink={() => {
+                            const next = new URLSearchParams(location.search);
+                            ["ktReport", "ktEdit", "ktAudit"].forEach(key =>
+                                next.delete(key)
+                            );
+                            const query = next.toString();
+                            navigate(
+                                `${location.pathname}${query ? `?${query}` : ""}`,
+                                { replace: true }
+                            );
+                        }}
                     />
                 )}
             </>

@@ -1,0 +1,500 @@
+{
+  "titleChoice": "First Term Uniform Test",
+  "duration": "40",
+  "useMcSheet": false,
+  "printStyle": "uniformTest",
+  "cover": {
+    "schoolEn": "KOWLOON TRUE LIGHT SCHOOL",
+    "academicYear": "2026-2027",
+    "form": "S3",
+    "date": "2026-10-30",
+    "startTime": "08:20"
+  },
+  "sections": [
+    {
+      "type": "mc",
+      "title": "Multiple-choice Questions",
+      "instruction": "Select the correct answers and put the letters in the boxes on the answer sheet.",
+      "marks": "12",
+      "onMcSheet": false,
+      "questions": [
+        {
+          "prompt": "Which of the following pairs of countries had good relations before the First World War?",
+          "options": [
+            "Germany and Britian",
+            "Britain and Austria-Hungary",
+            "Germany and Serbia",
+            "Russia and Serbia"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "D"
+          ]
+        },
+        {
+          "prompt": "Which of the following countries became communist during the First World War?",
+          "options": [
+            "China",
+            "Russia",
+            "Germany",
+            "France"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "B"
+          ]
+        },
+        {
+          "prompt": "Which of the following about colonial competition are correct?\nEuropean powers hoped to acquire resources and foreign markets from colonies.\nThe competition intensified arms race and worsened the international situation.\nThe competition led to regional conflicts among powers and worsened their relations.",
+          "options": [
+            "(i) and (ii) only",
+            "(i) and (iii) only",
+            "(ii) and (iii) only",
+            "(i), (ii) and (iii)"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "D"
+          ]
+        },
+        {
+          "prompt": "Which of the following descriptions about Britain are correct?\nThe Anglo-French relations improved since 1898.\nBritain was the largest naval and colonial empire in the world.\nBritain adopted the policy of “splendid isolation” until 1914.",
+          "options": [
+            "(i) and (ii) only",
+            "(i) and (iii) only",
+            "(ii) and (iii) only",
+            "(i), (ii) and (iii)"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "A"
+          ]
+        },
+        {
+          "pageBreakBefore": true,
+          "prompt": "Which of the following were consequences of the Franco-Prussian War (1870-71)?\nGermany humiliated France heavily after winning the war.\nFrance wanted to take revenge against Germany.\nGermany competed for Morocco in 1905.",
+          "options": [
+            "(i) and (ii) only",
+            "(i) and (iii) only",
+            "(ii) and (iii) only",
+            "(i), (ii) and (iii)"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "A"
+          ]
+        },
+        {
+          "prompt": "Which of the following underlying causes of WWI is reflected from the cartoon?",
+          "options": [
+            "Economic and colonial competition",
+            "Alliance system",
+            "Extreme nationalism",
+            "Armament race"
+          ],
+          "singleColumn": false,
+          "source": {
+            "instruction": "Refer to the following cartoon and answer {questions}.\nThe following cartoon was published in 1911. The man in the picture is Kaiser William II.",
+            "span": 2,
+            "extract": "",
+            "photoPlaceholder": true
+          },
+          "schemeAnswers": [
+            "A"
+          ]
+        },
+        {
+          "prompt": "Which of the following about the cartoonist’s view are correct?\nThe cartoonist believed Germany’s action could intensify the armament race.\nThe cartoonist claimed Germany was using its military in an aggressive way.\nThe cartoonist did not support Germany’s action in Agadir.",
+          "options": [
+            "(i) and (ii) only",
+            "(i) and (iii) only",
+            "(ii) and (iii) only",
+            "(i), (ii) and (iii)"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "C"
+          ]
+        },
+        {
+          "pageBreakBefore": true,
+          "prompt": "Which of the following about the alliance system are not correct?\nGermany gave unconditional support to its alliance member Austria-Hungary in 1914.\nRussia mobilised to support its alliance member Serbia in 1914.\nThe Triple Alliance fought with the Triple Entente in the First World War.",
+          "options": [
+            "(i) and (ii) only",
+            "(i) and (iii) only",
+            "(ii) and (iii) only",
+            "(i), (ii) and (iii)"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "C"
+          ]
+        },
+        {
+          "prompt": "Which of the following underlying causes of WWI is reflected from the passage?",
+          "options": [
+            "Economic and colonial competition",
+            "Alliance system",
+            "Extreme nationalism",
+            "Armament race"
+          ],
+          "singleColumn": false,
+          "source": {
+            "instruction": "Refer to the following passage and answer {questions}.\nThe following passage is adapted from Grandeur and Misery of Victory which Clemenceau wrote after the end of the First World War.",
+            "span": 2,
+            "extract": "German intellectuals insisted that “It is not true that Germany wanted the war.” They did not tell us where they got this lie. They forget that from 1871 till 1914 we received from Germany a series of war threats in the course of which Britain and France had to intervene with the Kaiser directly for the maintenance of peace.\n\n... Professor Haeckel demanded “the conquest of London, the division of Belgium with Holland, the annexation of north-eastern France, Poland, the Baltic Provinces, the Congo, and the most of the British colonies.” Professor Lasson said, “We are morally and intellectually superior to all men. We are peerless. So too are our organisations and our institutions.”"
+          },
+          "schemeAnswers": [
+            "A/C"
+          ]
+        },
+        {
+          "prompt": "Which of the following correctly describes Clemenceau’s view?",
+          "options": [
+            "He believed Germany did not want war but was forced to invade others.",
+            "He did not trust what the German intellectuals claimed after the war.",
+            "He thought Germany was a better nation that should rule others.",
+            "He believed that a harsh punishment against Germany was the only solution."
+          ],
+          "singleColumn": true,
+          "schemeAnswers": [
+            "B"
+          ]
+        },
+        {
+          "prompt": "Which of the following about the Bosnian Crisis are correct?\nBosnian-Herzegovina was annexed by Austria-Hungary.\nRussia did not offer support Serbia to stand firm in the crisis.\nBritain and France did not choose to intervene in the crisis.",
+          "options": [
+            "(i) and (ii) only",
+            "(i) and (iii) only",
+            "(ii) and (iii) only",
+            "(i), (ii) and (iii)"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "D"
+          ]
+        },
+        {
+          "prompt": "When did the First World War end?",
+          "options": [
+            "1917",
+            "1918",
+            "1919",
+            "1920"
+          ],
+          "singleColumn": false,
+          "schemeAnswers": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "matching",
+      "title": "Matching",
+      "pageBreakBefore": true,
+      "marks": "7",
+      "onMcSheet": false,
+      "questions": [],
+      "matching": [
+        {
+          "kind": "table",
+          "title": "Table A: Extreme nationalist ideas",
+          "instruction": "Match the extreme nationalist ideas in Table A and the flags in Table B to their respective countries labelled in Figure C by filling in the appropriate letters in the blanks. The same letter can be used more than once.",
+          "reuseChoices": true,
+          "labels": "numbers",
+          "columns": 2,
+          "items": [
+            {
+              "text": "Pan-Germanism",
+              "schemeAnswers": [
+                "C"
+              ]
+            },
+            {
+              "text": "French Revenge Movement",
+              "schemeAnswers": [
+                "B"
+              ]
+            },
+            {
+              "text": "Pan-Slavism",
+              "schemeAnswers": [
+                "D"
+              ]
+            },
+            {
+              "text": "Greater Serbian Movement",
+              "schemeAnswers": [
+                "G"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "table",
+          "title": "Table B: Flags",
+          "labels": "numbers",
+          "columns": 3,
+          "items": [
+            {
+              "text": "",
+              "photoPlaceholder": true,
+              "schemeAnswers": [
+                "E"
+              ]
+            },
+            {
+              "text": "",
+              "photoPlaceholder": true,
+              "schemeAnswers": [
+                "F"
+              ]
+            },
+            {
+              "text": "",
+              "photoPlaceholder": true,
+              "schemeAnswers": [
+                "B"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "figure",
+          "title": "Figure C: Map of Europe in the Early 20th century"
+        }
+      ]
+    },
+    {
+      "type": "chronology",
+      "title": "Sequencing",
+      "pageBreakBefore": true,
+      "instruction": "Arrange the following events in chronological order (earliest event on the left) and put the answers in the spaces provided on the answer sheet. Marks are awarded only when the order is completely correct.",
+      "marks": "3",
+      "onMcSheet": false,
+      "questions": [],
+      "written": [
+        {
+          "topic": "International situation before the First World War",
+          "events": [
+            "The Triple Entente was formed.",
+            "Germany was unified.",
+            "The Triple Alliance was formed."
+          ],
+          "schemeAnswers": [
+            "B",
+            "C",
+            "A"
+          ]
+        },
+        {
+          "topic": "Course of the First World War",
+          "events": [
+            "The US joined the First World War",
+            "Germany sunk the British ship, Lusitania.",
+            "Belgium was invaded by Germany."
+          ],
+          "schemeAnswers": [
+            "C",
+            "B",
+            "A"
+          ]
+        },
+        {
+          "topic": "Sarajevo Incident and the July Crisis",
+          "events": [
+            "France and Britain joined the war.",
+            "Austria-Hungary sent the ultimatum to Serbia.",
+            "Assassination of Archduke Franz Ferdinand."
+          ],
+          "schemeAnswers": [
+            "C",
+            "B",
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "blanks",
+      "title": "Fill in the blanks",
+      "instruction": "Put the most suitable answers in the boxes provided on the answer sheet.",
+      "marks": "5",
+      "onMcSheet": false,
+      "questions": [],
+      "written": [
+        {
+          "statement": "To avoid fighting a two-front war against both France and Russia, Germany developed the [blank], a military strategy that involved a rapid invasion of France through neutral Belgium.",
+          "schemeAnswers": [
+            "Schlieffen Plan"
+          ]
+        },
+        {
+          "statement": "In 1917, Germany resumed a policy of [blank] warfare, meaning their U-boats would sink any merchant or passenger ship in British waters without warning, which ultimately brought the United States into the war.",
+          "schemeAnswers": [
+            "Unrestricted submarine"
+          ]
+        },
+        {
+          "statement": "Powers engaged in the arms race and adopted [blank] to recruit more soldiers for their armies. Some powers, such as Britain and Germany, also competed in building [blank] for their navies.",
+          "schemeAnswers": [
+            "Conscription",
+            "Dreadnoughts/gunboats/warships"
+          ]
+        },
+        {
+          "statement": "The Treaty of Versailles angered the Chinese public because the German-leased territories in [blank] province were invaded and transferred to Japan instead of being returned to China.",
+          "schemeAnswers": [
+            "Shandong/Shantung"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "short",
+      "title": "Short Questions",
+      "marks": "3",
+      "onMcSheet": false,
+      "questions": [],
+      "written": [
+        {
+          "prompt": "Explain the similarity and difference between nationalism and extreme nationalism.",
+          "marks": "Similarity: 1 mark; Difference 2 marks",
+          "answerRows": 5,
+          "schemeAnswers": [
+            "While nationalism and extreme nationalism are both about the pursuit of national",
+            "glory/pride (1), the former is achieved through gaining national independence (1), whereas",
+            "the latter is achieved through the use of force to expand and conquer others (1)."
+          ]
+        }
+      ]
+    },
+    {
+      "type": "dbq",
+      "title": "Data-Based Questions",
+      "pageBreakBefore": true,
+      "instruction": "Answer the following questions in complete sentences.",
+      "marks": "20",
+      "onMcSheet": false,
+      "questions": [],
+      "dbqSets": [
+        {
+          "marks": "9",
+          "sources": [
+            {
+              "description": "The cartoon was published in Britain in 1896.",
+              "photoPlaceholder": true,
+              "caption": "The Story of Fidgety* William\n‘Let me see if William can be a little gentleman;\nLet me see if he is able to sit still for once at a table!’",
+              "glossary": "*fidgety: making continuous, small movements that annoy other people"
+            }
+          ],
+          "questions": [
+            {
+              "prompt": "Did the cartoonist believe that the Triple Alliance was a stable alliance? Explain your answer with reference to Source A.",
+              "marks": "3",
+              "subquestions": [],
+              "answerRows": 7,
+              "schemeAnswers": [
+                "The Triple Alliance was not a stable alliance.",
+                "From Source A, Italy and Austria-Hungary looked very shocked and scared when William,",
+                "who represented Germany, was fidgeting at the table of Europe. This shows that the",
+                "members of Triple Alliance do not stand together and agree on Germany’s decisions.//",
+                "Germany is very likely to spill the soup of Triple Alliance, leading to the dissolution of the",
+                "alliance and reflecting its instability."
+              ]
+            },
+            {
+              "prompt": "“Germany worsened the European situation by causing troubles everywhere.” Do you agree? Explain your answer with reference to Source A and your own knowledge of the historical development in 1896-1914.",
+              "marks": "Source A: 2 marks; Own knowledge: 4 marks",
+              "subquestions": [],
+              "answerRows": 17,
+              "schemeAnswers": [
+                "Yes, I agree.",
+                null,
+                "From Source A, the caption and cartoon suggest that it is very difficult for ‘William to sit",
+                "still for once at a table,’ which represents Europe. This shows that Germany is messing",
+                "around in Europe and caused a lot of troubles, which worsened the European",
+                "situation.",
+                null,
+                "From my own knowledge, Germany started the First Moroccan Crisis by supporting Britain",
+                "Moroccan independence, which was under French influence. This upset France and its allies",
+                "and Russia and worsened the relations between the two blocs.",
+                null,
+                "From my own knowledge, Germany supported Austria-Hungary to annex Bosnia-",
+                "Herzegovina in 1908. This upset Serbia and its ally Russia, which ultimately led to more",
+                "anti-Austro-Hungarian sentiments and paved the way to the Sarajevo Incident."
+              ]
+            }
+          ]
+        },
+        {
+          "marks": "11",
+          "sources": [
+            {
+              "description": "The following extract is adapted from the memoir of a member of the German Social Democrats in 1929.",
+              "extract": "The peace treaty handed to the representative on 7 May is the most unfair treaty ever drawn under blind hatred and unreasonable rage ... although the German Kaiser has fled, that is, absent; although the Prussian militarism has collapsed in contrast to the fully armed Allies; despite an elected parliament and a German race represented by a government led by a Social Democrat President and Prime Minister. Despite all these, we still have this crazy and dominant treaty which makes 70 million slaves for generations while depriving the nation of its reputation and defence ..."
+            }
+          ],
+          "questions": [
+            {
+              "prompt": "With reference to your own knowledge, what is the name of the peace treaty?",
+              "marks": "1",
+              "subquestions": [],
+              "answerRows": 1,
+              "schemeAnswers": [
+                "Treaty of Versailles"
+              ]
+            },
+            {
+              "prompt": "With reference to your own knowledge, name the representatives who were in charge of drafting the peace treaty.",
+              "marks": "3",
+              "subquestions": [],
+              "answerRows": 6,
+              "schemeAnswers": [
+                "They were Georges Clemenceau, Lloyd George and Woodrow Wilson.",
+                "(Surnames only are acceptable)"
+              ],
+              "schemeRows": 2
+            },
+            {
+              "prompt": "What was the author’s view of the peace treaty? Cite one clue from Source B to explain your answer.",
+              "marks": "3",
+              "subquestions": [],
+              "answerRows": 6,
+              "schemeAnswers": [
+                "The author believed the peace treaty was unfair/too harsh/unreasonable.",
+                "From Source B, “The peace treaty handed to the representative on 7 May is the most unfair",
+                "treaty ever drawn under blind hatred and unreasonable rage.” This shows that the author",
+                "believed the treaty only served the victorious powers to take revenge on Germany.//",
+                "“we still have this crazy and dominant treaty which makes 70 million slaves for generations",
+                "while depriving the nation of its reputation and defence.” This shows that the author",
+                "believed Germany was reduced to less than a sovereign.",
+                "(Other clues are unacceptable)"
+              ],
+              "schemeRows": 8
+            },
+            {
+              "prompt": "With reference to your own knowledge, suggest two examples that support the author’s view of the peace treaty.",
+              "marks": "4",
+              "subquestions": [],
+              "answerRows": 11,
+              "schemeAnswers": [
+                "Germany had to pay huge reparations of £6.6 billion (1), which was unbearable for the",
+                "German economy. (1)//",
+                "Germany had to reduce its army to only 100,000 men (1), which meant it could not defend",
+                "itself properly. (1)//",
+                "Germany had to bear the full responsibility for initiating the First World War (1), which was",
+                "unfair as other powers were also involved in starting WWI. (1)//",
+                "(If the view was unfair in (c)) The Treaty of Versailles was completely decided by the",
+                "victorious powers, and the defeated powers such as Germany and Austria-Hungary were not",
+                "involved. (2)",
+                "(Other reasonable answers)"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

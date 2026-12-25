@@ -910,15 +910,48 @@ exports.archiveClassAssessments = functions
                 });
             });
 
-            const visibleAssessments = await studentVisibleAssessments(
-                [...assessments.values()],
-                account
-            );
+            const [
+                visibleAssessments,
+                classStudentsSnapshot,
+                dseSnapshot
+            ] = await Promise.all([
+                studentVisibleAssessments(
+                    [...assessments.values()],
+                    account
+                ),
+                db.collection("students")
+                    .where("className", "==", className)
+                    .select("isDeleted", "isDummy")
+                    .get(),
+                db.collection("archives")
+                    .where("origin", "==", "DSE Pastpaper")
+                    .select("year")
+                    .get()
+            ]);
+
+            // IDs only. Lets the dashboard rank a student within this class
+            // when an assessment is shared by several classes.
+            const classStudentIds = classStudentsSnapshot.docs
+                .filter(document => {
+                    const student = document.data();
+                    return !student.isDeleted && !student.isDummy;
+                })
+                .map(document => document.id);
+
+            // SP / PP and other non-numeric years are ignored.
+            const dseYears = dseSnapshot.docs
+                .map(document => String(document.data().year ?? "").trim())
+                .filter(year => /^\d{4}$/.test(year))
+                .map(Number);
 
             return {
                 effectiveEmail: account.email,
                 className,
-                assessments: visibleAssessments
+                assessments: visibleAssessments,
+                classStudentIds,
+                newestDseYear: dseYears.length
+                    ? Math.max(...dseYears)
+                    : null
             };
         } catch (error) {
             if (error instanceof functions.https.HttpsError) {

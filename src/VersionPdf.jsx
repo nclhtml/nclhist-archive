@@ -125,7 +125,7 @@ export default function VersionPdfPage() {
   const { url, error } = useVersionPdf(fileUrl);
 
   return (
-    <main className="flex flex-col min-h-[85vh] p-3 gap-3">
+    <main className="page-frame flex flex-col min-h-[85vh] py-3 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-bold text-slate-800">Assigned document PDF</h1>
 

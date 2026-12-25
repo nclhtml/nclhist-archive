@@ -907,3 +907,113 @@
         max-height: 380px;
     }
 }
+/* Question bank workspace */
+
+.kt .kt-subnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 18px 0 4px;
+    padding: 6px;
+    border: 1px solid var(--kt-border);
+    border-radius: 14px;
+    background: #f5f8fa;
+}
+
+.kt .kt-subnav button {
+    background: transparent;
+    color: #40566b;
+    padding: 8px 14px;
+}
+
+.kt .kt-subnav button:hover:not(:disabled) {
+    background: #e4edf2;
+}
+
+.kt .kt-subnav button.active {
+    background: #fff;
+    color: var(--kt-blue);
+    box-shadow: 0 1px 4px #29476122;
+}
+
+.kt .kt-subnav button.alert {
+    color: #9a3412;
+}
+
+.kt .kt-subnav button.alert::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: #ea580c;
+    vertical-align: middle;
+}
+
+.kt .kt-status {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.kt .kt-status-active {
+    background: #e6f4ea;
+    color: #1e6b3a;
+}
+
+.kt .kt-status-held {
+    background: #fff1e6;
+    color: #9a3412;
+}
+
+.kt .kt-status-inactive {
+    background: #eef1f4;
+    color: #55687a;
+}
+
+.kt .kt-steps {
+    margin: 8px 0 16px;
+    padding-left: 22px;
+}
+
+.kt .kt-steps > li {
+    margin: 8px 0;
+}
+
+.kt .kt-steps > li.done {
+    color: var(--kt-muted);
+}
+
+.kt .kt-plain-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.kt .kt-plain-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+}
+
+.kt .kt-step-heading {
+    margin: 26px 0 0;
+}
+
+.kt .kt-maintenance {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.kt .kt-maintenance > div {
+    padding: 16px;
+    border: 1px solid var(--kt-border);
+    border-radius: 12px;
+}

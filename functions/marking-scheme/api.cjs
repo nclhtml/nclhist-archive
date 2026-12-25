@@ -26,7 +26,9 @@ const {
 } = require("./questionPaper.cjs");
 
 const {
-  handleGeneratorDocumentAction
+  handleGeneratorDocumentAction,
+  juniorDraft,
+  MAX_JUNIOR_BYTES
 } = require("./generatorDocuments.cjs");
 
 const {
@@ -37,6 +39,7 @@ const {
   examFooter
 } = require("./examPaper.cjs");
 const { essayWordChildren } = require("./essaySchemes.cjs");
+const { exportJuniorAnswerSheet, exportJuniorExamPaper, exportJuniorMarkingScheme } = require("./juniorExamPaper.cjs");
 
 const SUPER_ADMIN = "clng@ktls.edu.hk";
 
@@ -1064,7 +1067,11 @@ exports.markingSchemeApi = functions
         );
       }
 
-if (data.action === "authorize") {
+      if (data.action === "loadJuniorSample") {
+        return { junior: juniorDraft(require("./s3UniformTest.json")) };
+      }
+
+      if (data.action === "authorize") {
         return {
           authorized: true
         };
@@ -1084,11 +1091,27 @@ if (data.action === "authorize") {
         );
       }
 
-if (data.action === "exportExam") {
-        if (JSON.stringify(data).length > 2000000) {
+      const junior = ["exportJuniorExam", "exportJuniorAnswerSheet", "exportJuniorMarkingScheme"].includes(data.action);
+      if (junior || data.action === "exportExam") {
+        const limit = junior ? MAX_JUNIOR_BYTES : 2000000;
+        if (JSON.stringify(data).length > limit) {
           fail("resource-exhausted", "This exam is too large to export.");
         }
+      }
 
+      if (data.action === "exportJuniorExam") {
+        return await exportJuniorExamPaper(data);
+      }
+
+      if (data.action === "exportJuniorAnswerSheet") {
+        return await exportJuniorAnswerSheet(data);
+      }
+
+      if (data.action === "exportJuniorMarkingScheme") {
+        return await exportJuniorMarkingScheme(data);
+      }
+
+      if (data.action === "exportExam") {
         const { language, kind, paper, paperBlocks } = data;
         const preview = kind === "preview";
         const exam = readExam(

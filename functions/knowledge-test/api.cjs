@@ -2087,6 +2087,9 @@ requireValue(
                 case "bankSave":
                     return await bankTools.save(actor, data);
 
+                case "bankCreate":
+                    return await bankTools.create(actor, data);
+
                 case "questionReportSubmit":
                     return await bankTools.submitReport(actor, data);
 

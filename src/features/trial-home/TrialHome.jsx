@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
-import { LayoutGrid, Map } from 'lucide-react';
+import { LayoutGrid, LogOut, Map } from 'lucide-react';
 import DeckHome from './DeckHome.jsx';
 import WarRoomHome from './WarRoomHome.jsx';
 import useCampaign from './useCampaign.js';
@@ -59,6 +60,7 @@ export default function TrialHome() {
     assigned: assignedOrders(home?.assignments)
   };
   const [layout, setLayout] = useState(initialLayout);
+  const navigate = useNavigate();
 
   const changeLayout = next => {
     campaign.sfx('tap');
@@ -70,7 +72,20 @@ export default function TrialHome() {
     }
   };
 
-  const layoutSwitch = <LayoutSwitch layout={layout} onChange={changeLayout} tr={campaign.tr} />;
+  const layoutSwitch = (
+    <div className="th-switch-row">
+      <LayoutSwitch layout={layout} onChange={changeLayout} tr={campaign.tr} />
+      <button
+        type="button"
+        className="th-exit-btn"
+        onClick={() => navigate('/')}
+        title={campaign.tr('exitSite')}
+        aria-label={campaign.tr('exitSite')}
+      >
+        <LogOut size={14} />
+      </button>
+    </div>
+  );
   const Layout = layout === 'room' ? WarRoomHome : DeckHome;
 
   return (

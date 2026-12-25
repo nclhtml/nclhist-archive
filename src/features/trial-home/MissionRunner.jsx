@@ -288,35 +288,45 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
 
           {q.type === 'matching' && (
             <div className="br-matching">
-              {q.right.length > q.left.length && (
-                <p className="br-hint">{t('extraOptions', { left: q.left.length, right: q.right.length })}</p>
-              )}
+              <p className="br-hint">
+                {q.right.length > q.left.length
+                  ? t('extraOptions', { left: q.left.length, right: q.right.length })
+                  : t('matchHint')}
+              </p>
               {q.left.map((left, index) => {
                 const matches = Array.isArray(value) ? value : q.left.map(() => null);
+                const correctMatch = checked && reveal ? reveal.answer?.[index] : null;
                 return (
-                  <label key={index} className="br-match-row">
-                    <span>{left}</span>
-                    <select
-                      disabled={busy || checked || pending}
-                      value={matches[index] ?? ''}
-                      onChange={event => {
-                        const next = [...matches];
-                        next[index] = event.target.value === '' ? null : Number(event.target.value);
-                        updateAnswer(q.id, next);
-                      }}
-                    >
-                      <option value="">{t('chooseMatch')}</option>
-                      {q.right.map((right, rightIndex) => (
-                        <option
-                          key={rightIndex}
-                          value={rightIndex}
-                          disabled={matches.some((v, i) => i !== index && v === rightIndex)}
-                        >
-                          {right}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div key={index} className="br-match-row" role="group" aria-label={left}>
+                    <span className="br-match-left">{left}</span>
+                    <div className="br-match-chips">
+                      {q.right.map((right, rightIndex) => {
+                        const mine = matches[index] === rightIndex;
+                        const usedElsewhere = matches.some((v, i) => i !== index && v === rightIndex);
+                        const state = checked
+                          ? correctMatch === rightIndex ? 'is-correct' : mine ? 'is-wrong' : 'is-faded'
+                          : mine ? 'is-picked' : usedElsewhere ? 'is-used' : '';
+                        return (
+                          <button
+                            type="button"
+                            key={rightIndex}
+                            className={`br-chip-btn ${state}`}
+                            aria-pressed={mine}
+                            disabled={busy || checked || pending}
+                            onClick={() => {
+                              sfx('tap');
+                              // Picking an option already used elsewhere moves it here.
+                              const next = matches.map((v, i) => (i !== index && v === rightIndex ? null : v));
+                              next[index] = mine ? null : rightIndex;
+                              updateAnswer(q.id, next);
+                            }}
+                          >
+                            {right}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -326,8 +336,12 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
             <>
               <p className="br-hint">{t('sequenceHint')}</p>
               <ol className="br-sequence">
-                {sequence.map((item, index) => (
-                  <Motion.li key={item} layout>
+                {sequence.map((item, index) => {
+                  const placed = checked && reveal
+                    ? (reveal.answer?.[index] === item ? 'is-correct' : 'is-wrong')
+                    : '';
+                  return (
+                  <Motion.li key={item} layout className={placed}>
                     <span className="br-seq-num">{index + 1}</span>
                     <span className="br-seq-text">{q.items[item]}</span>
                     <span className="br-seq-arrows">
@@ -349,7 +363,8 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
                       </button>
                     </span>
                   </Motion.li>
-                ))}
+                  );
+                })}
               </ol>
             </>
           )}

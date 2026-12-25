@@ -9,6 +9,7 @@ import { rememberKnowledgeLoginReturn } from '../knowledge-test/loginReturn.js';
 import { CampaignOverlays, PlayerHud } from './CampaignUI.jsx';
 import Debrief from './Debrief.jsx';
 import MissionRunner from './MissionRunner.jsx';
+import Transmitting from './Transmitting.jsx';
 import { translateBriefing } from './briefingText.js';
 import { topicLabel } from './i18n.js';
 import { ESSAY_TOPIC, MIXES, assignedOrders, drillFromAttempt, mixTopics } from './knowledgeLink.js';
@@ -42,7 +43,7 @@ function attemptName(attempt, language) {
   return language === 'zh' ? '混合任務' : 'Mixed mission';
 }
 
-function TopicNote({ topic, stats, language, orderTag, disabled, onSelect, index }) {
+function TopicNote({ topic, stats, language, orderTag, disabled, onSelect, index, fileNo }) {
   const t = (key, vars) => translateBriefing(language, key, vars);
   const runs = stats?.runs || 0;
   const tilt = [-2, 1.5, -1, 2, -1.5, 1][index % 6];
@@ -61,18 +62,19 @@ function TopicNote({ topic, stats, language, orderTag, disabled, onSelect, index
     >
       <span className="br-pin" aria-hidden="true" />
       {orderTag && <span className="br-note-order"><Target size={11} /> {orderTag}</span>}
+      <span className="br-note-file">{fileNo}</span>
       <strong className="br-note-title">{localizedTopic(topic.id, language)}</strong>
       {topic.ready ? (
         <span className="br-note-meta">
           {runs ? (
             <>
               <span>{t('runs', { n: runs })}</span>
-              <span>{t('bestAcc', { pct: accuracy(stats.correct, stats.answered) })}</span>
+              <span className="br-ink-stamp">{accuracy(stats.correct, stats.answered)}</span>
             </>
           ) : <span className="br-note-new">{t('newTopic')}</span>}
         </span>
       ) : (
-        <span className="br-note-meta"><Lock size={12} /> {t('locked')}</span>
+        <span className="br-note-meta br-note-locked"><Lock size={12} /> {t('locked')}</span>
       )}
     </Motion.button>
   );
@@ -386,6 +388,7 @@ export default function BriefingRoom() {
                   <TopicNote
                     key={topic.id}
                     index={index}
+                    fileNo={`${language === 'zh' ? '檔案' : 'FILE'} ${theme}-${String(index + 1).padStart(2, '0')}`}
                     topic={topic}
                     stats={stats[topic.id]}
                     language={language}
@@ -417,7 +420,7 @@ export default function BriefingRoom() {
                   transition={{ delay: 0.1 + index * 0.08 }}
                   whileHover={ready.length ? { y: -4 } : undefined}
                 >
-                  <span className="br-pin" aria-hidden="true" />
+                  <span className="br-folder-tab">{language === 'zh' ? '行動' : 'OPERATION'}</span>
                   {mixOrder && <span className="br-note-order"><Target size={11} /> {language === 'zh' ? '本週命令' : 'Weekly order'}</span>}
                   <span className="br-op-code">{language === 'zh' ? mix.codeZh : mix.codeEn}</span>
                   <strong>{language === 'zh' ? mix.zh : mix.en}</strong>
@@ -441,7 +444,7 @@ export default function BriefingRoom() {
                 onClick={() => { sfx('open'); setSelected(missionFor(ESSAY_TOPIC, home, language)); }}
                 whileHover={essay.ready ? { y: -4 } : undefined}
               >
-                <span className="br-pin" aria-hidden="true" />
+                <span className="br-folder-tab">{language === 'zh' ? '特別' : 'SPECIAL'}</span>
                 <span className="br-op-code">{language === 'zh' ? '技巧' : 'Skills'}</span>
                 <strong>{t('essayTitle')}</strong>
                 <span className="br-op-topics">{essay.ready ? t('essayDesc') : t('lockedEssay')}</span>
@@ -569,7 +572,7 @@ export default function BriefingRoom() {
           )}
         </AnimatePresence>
 
-        {busy && <div className="br-working" role="status">{t('working')}</div>}
+        <Transmitting active={busy} label={t('working')} />
 
         <CampaignOverlays campaign={fullCampaign} />
       </div>

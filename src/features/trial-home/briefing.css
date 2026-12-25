@@ -611,6 +611,351 @@
 .wr-urgent-tag { flex: none; padding: 0 5px; border: 1px solid #ff8a80; color: #ff8a80; font-size: 9px; font-weight: 900; letter-spacing: 0.12em; }
 .wr-urgent-link { padding: 0; border: none; background: none; color: #fff6dc; text-align: left; text-decoration: underline; cursor: pointer; font: inherit; }
 
+/* ---------- Aged paper: board cards, folders, telegrams, dossier, mission ---------- */
+.br-root {
+  --br-typewriter: 'American Typewriter', 'Courier Prime', 'Courier New', 'Kaiti TC', 'STKaiti', monospace;
+}
+
+.br-note {
+  min-height: 118px;
+  padding: 20px 14px 12px 16px;
+  border-radius: 2px;
+  background: url('/assets/trial-home/paper-card.webp') center / cover, #e8d6a8;
+  font-family: var(--br-typewriter);
+  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.25), 3px 10px 18px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(0 1%, 4% 0, 37% 1%, 70% 0, 100% 1%, 99% 40%, 100% 99%, 62% 100%, 30% 99%, 1% 100%, 0 60%);
+}
+
+.br-note::after {
+  /* Slight curl shadow along the bottom edge. */
+  content: '';
+  position: absolute;
+  inset: auto 6% 0 6%;
+  height: 12px;
+  background: linear-gradient(180deg, transparent, rgba(80, 50, 10, 0.18));
+  pointer-events: none;
+}
+
+.br-note-file {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #9b2226;
+  opacity: 0.85;
+}
+
+.br-note-title {
+  font-family: var(--br-typewriter);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #1e140a;
+  text-shadow: 0 0 1px rgba(30, 20, 10, 0.5);
+}
+
+.br-note-meta { font-family: var(--br-typewriter); color: #4a3519; }
+.br-note-new { font-family: var(--br-typewriter); color: #9b2226; font-style: italic; }
+.br-note-locked { color: #6b5a3a; }
+
+.br-ink-stamp {
+  display: inline-grid;
+  place-items: center;
+  min-width: 46px;
+  height: 46px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 2px solid rgba(155, 34, 38, 0.75);
+  border-radius: 50%;
+  color: rgba(155, 34, 38, 0.85);
+  font-family: var(--th-display);
+  font-weight: 900;
+  font-size: 13px;
+  transform: rotate(-12deg);
+  mix-blend-mode: multiply;
+  box-shadow: inset 0 0 0 3px rgba(155, 34, 38, 0.15);
+}
+
+.br-pin {
+  top: -4px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: radial-gradient(circle at 32% 30%, #ffd0c8 0 12%, #c62828 30%, #6d0f0f 75%);
+  box-shadow: 2px 5px 5px rgba(0, 0, 0, 0.55);
+}
+
+.br-pin::after {
+  /* Shadow of the needle on the paper. */
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 12px;
+  width: 2px;
+  height: 9px;
+  background: rgba(0, 0, 0, 0.35);
+  transform: rotate(-25deg);
+  filter: blur(0.5px);
+}
+
+.br-note-order {
+  top: 6px;
+  right: 8px;
+  padding: 3px 8px;
+  background: rgba(240, 214, 140, 0.92);
+  color: #3d2b10;
+  font-family: var(--br-typewriter);
+  letter-spacing: 0.05em;
+  transform: rotate(4deg);
+  clip-path: polygon(3% 0, 97% 4%, 100% 95%, 0 100%);
+  box-shadow: none;
+  mix-blend-mode: normal;
+}
+
+/* Operations: manila folders with a labelled tab. */
+.br-op {
+  min-height: 132px;
+  margin-top: 16px;
+  padding: 18px 16px 14px;
+  border-radius: 0 6px 6px 6px;
+  background: url('/assets/trial-home/paper-folder.webp') center / cover, #c9a36a;
+  font-family: var(--br-typewriter);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.25), 4px 12px 20px rgba(0, 0, 0, 0.55);
+  overflow: visible;
+}
+
+.br-folder-tab {
+  position: absolute;
+  top: -18px;
+  left: 0;
+  padding: 3px 14px 2px;
+  border-radius: 6px 6px 0 0;
+  background: url('/assets/trial-home/paper-folder.webp') top left / 400px auto, #c9a36a;
+  color: #4a3519;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.br-op strong {
+  font-family: var(--br-typewriter);
+  font-size: 19px;
+  color: #1e140a;
+  text-shadow: 0 0 1px rgba(30, 20, 10, 0.45);
+}
+
+.br-op-code {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border: 2px solid currentColor;
+  color: rgba(155, 34, 38, 0.85);
+  font-family: var(--th-display);
+  font-weight: 900;
+  transform: rotate(-3deg);
+  mix-blend-mode: multiply;
+}
+
+.br-op-topics { font-family: var(--br-typewriter); color: #4a3519; }
+
+/* Colour each folder by a coloured file label rather than a modern tint. */
+.br-op--mix-a, .br-op--mix-b, .br-op--mix-all, .br-op--essay { background: url('/assets/trial-home/paper-folder.webp') center / cover, #c9a36a; }
+.br-op::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 14px;
+  width: 10px;
+  height: 100%;
+  background: var(--folder-stripe, transparent);
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+.br-op--mix-a { --folder-stripe: #a33a2a; }
+.br-op--mix-b { --folder-stripe: #2e4f7a; }
+.br-op--mix-all { --folder-stripe: #b8860b; box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.25), 4px 12px 20px rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 207, 64, 0.35); }
+.br-op--essay { --folder-stripe: #5b3a7a; }
+.br-op--classified { margin-top: 16px; background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.35) 0 10px, rgba(0, 0, 0, 0.5) 10px 20px); }
+.br-op--classified::before { display: none; }
+
+/* Telegrams: printed form with a banner and pasted tape strip. */
+.br-telegram {
+  padding: 30px 14px 12px;
+  border-left: none;
+  border-radius: 2px;
+  background: url('/assets/trial-home/paper-card.webp') center / cover, #efe0b6;
+  font-family: var(--br-typewriter);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.2), 3px 10px 18px rgba(0, 0, 0, 0.55);
+}
+
+.br-telegram::before {
+  content: 'TELEGRAM · 電報';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 4px 12px;
+  background: #6b4f2a;
+  color: #f4e9cc;
+  font-family: var(--th-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+.br-telegram.is-urgent::before { background: #8a1c20; }
+
+.br-telegram strong {
+  display: inline;
+  padding: 1px 4px;
+  background: rgba(255, 255, 255, 0.55);
+  font-family: var(--br-typewriter);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.br-telegram-stamp { mix-blend-mode: multiply; }
+
+/* Dossier opens as a manila folder. */
+.br-dossier, .br-dialog {
+  border-radius: 0 6px 6px 6px;
+  background: url('/assets/trial-home/paper-folder.webp') center / cover, #c9a36a;
+}
+
+.br-dossier::before {
+  background: url('/assets/trial-home/paper-folder.webp') top left / 400px auto, #c9a36a;
+}
+
+.br-dossier h2, .br-dialog h2 { font-family: var(--br-typewriter); text-transform: uppercase; letter-spacing: 0.02em; }
+.br-dossier-facts, .br-rules { font-family: var(--br-typewriter); }
+
+/* Mission: question printed on an aged index card. */
+.br-card {
+  border-radius: 2px;
+  background: url('/assets/trial-home/paper-card.webp') center / cover, #efe0b6;
+}
+
+.br-card::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 90px;
+  height: 22px;
+  margin-left: -45px;
+  background: rgba(235, 220, 170, 0.75);
+  transform: rotate(-2deg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.br-qnum { font-family: var(--br-typewriter); }
+.br-prompt { font-family: var(--br-typewriter); font-weight: 700; color: #1e140a; text-shadow: 0 0 1px rgba(30, 20, 10, 0.35); }
+
+/* Matching chips */
+.br-match-row { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 8px 0; border-bottom: 1px dashed rgba(42, 29, 14, 0.3); }
+.br-match-left { font-family: var(--br-typewriter); font-weight: 700; }
+.br-match-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.br-chip-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 2px solid rgba(42, 29, 14, 0.3);
+  border-radius: 10px;
+  background: #fffaf0;
+  color: var(--br-ink);
+  font-family: var(--th-display);
+  font-size: 14px;
+  text-align: left;
+  box-shadow: 0 2px 0 rgba(42, 29, 14, 0.25);
+  cursor: pointer;
+}
+
+.br-chip-btn:disabled { cursor: default; }
+.br-chip-btn.is-picked { border-color: #b5651d; background: #ffe7a8; box-shadow: 0 0 0 2px rgba(181, 101, 29, 0.35); }
+.br-chip-btn.is-used { opacity: 0.45; }
+.br-chip-btn.is-correct { border-color: var(--br-green); background: #d4f5df; }
+.br-chip-btn.is-wrong { border-color: var(--br-red); background: #fbd5d5; }
+.br-chip-btn.is-faded { opacity: 0.4; }
+
+.br-sequence li.is-correct { border-color: var(--br-green); background: #e2f7e9; }
+.br-sequence li.is-wrong { border-color: var(--br-red); background: #fbe1e1; }
+
+/* Essay recognition: 11 short fixed options fit two per row on phones. */
+.br-options.is-many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.br-options.is-many .br-option { min-height: 44px; padding: 6px 28px 6px 6px; gap: 8px; font-size: 13px; line-height: 1.25; }
+.br-options.is-many .br-letter { width: 24px; height: 24px; font-size: 12px; border-radius: 6px; }
+.br-options.is-many .br-mark { right: 4px; width: 20px; height: 20px; }
+
+/* Transmitting: telegraph key with Morse paper tape */
+.tx {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 290;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(380px, calc(100vw - 24px));
+  margin-left: calc(min(380px, calc(100vw - 24px)) / -2);
+  padding: 10px 14px 10px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--th-brass);
+  background: linear-gradient(180deg, rgba(30, 24, 12, 0.97), rgba(12, 10, 5, 0.97));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7), 0 0 24px rgba(255, 180, 60, 0.25);
+  pointer-events: none;
+}
+
+.tx-device { position: relative; flex: none; width: 72px; height: 72px; }
+.tx-key { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: screen; animation: tx-tap 0.9s steps(1) infinite; }
+
+@keyframes tx-tap {
+  0%, 20%, 45%, 55%, 100% { transform: translateY(0); }
+  10%, 50% { transform: translateY(2px) rotate(-1deg); }
+}
+
+.tx-lamp {
+  position: absolute;
+  right: 6px;
+  top: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffb347;
+  box-shadow: 0 0 10px 3px rgba(255, 170, 60, 0.9);
+  animation: tx-blink 0.9s steps(1) infinite;
+}
+
+@keyframes tx-blink { 0%, 30%, 60%, 100% { opacity: 1; } 15%, 45%, 75% { opacity: 0.15; } }
+
+.tx-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.tx-label { color: #ffcf40; font-family: var(--th-display); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
+
+.tx-tape {
+  height: 22px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f4e9cc, #ddc895);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.tx-tape span {
+  display: inline-block;
+  padding-left: 100%;
+  white-space: pre;
+  color: #2a1d0e;
+  font-family: 'Courier New', monospace;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 22px;
+  animation: tx-scroll 6s linear infinite;
+}
+
+@keyframes tx-scroll { to { transform: translateX(-100%); } }
+
+.tx-signal { display: flex; align-items: flex-end; gap: 3px; height: 12px; }
+.tx-signal i { width: 4px; background: #7be0a0; border-radius: 1px; animation: tx-bar 0.6s ease-in-out infinite alternate; }
+
+@keyframes tx-bar { from { height: 20%; } to { height: 100%; } }
+
 @media (min-width: 720px) {
   .br-theatres { grid-template-columns: 1fr 1.6fr; }
   .br-theatres .br-section:first-child .br-notes { grid-template-columns: 1fr; }
@@ -633,5 +978,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tx-key, .tx-lamp, .tx-tape span, .tx-signal i { animation: none; }
   .br-telegram.is-urgent, .br-phone-dot, .br-option.is-pending, .br-checking, .wr-urgent-badge, .br-working { animation: none; }
 }

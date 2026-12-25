@@ -116,6 +116,28 @@
   color: #2a1a00;
 }
 
+.th-switch-row { display: inline-flex; align-items: center; gap: 6px; }
+
+.th-exit-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--th-line);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--th-ink-dim);
+}
+
+.th-exit-btn:hover { color: #ff8a80; border-color: #ff8a80; }
+
+.th-lang-btn { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 800; }
+
+/* Installed app: keep game chrome clear of the notch and home indicator. */
+@media (display-mode: standalone) {
+  .th-root { padding-bottom: env(safe-area-inset-bottom); }
+}
+
 .th-hud {
   position: relative;
   display: flex;

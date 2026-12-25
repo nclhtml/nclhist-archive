@@ -691,7 +691,9 @@ const Layout = ({ children }) => {
   const isLottery = location.pathname === '/lottery';
   const isTimetable = location.pathname === '/timetable';
   const isExerciseRunner = location.pathname.startsWith('/exercise/');
-  const hideNavBar = isExerciseRunner || isLottery;
+  // Trial game screens run full-screen with their own in-game navigation.
+  const isTrialGame = location.pathname.startsWith('/trial-home');
+  const hideNavBar = isExerciseRunner || isLottery || isTrialGame;
   const headerRef = useRef(null);
 
   // The bar's height changes with the window, so sticky page content

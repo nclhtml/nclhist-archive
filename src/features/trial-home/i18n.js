@@ -123,6 +123,7 @@ const STRINGS = {
   dueIn: { en: 'Due in {time}', zh: '{time}後截止' },
   deployNow: { en: 'Deploy now', zh: '立即出發' },
   urgentCount: { en: '{n} urgent', zh: '{n} 項緊急' },
+  exitSite: { en: 'Leave the game and open the website', zh: '離開遊戲並返回網站' },
   ok: { en: 'Excellent', zh: '好極了' }
 };
 

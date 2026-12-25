@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { Flame, Gem, Volume2, VolumeX } from 'lucide-react';
+import { useLanguage } from '../../LanguageContext.jsx';
 import HallOfHonour from './HallOfHonour.jsx';
 import Medal from './Medal.jsx';
 import WeeklyOrders from './WeeklyOrders.jsx';
@@ -34,6 +35,7 @@ export function RankInsignia({ index, size = 34 }) {
 
 export function PlayerHud({ campaign, className = '', compact = false }) {
   const { tr, pick, rank, level, profile, sound, toggleSound, floaters } = campaign;
+  const { language, setLanguage } = useLanguage();
 
   return (
     <header className={`th-hud ${compact ? 'th-hud--compact' : ''} ${className}`}>
@@ -71,6 +73,17 @@ export function PlayerHud({ campaign, className = '', compact = false }) {
         >
           {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </button>
+        {setLanguage && (
+          <button
+            type="button"
+            className="th-icon-btn th-lang-btn"
+            onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
+            aria-label={language === 'zh' ? 'English' : '繁體中文'}
+            title={language === 'zh' ? 'English' : '繁體中文'}
+          >
+            {language === 'zh' ? 'EN' : '中'}
+          </button>
+        )}
       </div>
 
       <AnimatePresence>

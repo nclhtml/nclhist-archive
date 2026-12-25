@@ -5,7 +5,7 @@ import { loadAccessibleArchives } from './archiveAccessClient.js';
 import { useAuth } from './main.jsx';
 import { useLanguage } from './LanguageContext.jsx';
 import { BookOpen, Star, CheckCircle, Download, Loader2, FileText, Layers, Eye, FolderPlus, Folder, Trash2, Edit2, ChevronDown, X } from 'lucide-react';
-import { PDFDocument, rgb, degrees } from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
 import { drawDseCoverPage, drawDsePaper2Questions, embedDseFonts, readResponseWithProgress, textNeedsCjkFont } from './dseCombinedPdf.js';
 import { Viewer, Worker } from '@react-pdf-viewer/core';
 import { defaultLayoutPlugin } from '@react-pdf-viewer/default-layout';
@@ -456,26 +456,6 @@ export default function List() {
 
       updateProgress(documentsEnd + 2, 'Building the PDF…');
       await yieldToBrowser();
-
-      // Add Watermark for non-admins
-      if (!user?.isAdmin) {
-        const pages = mergedPdf.getPages();
-        const watermarkText = `Downloaded by: ${user?.email || 'Viewer'}`;
-        const watermarkFont = fonts.sans.regular;
-
-        pages.forEach(page => {
-          const { width: pw, height: ph } = page.getSize();
-          page.drawText(watermarkText, {
-            x: pw / 2 - watermarkFont.widthOfTextAtSize(watermarkText, 35) / 2,
-            y: ph / 2,
-            size: 35,
-            font: watermarkFont,
-            color: rgb(0.7, 0.7, 0.7),
-            opacity: 0.4,
-            rotate: degrees(45),
-          });
-        });
-      }
 
       const mergedPdfBytes = await mergedPdf.save();
       assertCurrentSession();

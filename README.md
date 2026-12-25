@@ -1,5 +1,10 @@
 # React + Vite
 
+## Saved list documents
+
+PDFs viewed or downloaded from the saved list have no added watermark for any
+user, including non-admin accounts. Existing access permissions still apply.
+
 ## Saving generator drafts
 
 Use **Save document** at any step to save the current paper, marking scheme

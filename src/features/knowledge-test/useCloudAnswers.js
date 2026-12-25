@@ -7,6 +7,9 @@ export default function useCloudAnswers(attempt) {
   const { language } = useLanguage();
 
   const [answers, setAnswers] = useState(attempt.answers || {});
+  const [feedback, setFeedback] = useState(attempt.feedback || {});
+  const [reveals, setReveals] = useState(attempt.reveals || {});
+  const [pendingGradeId, setPendingGradeId] = useState(null);
   const [saveStatus, setSaveStatus] = useState("Saved to Firebase");
 
   const answersRef = useRef(attempt.answers || {});
@@ -59,7 +62,7 @@ export default function useCloudAnswers(attempt) {
     setStatus("Changes not yet saved");
   }, [checkOwner, setStatus]);
 
-  const save = useCallback(() => {
+  const save = useCallback(grade => {
     const job = queue.current
       .catch(() => {
         // Permit a later retry after a failed request.
@@ -68,24 +71,32 @@ export default function useCloudAnswers(attempt) {
         if (!mounted.current) return;
 
         checkOwner();
+        let nextGrade = grade;
+        let latest = null;
 
         while (
           mounted.current &&
           (
             pendingRequest.current ||
+            nextGrade ||
             savedGeneration.current < editedGeneration.current
           )
         ) {
           checkOwner();
 
           if (!pendingRequest.current) {
+            if (nextGrade) setPendingGradeId(nextGrade.questionId);
             pendingRequest.current = {
               id: attempt.id,
-              answers: answersRef.current,
+              answers: nextGrade
+                ? { ...answersRef.current, [nextGrade.questionId]: nextGrade.value }
+                : answersRef.current,
+              gradeQuestionId: nextGrade?.questionId,
               expectedRevision: revisionRef.current,
               saveId: crypto.randomUUID(),
               generation: editedGeneration.current
             };
+            nextGrade = null;
           }
 
           const pending = pendingRequest.current;
@@ -98,12 +109,29 @@ export default function useCloudAnswers(attempt) {
               answers: pending.answers,
               expectedRevision: pending.expectedRevision,
               saveId: pending.saveId,
+              ...(pending.gradeQuestionId && { gradeQuestionId: pending.gradeQuestionId }),
               expectedUid: ownerUid.current
             });
 
+            if (pending.gradeQuestionId &&
+                typeof result.feedback?.[pending.gradeQuestionId] !== "boolean") {
+              throw new Error("The server did not confirm the answer check. Reload the exercise before continuing.");
+            }
+
             revisionRef.current = result.answerRevision;
+            latest = result;
             savedGeneration.current = pending.generation;
             pendingRequest.current = null;
+            if (pending.gradeQuestionId) {
+              const id = pending.gradeQuestionId;
+              answersRef.current = { ...answersRef.current, [id]: pending.answers[id] };
+              if (mounted.current) {
+                setAnswers(answersRef.current);
+                setFeedback(result.feedback);
+                if (result.reveals) setReveals(result.reveals);
+                setPendingGradeId(null);
+              }
+            }
           } catch (error) {
             setStatus(
               `Not saved: ${error.message || "Check your connection."}`
@@ -116,6 +144,8 @@ export default function useCloudAnswers(attempt) {
         if (mounted.current) {
           setStatus("Saved to Firebase");
         }
+
+        return latest;
       });
 
     queue.current = job;
@@ -209,6 +239,9 @@ export default function useCloudAnswers(attempt) {
 
   return {
     answers,
+    feedback,
+    reveals,
+    pendingGradeId,
     updateAnswer,
     save,
     saveStatus: translatedSaveStatus,

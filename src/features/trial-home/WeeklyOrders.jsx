@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
-import { Check, Gift, Lock, Play, RotateCcw, SkipForward, X } from 'lucide-react';
+import { Check, Gift, Lock, Play, RotateCcw, Siren, SkipForward, X } from 'lucide-react';
 import { CAMPAIGN_TOPICS, topicLabel, translate } from './i18n.js';
 import { describeOrder, formatCountdown } from './weeklyOrders.js';
 
@@ -12,6 +12,40 @@ const RARITY_COLOR = {
   epic: '#c77dff',
   legendary: '#ffcf40'
 };
+
+export function UrgentOrderCard({ order, language, now, onDeploy, compact = false }) {
+  const tr = (key, vars) => translate(language, key, vars);
+  const topics = order.topics.map(id => topicLabel(id, language)).join(' · ');
+
+  return (
+    <li className={`th-order th-order--assigned ${order.urgent ? 'is-urgent' : ''}`}>
+      <div className="th-order-stamp th-order-stamp--urgent">
+        <Siren size={18} />
+      </div>
+      <div className="th-order-body">
+        <span className="th-urgent-stamp">{order.urgent ? tr('urgentStamp') : tr('assignedStamp')}</span>
+        <p className="th-order-title">{order.title}</p>
+        {!compact && topics && <p className="th-order-topics">{topics}</p>}
+        <div className="th-pips" aria-label={`${order.done}/${order.target}`}>
+          {Array.from({ length: Math.min(order.target, 10) }, (_, i) => (
+            <span key={i} className={i < order.done ? 'is-on' : ''} />
+          ))}
+          <em>{order.done}/{order.target}</em>
+        </div>
+        <p className={`th-order-due ${order.overdue ? 'is-overdue' : ''}`}>
+          {order.overdue
+            ? tr('overdueNote')
+            : tr('dueIn', { time: formatCountdown(order.dueAt - now, language) })}
+        </p>
+      </div>
+      <div className="th-order-side">
+        <button type="button" className="th-btn th-btn--small th-btn--danger" onClick={onDeploy}>
+          {tr('deployNow')}
+        </button>
+      </div>
+    </li>
+  );
+}
 
 function OrderCard({ order, progress, language, onDeploy, index }) {
   const done = progress >= order.target;
@@ -124,7 +158,9 @@ export default function WeeklyOrders({
   onSimulate,
   onNextWeek,
   onReset,
-  lastReward
+  lastReward,
+  assigned = [],
+  onDeployAssigned
 }) {
   const tr = (key, vars) => translate(language, key, vars);
   const [simTopic, setSimTopic] = useState(orders[0]?.topic || 'ww2');
@@ -167,6 +203,25 @@ export default function WeeklyOrders({
           </button>
         </header>
 
+        {assigned.length > 0 && (
+          <section className="th-urgent" aria-label={tr('urgentOrders')}>
+            <h3 className="th-urgent-title"><Siren size={16} /> {tr('urgentOrders')}</h3>
+            <p className="th-muted">{tr('urgentNote')}</p>
+            <ol className="th-orders">
+              {assigned.map(order => (
+                <UrgentOrderCard
+                  key={order.id}
+                  order={order}
+                  language={language}
+                  now={now}
+                  onDeploy={() => onDeployAssigned(order)}
+                />
+              ))}
+            </ol>
+            <h3 className="th-urgent-title th-urgent-title--weekly">{tr('weeklyOrders')}</h3>
+          </section>
+        )}
+
         <ol className="th-orders">
           {orders.map((order, index) => (
             <OrderCard
@@ -175,7 +230,7 @@ export default function WeeklyOrders({
               index={index}
               progress={week.progress[order.id] || 0}
               language={language}
-              onDeploy={onDeploy}
+              onDeploy={() => onDeploy(order)}
             />
           ))}
         </ol>

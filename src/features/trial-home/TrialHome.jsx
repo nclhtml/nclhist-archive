@@ -4,8 +4,11 @@ import { LayoutGrid, Map } from 'lucide-react';
 import DeckHome from './DeckHome.jsx';
 import WarRoomHome from './WarRoomHome.jsx';
 import useCampaign from './useCampaign.js';
+import useKnowledgeHome from './useKnowledgeHome.js';
+import { assignedOrders } from './knowledgeLink.js';
 import './trial-home.css';
 import './war-room.css';
+import './briefing.css';
 
 const LAYOUT_KEY = 'trialHome.layout';
 const LAYOUTS = ['room', 'deck'];
@@ -49,7 +52,12 @@ function LayoutSwitch({ layout, onChange, tr }) {
 
 // Both trial layouts share one campaign state, so switching keeps progress.
 export default function TrialHome() {
-  const campaign = useCampaign();
+  const base = useCampaign();
+  const { home } = useKnowledgeHome();
+  const campaign = {
+    ...base,
+    assigned: assignedOrders(home?.assignments)
+  };
   const [layout, setLayout] = useState(initialLayout);
 
   const changeLayout = next => {

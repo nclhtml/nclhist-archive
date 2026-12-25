@@ -6,8 +6,8 @@ export const ROOM_OBJECTS = {
   knowledge: {
     en: 'Briefing board',
     zh: '簡報黑板',
-    descEn: 'Run MC drills by topic and complete your weekly orders.',
-    descZh: '按課題進行選擇題測驗，完成每週命令。'
+    descEn: 'Pick a topic or a mixed operation and run 20-question missions.',
+    descZh: '選擇課題或混合行動，進行 20 題任務。'
   },
   search: {
     en: 'Archive cabinets',
@@ -48,8 +48,8 @@ export const ROOM_OBJECTS = {
   orders: {
     en: 'Red telephone',
     zh: '紅色電話',
-    descEn: 'HQ is on the line with this week’s orders.',
-    descZh: '總部來電，傳達本週命令。'
+    descEn: 'HQ is on the line with this week’s orders and any urgent orders from your teacher.',
+    descZh: '總部來電，傳達本週命令及老師的緊急命令。'
   }
 };
 

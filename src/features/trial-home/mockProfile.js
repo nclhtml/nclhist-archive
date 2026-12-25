@@ -46,9 +46,9 @@ export function rankForLevel(level) {
 
 function baseStats() {
   return {
-    drills: { japan: 12, china: 7, 'hong-kong': 4, ww1: 9, ww2: 3, 'cold-war': 6, cooperation: 2, 'question-type': 5 },
+    drills: { japan: 12, china: 7, 'hong-kong': 4, ww1: 9, ww2: 3, 'cold-war': 6, 'economic-cooperation': 2, 'social-cultural-cooperation': 1, 'question-type': 5 },
     perfect: { japan: 1, ww1: 1 },
-    bestAccuracy: { japan: 100, china: 82, 'hong-kong': 75, ww1: 100, ww2: 70, 'cold-war': 88, cooperation: 60, 'question-type': 90 },
+    bestAccuracy: { japan: 100, china: 82, 'hong-kong': 75, ww1: 100, ww2: 70, 'cold-war': 88, 'economic-cooperation': 60, 'social-cultural-cooperation': 50, 'question-type': 90 },
     lastAccuracy: {},
     mixedDrills: 4,
     totalDrills: 52,

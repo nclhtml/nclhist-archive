@@ -91,7 +91,8 @@ export const TOPICS = [
   { id: "ww1", label: "World War I", theme: "B" },
   { id: "ww2", label: "World War II", theme: "B" },
   { id: "cold-war", label: "Cold War", theme: "B" },
-{ id: "cooperation", label: "International Cooperation", theme: "B" },
+{ id: "economic-cooperation", label: "International Economic Cooperation", theme: "B" },
+{ id: "social-cultural-cooperation", label: "International Social and Cultural Cooperation", theme: "B" },
   {
     id: "question-type",
     label: "Question type recognition",
@@ -100,6 +101,7 @@ export const TOPICS = [
 ];
 
 export function topicName(id) {
+  if (id === "cooperation") return "International Cooperation (retired)";
   return TOPICS.find(t => t.id === id)?.label || id;
 }
 

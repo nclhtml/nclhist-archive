@@ -4,7 +4,6 @@ import { Flame, Gem, Volume2, VolumeX } from 'lucide-react';
 import HallOfHonour from './HallOfHonour.jsx';
 import Medal from './Medal.jsx';
 import WeeklyOrders from './WeeklyOrders.jsx';
-import { FEATURES } from './i18n.js';
 
 export function RankInsignia({ index, size = 34 }) {
   const shapes = [];
@@ -95,7 +94,7 @@ export function PlayerHud({ campaign, className = '', compact = false }) {
 export function CampaignOverlays({ campaign }) {
   const {
     language, tr, pick, toasts, panel, setPanel, orders, week, weekInfo, simulatedNow,
-    lastReward, actions, goToFeature, profile, sfx, promotion, setPromotion, rankForLevel
+    lastReward, actions, profile, sfx, promotion, setPromotion, rankForLevel
   } = campaign;
 
   return (
@@ -131,7 +130,9 @@ export function CampaignOverlays({ campaign }) {
             now={simulatedNow}
             lastReward={lastReward}
             onClose={() => setPanel(null)}
-            onDeploy={() => goToFeature(FEATURES.find(item => item.id === 'knowledge'))}
+            onDeploy={campaign.deployOrder}
+            assigned={campaign.assigned || []}
+            onDeployAssigned={campaign.deployAssigned}
             onSimulate={actions.simulate}
             onOpenCrate={actions.openCrate}
             onNextWeek={actions.nextWeek}

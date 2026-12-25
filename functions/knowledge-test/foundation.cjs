@@ -1575,6 +1575,7 @@ const nextCatalog = catalogData([...map.values()]);
         importRows,
         seedEssayRecognition,
         start,
+        correctAnswer,
         submit
     };
 };

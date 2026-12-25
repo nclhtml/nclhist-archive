@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../LanguageContext.jsx';
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, evaluateAchievement } from './achievements.js';
-import { translate } from './i18n.js';
+import { FEATURES, translate } from './i18n.js';
 import {
   advanceWeek,
   createInitialProfile,
@@ -115,13 +115,14 @@ export default function useCampaign() {
     return delay;
   };
 
-  const goToFeature = (feature, { minDelay = 0, onArrive } = {}) => {
+  const goToFeature = (feature, { minDelay = 0, onArrive, to } = {}) => {
     sfx('open');
     const result = recordVisit(profile, feature.id);
     commit(result.profile);
     const wait = handleEvents(result.events);
 
-    if (!feature.to) {
+    const destination = to || feature.to;
+    if (!destination) {
       window.setTimeout(() => {
         setPanel('honour');
         onArrive?.();
@@ -129,8 +130,16 @@ export default function useCampaign() {
       return;
     }
     const rewardWait = result.events.length ? Math.max(wait, 1100) : 0;
-    window.setTimeout(() => navigate(feature.to), Math.max(minDelay, rewardWait));
+    window.setTimeout(() => navigate(destination), Math.max(minDelay, rewardWait));
   };
+
+  const knowledgeFeature = FEATURES.find(item => item.id === 'knowledge');
+  const deployOrder = order => goToFeature(knowledgeFeature, {
+    to: `${knowledgeFeature.to}?mission=${order.kind === 'mixed' ? 'mix-all' : order.topic}`
+  });
+  const deployAssigned = order => goToFeature(knowledgeFeature, {
+    to: `${knowledgeFeature.to}?assignment=${encodeURIComponent(order.id)}`
+  });
 
   const openPanel = name => {
     sfx('open');
@@ -166,6 +175,7 @@ export default function useCampaign() {
       const result = simulateDrill(profile, orders, weekInfo.key, drill);
       commit(result.profile);
       handleEvents(result.events);
+      return result.events;
     },
     openCrate: () => {
       const result = openCrate(profile, weekInfo.key);
@@ -202,6 +212,7 @@ export default function useCampaign() {
     promotion,
     setPromotion,
     lastReward,
+    now,
     simulatedNow,
     weekInfo,
     orders,
@@ -216,6 +227,8 @@ export default function useCampaign() {
     nextGoal,
     latestMedals,
     goToFeature,
+    deployOrder,
+    deployAssigned,
     actions,
     totalMedals: ACHIEVEMENTS.length,
     rankForLevel

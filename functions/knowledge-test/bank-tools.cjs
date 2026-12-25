@@ -55,7 +55,7 @@ module.exports = function makeBankTools({
     function requireSuperadmin(actor) {
         requireValue(
             actor.superadmin && !actor.impersonating,
-            "Only the superadmin can manage question reports.",
+            "Only the superadmin can perform this question-bank action.",
             "permission-denied"
         );
     }
@@ -721,6 +721,9 @@ module.exports = function makeBankTools({
         const id = idOf(data.id);
         const reference = reports.doc(id);
         const note = text(data.note, "Resolution note", 2000, true);
+        const deletedBankId = data.deleteBankId === undefined
+            ? null
+            : idOf(data.deleteBankId);
 
         await db.runTransaction(async tx => {
             const [snapshot, holdSnapshot, catalogSnapshot] =
@@ -738,10 +741,30 @@ module.exports = function makeBankTools({
 
             const report = snapshot.data();
 
-            if (report.status === "resolved") return;
+            if (report.status === "resolved") {
+                requireValue(
+                    !deletedBankId || report.deletedBankId === deletedBankId,
+                    "This report has already been resolved. No record was deleted.",
+                    "failed-precondition"
+                );
+                return;
+            }
+
+            requireValue(
+                !deletedBankId || report.bankIds.includes(deletedBankId),
+                "Only a record associated with this report can be deleted."
+            );
 
             const bankSnapshots = await tx.getAll(
                 ...report.bankIds.map(bankId => questions.doc(bankId))
+            );
+
+            requireValue(
+                !deletedBankId || bankSnapshots.some(
+                    record => record.id === deletedBankId && record.exists
+                ),
+                "This record was already deleted. You can close the report without deleting it.",
+                "not-found"
             );
 
             const counts = holdCounts(holdSnapshot);
@@ -764,14 +787,15 @@ module.exports = function makeBankTools({
                 status: "resolved",
                 resolvedAt: now,
                 resolvedBy: actor.email,
-                resolutionNote: note
+                resolutionNote: note,
+                ...(deletedBankId && { deletedBankId })
             });
 
             tx.set(holdRef, { counts, updatedAt: now });
 
             tx.set(catalogRef, {
                 ...catalog,
-                items: (catalog.items || []).map(item =>
+                items: (catalog.items || []).filter(item => item.id !== deletedBankId).map(item =>
                     report.bankIds.includes(item.id)
                         ? {
                             ...item,
@@ -783,7 +807,9 @@ module.exports = function makeBankTools({
             });
 
             bankSnapshots.forEach(bankSnapshot => {
-                if (bankSnapshot.exists) {
+                if (bankSnapshot.id === deletedBankId) {
+                    tx.delete(bankSnapshot.ref);
+                } else if (bankSnapshot.exists) {
                     tx.update(bankSnapshot.ref, {
                         reportHold:
                             Number(counts[bankSnapshot.id] || 0) > 0
@@ -809,6 +835,35 @@ module.exports = function makeBankTools({
         });
 
         return { ok: true };
+    }
+
+    async function deleteLegacyCooperation(actor, data) {
+        requireSuperadmin(actor);
+        requireValue(
+            data.confirmation === "DELETE LEGACY COOPERATION",
+            "Type DELETE LEGACY COOPERATION to confirm."
+        );
+
+        return db.runTransaction(async tx => {
+            const [catalogSnapshot, matching] = await Promise.all([
+                tx.get(catalogRef),
+                tx.get(questions.where("topic", "==", "cooperation").limit(100))
+            ]);
+            const catalog = catalogSnapshot.data() || {};
+            const items = catalog.items || [];
+            const done = matching.size < 100;
+            const ids = new Set(matching.docs.map(doc => doc.id));
+            const remaining = items.filter(item =>
+                !ids.has(item.id) && !(done && item.topic === "cooperation")
+            );
+
+            for (const doc of matching.docs) tx.delete(doc.ref);
+            if (remaining.length !== items.length) {
+                tx.set(catalogRef, { ...catalog, items: remaining, updatedAt: Date.now() });
+            }
+
+            return { deleted: matching.size, done };
+        });
     }
 
     async function notificationList(actor) {
@@ -911,6 +966,7 @@ module.exports = function makeBankTools({
         readReport,
         listReports,
         resolveReport,
+        deleteLegacyCooperation,
         notificationList,
         notificationAck,
         resolvedQuestion

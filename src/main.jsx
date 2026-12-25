@@ -39,6 +39,7 @@ const LotteryMachine = React.lazy(() => import('./LotteryMachine.jsx'));
 const Timetable = React.lazy(() => import('./Timetable.jsx'));
 const KnowledgeTest = React.lazy(() => import('./features/knowledge-test/KnowledgeTest.jsx'));
 const TrialHome = React.lazy(() => import('./features/trial-home/TrialHome.jsx'));
+const BriefingRoom = React.lazy(() => import('./features/trial-home/BriefingRoom.jsx'));
 
 const MarkingSchemeGenerator = React.lazy(
   () => import('./features/marking-scheme/MarkingSchemeGenerator.jsx')
@@ -464,6 +465,9 @@ const Layout = ({ children }) => {
     !isPhoneLayout
   );
 
+  // Unlike the other superadmin tools, the trial home is also needed on phones.
+  const isTrialViewer = String(realUser?.email || '').toLowerCase().trim() === SUPER_ADMIN;
+
   const [showUsersModal, setShowUsersModal] = useState(false);
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [debugGroups, setDebugGroups] = useState({});
@@ -833,16 +837,18 @@ const Layout = ({ children }) => {
               <div className="site-account shrink-0">
                 {user ? (
                   <div className="flex items-center gap-3">
+                    {isTrialViewer && (
+                      <Link
+                        to="/trial-home"
+                        className={`p-1.5 rounded-md transition-colors ${location.pathname.startsWith('/trial-home') ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 hover:text-emerald-700 hover:bg-emerald-50'}`}
+                        title="Trial game home page (superadmin only)"
+                        aria-label="Trial game home page"
+                      >
+                        <Swords size={18} />
+                      </Link>
+                    )}
                     {canUseSuperAdminTools && (
                       <div className="relative flex items-center gap-2">
-                        <Link
-                          to="/trial-home"
-                          className={`p-1.5 rounded-md transition-colors ${location.pathname === '/trial-home' ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 hover:text-emerald-700 hover:bg-emerald-50'}`}
-                          title="Trial game home page (superadmin only)"
-                          aria-label="Trial game home page"
-                        >
-                          <Swords size={18} />
-                        </Link>
                         {/* Debug Mode Button */}
                         <div className="relative">
                           <button onClick={() => { setShowDebugModal(!showDebugModal); setShowAdminLogs(false); setShowUsersModal(false); }} className={`p-1.5 rounded-md transition-colors ${impersonatedEmail ? 'text-amber-600 bg-amber-100 animate-pulse' : showDebugModal ? 'text-amber-600 bg-amber-50' : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'}`} title="Debug Mode (Impersonate Student)">
@@ -1242,6 +1248,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/dashboard" element={<StudentDashboard />} />
               <Route path="/list" element={<List />} />
               <Route path="/knowledge-test" element={<KnowledgeTest />} />
+              <Route path="/trial-home/briefing" element={
+                <SuperAdminTrialRoute>
+                  <BriefingRoom />
+                </SuperAdminTrialRoute>
+              } />
               <Route path="/trial-home" element={
                 <SuperAdminTrialRoute>
                   <TrialHome />

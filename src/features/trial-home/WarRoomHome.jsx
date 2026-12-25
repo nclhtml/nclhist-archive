@@ -39,9 +39,11 @@ function canHover() {
 
 function OrdersTracker({ campaign, collapsed, onToggle }) {
   const { tr, language, orders, week, ordersDone, crateReady, weekInfo, simulatedNow, openPanel } = campaign;
+  const assigned = campaign.assigned || [];
+  const urgent = assigned.filter(order => order.urgent).length;
 
   return (
-    <aside className={`wr-tracker ${collapsed ? 'is-collapsed' : ''} ${crateReady ? 'has-crate' : ''}`} aria-label={tr('weeklyOrders')}>
+    <aside className={`wr-tracker ${collapsed ? 'is-collapsed' : ''} ${crateReady ? 'has-crate' : ''} ${urgent ? 'has-urgent' : ''}`} aria-label={tr('weeklyOrders')}>
       <button
         type="button"
         className="wr-tracker-head"
@@ -54,7 +56,8 @@ function OrdersTracker({ campaign, collapsed, onToggle }) {
           <strong>{tr('weeklyOrders')}</strong>
           <em>{tr('resetsIn', { time: formatCountdown(weekInfo.end - simulatedNow, language) })}</em>
         </span>
-        {(crateReady || ordersDone < orders.length) && <span className="wr-dot" aria-hidden="true" />}
+        {urgent > 0 && <span className="wr-urgent-badge">{urgent}</span>}
+        {(crateReady || ordersDone < orders.length) && !urgent && <span className="wr-dot" aria-hidden="true" />}
         {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
       </button>
 
@@ -66,6 +69,19 @@ function OrdersTracker({ campaign, collapsed, onToggle }) {
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
           >
+            {assigned.length > 0 && (
+              <ul className="wr-urgent-list">
+                {assigned.map(order => (
+                  <li key={order.id} className={order.urgent ? 'is-urgent' : ''}>
+                    <span className="wr-urgent-tag">{order.urgent ? tr('urgentStamp') : tr('assignedStamp')}</span>
+                    <button type="button" className="wr-order-text wr-urgent-link" onClick={() => campaign.deployAssigned(order)}>
+                      {order.title}
+                    </button>
+                    <span className="wr-order-count">{order.done}/{order.target}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <ul>
               {orders.map(order => {
                 const progress = Math.min(week.progress[order.id] || 0, order.target);
@@ -123,7 +139,11 @@ export default function WarRoomHome({ campaign, layoutSwitch }) {
 
   const badgeFor = id => {
     if (id === 'knowledge') return { text: `${ordersDone}/${orders.length}` };
-    if (id === 'orders') return crateReady ? { text: '🎁', hot: true } : ordersDone < orders.length ? { text: '!', hot: true } : null;
+    if (id === 'orders') {
+      const urgent = (campaign.assigned || []).filter(order => order.urgent).length;
+      if (urgent) return { text: tr('urgentCount', { n: urgent }), hot: true };
+      return crateReady ? { text: '🎁', hot: true } : ordersDone < orders.length ? { text: '!', hot: true } : null;
+    }
     if (id === 'honour') return { text: `${earnedCount}/${totalMedals}` };
     return profile.stats.visited[id] ? null : { text: tr('newBadge'), hot: true };
   };

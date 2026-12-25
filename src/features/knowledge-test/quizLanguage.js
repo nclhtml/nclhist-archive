@@ -44,7 +44,9 @@ export function localizedTopic(id, language) {
         ww1: ["World War I", "第一次世界大戰"],
         ww2: ["World War II", "第二次世界大戰"],
         "cold-war": ["Cold War", "冷戰"],
-        cooperation: ["International Cooperation", "國際協作"],
+        cooperation: ["International Cooperation (retired)", "國際合作（已停用）"],
+        "economic-cooperation": ["International Economic Cooperation", "國際經濟合作"],
+        "social-cultural-cooperation": ["International Social and Cultural Cooperation", "國際社會及文化合作"],
         "question-type": ["Question type recognition", "題型辨識"]
     };
 

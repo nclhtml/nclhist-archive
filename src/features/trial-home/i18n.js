@@ -7,7 +7,8 @@ export const CAMPAIGN_TOPICS = [
   { id: 'ww1', theme: 'B', en: 'World War I', zh: '第一次世界大戰', color: '#8d6e63' },
   { id: 'ww2', theme: 'B', en: 'World War II', zh: '第二次世界大戰', color: '#556b2f' },
   { id: 'cold-war', theme: 'B', en: 'Cold War', zh: '冷戰', color: '#2e5c8a' },
-  { id: 'cooperation', theme: 'B', en: 'International Cooperation', zh: '國際合作', color: '#6a4c93' },
+  { id: 'economic-cooperation', theme: 'B', en: 'International Economic Cooperation', zh: '國際經濟合作', color: '#6a4c93' },
+  { id: 'social-cultural-cooperation', theme: 'B', en: 'International Social and Cultural Cooperation', zh: '國際社會及文化合作', color: '#2a7f8a' },
   { id: 'question-type', theme: 'SKILLS', en: 'Question Type Recognition', zh: '題型辨識', color: '#b5651d' }
 ];
 
@@ -18,7 +19,7 @@ export const THEMES = {
 };
 
 export const FEATURES = [
-  { id: 'knowledge', to: '/knowledge-test', en: 'Knowledge Test', zh: '知識測驗', codeEn: 'Training Drills', codeZh: '訓練演習' },
+  { id: 'knowledge', to: '/trial-home/briefing', en: 'Knowledge Test', zh: '知識測驗', codeEn: 'Training Drills', codeZh: '訓練演習' },
   { id: 'search', to: '/', en: 'DSE Search', zh: 'DSE 搜尋', codeEn: 'Archive Intelligence', codeZh: '檔案情報' },
   { id: 'games', to: '/exercises', en: 'Interactive Games', zh: '互動遊戲', codeEn: 'Field Simulations', codeZh: '實地模擬' },
   { id: 'dashboard', to: '/dashboard', en: 'Student Dashboard', zh: '學生儀表板', codeEn: 'Service Record', codeZh: '服役紀錄' },
@@ -111,6 +112,17 @@ const STRINGS = {
   openOrders: { en: 'Open orders', zh: '查看命令' },
   showTracker: { en: 'Show weekly orders', zh: '顯示每週命令' },
   hideTracker: { en: 'Hide weekly orders', zh: '隱藏每週命令' },
+  urgentOrders: { en: 'Urgent orders', zh: '緊急命令' },
+  urgentNote: {
+    en: 'Assigned by your teacher. Complete these through their own Deploy button; ordinary drills do not count.',
+    zh: '由老師指派。請按相應的「立即出發」完成；一般練習不會計入。'
+  },
+  urgentStamp: { en: 'URGENT', zh: '緊急' },
+  assignedStamp: { en: 'ASSIGNED', zh: '指派' },
+  overdueNote: { en: 'Overdue — late work still counts', zh: '已逾期 — 遲交仍會計算' },
+  dueIn: { en: 'Due in {time}', zh: '{time}後截止' },
+  deployNow: { en: 'Deploy now', zh: '立即出發' },
+  urgentCount: { en: '{n} urgent', zh: '{n} 項緊急' },
   ok: { en: 'Excellent', zh: '好極了' }
 };
 

@@ -26,7 +26,8 @@ const TOPICS = [
     { id: "ww1", label: "World War I", theme: "B" },
     { id: "ww2", label: "World War II", theme: "B" },
     { id: "cold-war", label: "Cold War", theme: "B" },
-    { id: "cooperation", label: "International Cooperation", theme: "B" },
+    { id: "economic-cooperation", label: "International Economic Cooperation", theme: "B" },
+    { id: "social-cultural-cooperation", label: "International Social and Cultural Cooperation", theme: "B" },
     {
         id: "question-type",
         label: "Question type recognition",
@@ -107,6 +108,12 @@ function cleanTopics(value) {
     );
 
     const result = [...new Set(value)];
+
+    requireValue(
+        !result.includes("cooperation"),
+        "International Cooperation was replaced by two topics. Choose the new topics, or ask your teacher to replace the old assignment.",
+        "failed-precondition"
+    );
 
     requireValue(
         result.every(topic => topicIds.has(topic)),
@@ -558,6 +565,32 @@ function publicQuestion(q) {
     return result;
 }
 
+// Answer keys are only released for questions whose answer is already
+// checked and locked, so revealing them cannot change any result.
+function revealAnswer(q) {
+    const result = { answer: q.answer };
+
+    if (q.explanation) result.explanation = q.explanation;
+
+    if (q.zh?.answer || q.zh?.explanation) {
+        result.zh = {};
+        if (q.zh.answer) result.zh.answer = q.zh.answer;
+        if (q.zh.explanation) result.zh.explanation = q.zh.explanation;
+    }
+
+    return result;
+}
+
+function checkedReveals(questions, feedback) {
+    const reveals = {};
+
+    for (const q of questions) {
+        if (Object.hasOwn(feedback, q.id)) reveals[q.id] = revealAnswer(q);
+    }
+
+    return reveals;
+}
+
 function publicAttempt(a) {
     if (a.status === "submitted") return a;
 
@@ -574,7 +607,9 @@ function publicAttempt(a) {
         testAssignment: a.testAssignment === true,
         questions: a.questions.map(publicQuestion),
         answers: a.answers || {},
-        answerRevision: a.answerRevision || 0
+        answerRevision: a.answerRevision || 0,
+        feedback: a.feedback || {},
+        reveals: checkedReveals(a.questions, a.feedback || {})
     };
 }
 
@@ -1035,13 +1070,16 @@ async function saveAttempt(actor, data, abandon = false) {
 
         const saveId = idOf(data.saveId);
         const currentRevision = a.answerRevision || 0;
+        const feedback = a.feedback || {};
 
         // Retry after an uncertain network response: do not save twice.
         if (a.lastSaveId === saveId) {
             return {
                 ok: true,
                 answerRevision: currentRevision,
-                savedAt: a.savedAt
+                savedAt: a.savedAt,
+                feedback,
+                reveals: checkedReveals(a.questions, feedback)
             };
         }
 
@@ -1052,23 +1090,42 @@ async function saveAttempt(actor, data, abandon = false) {
             "failed-precondition"
         );
 
-        const answers = cleanAnswers(
-            a.questions,
-            data.answers || {},
-            false
-        );
+        const answers = cleanAnswers(a.questions, data.answers || {}, false);
+        for (const questionId of Object.keys(feedback)) {
+            answers[questionId] = a.answers[questionId];
+        }
+
+        if (data.gradeQuestionId !== undefined) {
+            const questionId = idOf(data.gradeQuestionId);
+            const question = a.questions.find(q => q.id === questionId);
+            requireValue(question, "Question not found in this exercise.", "not-found");
+            requireValue(
+                !Object.hasOwn(feedback, questionId),
+                "This answer has already been checked. Reload the exercise.",
+                "failed-precondition"
+            );
+            const checked = cleanAnswers([question], answers, true);
+            feedback[questionId] = foundation.correctAnswer(question, checked[questionId]);
+        }
 
         const savedAt = Date.now();
         const answerRevision = currentRevision + 1;
 
         tx.update(ref, {
             answers,
+            feedback,
             answerRevision,
             lastSaveId: saveId,
             savedAt
         });
 
-        return { ok: true, answerRevision, savedAt };
+        return {
+            ok: true,
+            answerRevision,
+            savedAt,
+            feedback,
+            reveals: checkedReveals(a.questions, feedback)
+        };
     });
 }
 
@@ -2104,6 +2161,9 @@ requireValue(
 
                 case "questionReportResolve":
                     return await bankTools.resolveReport(actor, data);
+
+                case "deleteLegacyCooperation":
+                    return await bankTools.deleteLegacyCooperation(actor, data);
 
                 case "questionNotificationList":
                     return await bankTools.notificationList(actor);

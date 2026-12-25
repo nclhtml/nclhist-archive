@@ -3,6 +3,7 @@ import { useLanguage } from "../../LanguageContext.jsx";
 import useCloudAnswers from "./useCloudAnswers.js";
 import { knowledgeApi } from "./api.js";
 import { localizeQuestion, localizedTopic } from "./quizLanguage.js";
+import { formatAnswer, localizeReveal } from "./answerDisplay.js";
 
 function complete(q, value) {
     if (q.type === "mc") {
@@ -39,6 +40,9 @@ export default function FoundationRunner({
 
     const {
         answers,
+        feedback,
+        reveals,
+        pendingGradeId,
         updateAnswer,
         save,
         saveStatus,
@@ -61,12 +65,15 @@ export default function FoundationRunner({
     }
 
     const value = answers[q.id];
+    const checked = Object.hasOwn(feedback, q.id);
+    const reveal = localizeReveal(reveals[q.id], language);
 
     const answered = attempt.questions.filter(question =>
-        complete(question, answers[question.id])
+        Object.hasOwn(feedback, question.id)
     ).length;
 
     const update = next => updateAnswer(q.id, next);
+    const check = next => run(() => save({ questionId: q.id, value: next }));
 
     const move = next => run(async () => {
         await save();
@@ -226,6 +233,13 @@ export default function FoundationRunner({
 
             <progress value={answered} max={attempt.questions.length} />
 
+            <p className="kt-notice">
+                {tr(
+                    "Selecting a multiple-choice answer submits it immediately. For other questions, press Check answer when ready. You’ll see whether you were right straight away and can’t change a checked answer. Submit the full exercise at the end.",
+                    "選擇選擇題答案後會立即提交。其他題型請在準備好後按「核對答案」。你會立即知道答對與否，已核對的答案不能更改。完成後請提交整份練習。"
+                )}
+            </p>
+
             <div
                 className="kt-question-nav"
                 aria-label={tr("Question navigation", "題目導覽")}
@@ -237,7 +251,7 @@ export default function FoundationRunner({
                         disabled={busy}
                         className={[
                             index === position ? "current" : "",
-                            complete(question, answers[question.id]) ? "answered" : ""
+                            Object.hasOwn(feedback, question.id) ? "answered" : ""
                         ].join(" ")}
                         aria-label={tr(
                             `Question ${index + 1}`,
@@ -286,7 +300,7 @@ export default function FoundationRunner({
 
             <h3 className="kt-question-title">{q.prompt}</h3>
 
-            <fieldset disabled={busy} className="kt-answer-fieldset">
+            <fieldset disabled={busy || checked || pendingGradeId === q.id} className="kt-answer-fieldset">
                 <legend className="kt-sr-only">
                     {tr("Your answer", "你的答案")}
                 </legend>
@@ -302,7 +316,7 @@ export default function FoundationRunner({
                                     type="radio"
                                     name={q.id}
                                     checked={value === index}
-                                    onChange={() => update(index)}
+                                    onChange={() => check(index)}
                                 />
 
                                 <span className="kt-option-letter">
@@ -430,18 +444,38 @@ export default function FoundationRunner({
                             ))}
                         </ol>
 
-                        {!complete(q, value) && (
-                            <button
-                                type="button"
-                                className="kt-secondary"
-                                onClick={() => update(sequence)}
-                            >
-                                {tr("Use this order", "確認此排列")}
-                            </button>
-                        )}
                     </>
                 )}
+
+                {!checked && (q.type !== "mc" || complete(q, value)) && (
+                    <button
+                        type="button"
+                        disabled={!complete(q, q.type === "sequence" ? sequence : value)}
+                        onClick={() => check(q.type === "sequence" ? sequence : value)}
+                    >
+                        {tr("Check answer", "核對答案")}
+                    </button>
+                )}
             </fieldset>
+
+            <div role="status">
+                {checked && (
+                    <div className={`kt-review ${feedback[q.id] ? "is-correct" : "is-wrong"}`}>
+                        <strong>{feedback[q.id] ? tr("Correct", "答對了") : tr("Incorrect", "答錯了")}</strong>
+
+                        {reveal && (
+                            <p>
+                                <strong>{tr("Correct answer: ", "正確答案：")}</strong>
+                                {formatAnswer(q, reveal.answer, language)}
+                            </p>
+                        )}
+
+                        {reveal?.explanation && (
+                            <p className="kt-explanation">{reveal.explanation}</p>
+                        )}
+                    </div>
+                )}
+            </div>
 
             <div className="kt-row kt-between kt-spaced">
                 <button
@@ -482,8 +516,8 @@ export default function FoundationRunner({
                 answered !== attempt.questions.length && (
                     <p className="kt-muted">
                         {tr(
-                            "Answer every question before submitting.",
-                            "請回答所有題目後才提交。"
+                            "Check every answer before submitting.",
+                            "請核對所有答案後再提交。"
                         )}
                     </p>
                 )}

@@ -330,7 +330,9 @@ function questionToRow(q) {
         };
     }
 
-    const topic = TOPICS.find(t => t.id === q.topic);
+    const topic = q.topic === "cooperation"
+        ? { theme: "B", label: "International Cooperation" }
+        : TOPICS.find(t => t.id === q.topic);
 
     if (!topic) throw new Error(`Unknown topic for ${q.id}.`);
 

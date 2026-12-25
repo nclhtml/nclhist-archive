@@ -195,8 +195,9 @@ export function ReportedQuestionEditor({
             try {
                 const result = await knowledgeApi("bankRecord", { id });
                 return [id, result.record];
-            } catch {
-                return [id, null];
+            } catch (problem) {
+                if (problem.code === "functions/not-found") return [id, null];
+                throw problem;
             }
         }));
 
@@ -243,31 +244,38 @@ export function ReportedQuestionEditor({
         };
     }, [reportId]);
 
+    const resolved = report?.status === "resolved";
+    const recordLabel = records[editId]?.type === "event" ? "timeline event" : "question";
+
     const resolve = async kind => {
         if (!report || report.status === "resolved") return;
 
-        const message = note.trim() || DEFAULT_NOTES[kind];
+        const deleting = kind === "delete";
+        const message = note.trim() || (deleting
+            ? `Thank you for your report. We removed the invalid ${recordLabel} from future exercises.`
+            : DEFAULT_NOTES[kind]);
 
-        if (!window.confirm(
-            (kind === "fixed"
+        const releasePrompt = (kind === "fixed"
                 ? "Resolve this report as FIXED?\n\n" +
                 "Make sure you pressed Save changes in step 2 first.\n\n"
                 : "Resolve this report with NO CHANGE needed?\n\n") +
             "The record returns to students unless another report is still " +
-            "open on it or it is set to inactive.\n\n" +
-            `Message sent to the student:\n“${message}”`
-        )) return;
+            "open on it or it is set to inactive.";
+        const prompt = deleting
+            ? `Permanently delete ${recordLabel} ${editId} and close this report?\n\n` +
+                "Only the selected record will be deleted. Existing exercises and reports are kept."
+            : releasePrompt;
+        if (!window.confirm(`${prompt}\n\nMessage sent to the student:\n“${message}”`)) return;
 
         await knowledgeApi("questionReportResolve", {
             id: report.id,
-            note: message
+            note: message,
+            ...(deleting && { deleteBankId: editId })
         });
 
         await load();
         await refreshHome();
     };
-
-    const resolved = report?.status === "resolved";
 
     return (
         <>
@@ -309,9 +317,9 @@ export function ReportedQuestionEditor({
                                 and press Save changes.
                             </li>
                             <li className={resolved ? "done" : ""}>
-                                <strong>Resolve the report</strong> — the
-                                record returns to students and the student
-                                is notified.
+                                <strong>Resolve the report</strong> — release
+                                the record or delete it if invalid. The student
+                                is notified either way.
                             </li>
                         </ol>
 
@@ -368,6 +376,9 @@ export function ReportedQuestionEditor({
                                     : "."}
                                 {"\n"}Records above marked “Visible to
                                 students” are back in new tests.
+                                {report.deletedBankId && (
+                                    <> Record <code>{report.deletedBankId}</code> was deleted.</>
+                                )}
                             </p>
                         )}
                     </>
@@ -381,7 +392,7 @@ export function ReportedQuestionEditor({
                     {report.bankIds.length > 1 && (
                         <label className="kt-field">
                             This chronology question uses several timeline
-                            events. Choose the event to edit:
+                            events. Choose the event to edit or delete:
                             <select
                                 value={editId}
                                 onChange={event =>
@@ -461,6 +472,17 @@ export function ReportedQuestionEditor({
                         >
                             No error found — release and notify student
                         </button>
+
+                        {records[editId] && (
+                            <button
+                                type="button"
+                                className="kt-danger"
+                                disabled={busy}
+                                onClick={() => run(() => resolve("delete"))}
+                            >
+                                Delete {recordLabel} {report.bankIds.length > 1 ? editId : ""} and notify student…
+                            </button>
+                        )}
                     </div>
                 </section>
             )}

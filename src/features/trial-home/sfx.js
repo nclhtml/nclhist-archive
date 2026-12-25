@@ -87,7 +87,18 @@ const SOUNDS = {
     [784, 988, 1175, 1568].forEach((freq, i) =>
       tone(ctx, { freq, start: 0.35 + i * 0.07, duration: 0.4, type: 'sine', gain: 0.08 })
     );
-  }
+  },
+  correct: ctx => {
+    tone(ctx, { freq: 784, duration: 0.12, type: 'triangle', gain: 0.12 });
+    tone(ctx, { freq: 1175, start: 0.09, duration: 0.22, type: 'triangle', gain: 0.12 });
+  },
+  wrong: ctx => {
+    tone(ctx, { freq: 220, slideTo: 140, duration: 0.32, type: 'sawtooth', gain: 0.07 });
+  },
+  combo: ctx => [880, 1108, 1318, 1760].forEach((freq, i) =>
+    tone(ctx, { freq, start: i * 0.06, duration: 0.18, type: 'square', gain: 0.045 })
+  ),
+  stamp: ctx => noiseBurst(ctx, { duration: 0.18, gain: 0.2 })
 };
 
 export function playSound(name, enabled) {

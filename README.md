@@ -1,5 +1,24 @@
 # React + Vite
 
+## Knowledge Test
+
+Selecting a multiple-choice option submits and checks it immediately. For
+fill-in-the-blank, matching and sequencing questions, select **Check answer**
+when ready. Checked answers are saved and cannot be changed. Students still
+select **Submit exercise** at the end to record completion or assignment credit.
+
+In **Question bank → Student reports**, the superadmin can fix and release a
+reported record, release it without changes, or delete an invalid question or
+selected timeline event and notify the student. Deleting a record does not
+change previous exercises or their reports.
+
+The old **International Cooperation** topic is no longer used for new tests.
+Add questions and timeline events under **International Economic Cooperation**
+or **International Social and Cultural Cooperation**. Replace old presets,
+assignments and schedules that reference the retired topic. To remove the
+old bank records, the superadmin can export a backup and then use **Question
+bank → Maintenance → Remove retired International Cooperation records**.
+
 ## Saved list documents
 
 PDFs viewed or downloaded from the saved list have no added watermark for any

@@ -10,7 +10,8 @@ const TOPIC_MOTIF = {
   ww1: 'shield',
   ww2: 'plane',
   'cold-war': 'rocket',
-  cooperation: 'handshake',
+  'economic-cooperation': 'handshake',
+  'social-cultural-cooperation': 'scroll',
   'question-type': 'puzzle'
 };
 
@@ -84,12 +85,6 @@ function marksmanMedals() {
       tier: 'gold',
       name: named(`${topic.en} Bullseye`, `${topic.zh}正中紅心`),
       rule: { kind: 'topicAccuracy', topic: topic.id, pct: 100 }
-    },
-    {
-      id: `marksman-${topic.id}-perfect5`,
-      tier: 'legendary',
-      name: named(`${topic.en} Sniper Elite`, `${topic.zh}狙擊精英`),
-      rule: { kind: 'topicPerfect', topic: topic.id, n: 5 }
     }
   ].map(medal => ({
     ...medal,
@@ -265,7 +260,6 @@ const all = (...rules) => ({ kind: 'all', rules });
 const FEATS = [
   ['black-ships', 'japan', 'bronze', drills('japan', 3), 'Black Ships Arrive', '黑船來航', 'Perry’s ships forced Japan’s doors open in 1853.', '1853 年培理艦隊叩開日本國門。'],
   ['meiji', 'japan', 'silver', all(drills('japan', 8), acc('japan', 85)), 'Meiji Reformer', '明治維新者', 'Rich country, strong army.', '富國強兵。'],
-  ['taisho', 'japan', 'silver', drills('japan', 15), 'Taishō Democrat', '大正民主', 'A brief spring of party politics.', '政黨政治的短暫春天。'],
   ['economic-miracle', 'japan', 'gold', all(drills('japan', 30), acc('japan', 90)), 'Economic Miracle', '經濟奇蹟', 'From ruins to the world’s second-largest economy.', '由廢墟躍升為世界第二大經濟體。'],
   ['hundred-days', 'china', 'bronze', drills('china', 3), 'Hundred Days’ Reform', '百日維新', '1898: a hundred days to remake an empire.', '1898 年，用一百日改造帝國。'],
   ['xinhai', 'china', 'silver', drills('china', 11), 'Revolution of 1911', '辛亥革命', 'Two thousand years of imperial rule ends.', '終結二千年帝制。'],
@@ -291,18 +285,18 @@ const FEATS = [
   ['space-race', 'cold-war', 'silver', all(drills('cold-war', 8), acc('cold-war', 90)), 'Space Race', '太空競賽', 'From Sputnik to the Moon.', '由人造衛星到登月。'],
   ['thirteen-days', 'cold-war', 'gold', all(drills('cold-war', 13), perfect('cold-war', 1)), 'Thirteen Days', '十三天', 'October 1962, eyeball to eyeball.', '1962 年 10 月，針鋒相對。'],
   ['fall-wall', 'cold-war', 'gold', all(drills('cold-war', 30), acc('cold-war', 90)), 'Fall of the Wall', '柏林圍牆倒下', '9 November 1989.', '1989 年 11 月 9 日。'],
-  ['league', 'cooperation', 'bronze', drills('cooperation', 3), 'League of Nations', '國際聯盟', 'The first attempt at collective security.', '集體安全的首次嘗試。'],
-  ['un-charter', 'cooperation', 'silver', drills('cooperation', 10), 'United Nations Charter', '聯合國憲章', 'San Francisco, 1945.', '1945 年，三藩市。'],
-  ['marshall-plan', 'cooperation', 'silver', all(drills('cooperation', 8), acc('cooperation', 85)), 'Marshall Plan', '馬歇爾計劃', 'Rebuilding Europe.', '重建歐洲。'],
-  ['asean-way', 'cooperation', 'silver', perfect('cooperation', 2), 'The ASEAN Way', '東盟方式', 'Consensus and consultation.', '協商與共識。'],
-  ['european-union', 'cooperation', 'gold', all(drills('cooperation', 25), acc('cooperation', 90)), 'European Union', '歐洲聯盟', 'United in diversity.', '多元一體。'],
+  ['league', 'social-cultural-cooperation', 'bronze', drills('social-cultural-cooperation', 3), 'League of Nations', '國際聯盟', 'The first attempt at collective security.', '集體安全的首次嘗試。'],
+  ['un-charter', 'social-cultural-cooperation', 'silver', drills('social-cultural-cooperation', 10), 'United Nations Charter', '聯合國憲章', 'San Francisco, 1945.', '1945 年，三藩市。'],
+  ['marshall-plan', 'economic-cooperation', 'silver', all(drills('economic-cooperation', 8), acc('economic-cooperation', 85)), 'Marshall Plan', '馬歇爾計劃', 'Rebuilding Europe.', '重建歐洲。'],
+  ['asean-way', 'economic-cooperation', 'silver', perfect('economic-cooperation', 2), 'The ASEAN Way', '東盟方式', 'Consensus and consultation.', '協商與共識。'],
+  ['european-union', 'economic-cooperation', 'gold', all(drills('economic-cooperation', 25), acc('economic-cooperation', 90)), 'European Union', '歐洲聯盟', 'United in diversity.', '多元一體。'],
   ['know-terrain', 'question-type', 'bronze', drills('question-type', 5), 'Know the Terrain', '知己知彼', 'Read the question before you charge.', '衝鋒前先讀懂題目。'],
   ['tactician', 'question-type', 'gold', all(drills('question-type', 20), acc('question-type', 90)), 'Master Tactician', '戰術大師', 'Every question type, mapped.', '每種題型瞭如指掌。'],
   ['two-wars', 'ww1', 'silver', all(drills('ww1', 10), drills('ww2', 10)), 'Two World Wars', '兩次大戰', 'From the Marne to Normandy.', '由馬恩河到諾曼第。'],
   ['empire-republic', 'china', 'silver', all(drills('japan', 10), drills('china', 10)), 'Empire to Republic', '從帝國到共和', 'Two paths to modernisation.', '兩條現代化之路。'],
-  ['cold-peace', 'cold-war', 'silver', all(drills('cold-war', 10), drills('cooperation', 10)), 'Cold Peace', '冷和平', 'Rivals at the same table.', '對手同坐一桌。'],
-  ['east-west', 'cooperation', 'gold', all({ kind: 'allTopics', theme: 'A', n: 10 }, { kind: 'allTopics', theme: 'B', n: 10 }), 'East Meets West', '東西交匯', 'Masters of both themes.', '兩大範疇皆精通。'],
-  ['grand-strategist', 'cooperation', 'gold', { kind: 'allTopics', n: 20 }, 'Grand Strategist', '大戰略家', 'Twenty drills on every front.', '每條戰線二十次測驗。']
+  ['cold-peace', 'cold-war', 'silver', all(drills('cold-war', 10), drills('economic-cooperation', 10)), 'Cold Peace', '冷和平', 'Rivals at the same table.', '對手同坐一桌。'],
+  ['east-west', 'economic-cooperation', 'gold', all({ kind: 'allTopics', theme: 'A', n: 10 }, { kind: 'allTopics', theme: 'B', n: 10 }), 'East Meets West', '東西交匯', 'Masters of both themes.', '兩大範疇皆精通。'],
+  ['grand-strategist', 'economic-cooperation', 'gold', { kind: 'allTopics', n: 20 }, 'Grand Strategist', '大戰略家', 'Twenty drills on every front.', '每條戰線二十次測驗。']
 ];
 
 function featMedals() {

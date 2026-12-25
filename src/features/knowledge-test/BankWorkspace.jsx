@@ -311,7 +311,7 @@ function ExcelImport({ busy, run, refreshHome }) {
     );
 }
 
-function Maintenance({ busy, run, refreshHome }) {
+function Maintenance({ busy, run, refreshHome, superadmin }) {
     const [message, setMessage] = useState("");
 
     const deleteAllDemos = async () => {
@@ -430,6 +430,31 @@ function Maintenance({ busy, run, refreshHome }) {
         }
     };
 
+    const deleteLegacyCooperation = async () => {
+        const confirmation = window.prompt(
+            "Permanently delete all questions and timeline events under the retired International Cooperation topic?\n\n" +
+            "The two replacement topics and saved exercise history will not be deleted. Export the bank first if you need a backup.\n\n" +
+            "Type DELETE LEGACY COOPERATION to continue."
+        );
+        if (confirmation !== "DELETE LEGACY COOPERATION") return;
+
+        let deleted = 0;
+        try {
+            while (true) {
+                setMessage(`Deleting retired-topic records… ${deleted} removals confirmed.`);
+                const result = await knowledgeApi("deleteLegacyCooperation", { confirmation });
+                deleted += result.deleted;
+                if (result.done) break;
+            }
+        } catch (error) {
+            setMessage(`${deleted} removals confirmed before the interruption. Retry to delete any remaining records.`);
+            throw error;
+        }
+
+        setMessage(`Deleted ${deleted} retired International Cooperation records. Saved exercises were retained.`);
+        await refreshHome();
+    };
+
     return (
         <section className="kt-card">
             <h2>Maintenance</h2>
@@ -498,6 +523,24 @@ function Maintenance({ busy, run, refreshHome }) {
                         Delete all demo questions…
                     </button>
                 </div>
+
+                {superadmin && (
+                    <div>
+                        <h3>Remove retired International Cooperation records</h3>
+                        <p className="kt-muted">
+                            Deletes questions and events from the old topic only.
+                            Replace old assignments, schedules and presets using the new topics.
+                        </p>
+                        <button
+                            type="button"
+                            className="kt-danger"
+                            disabled={busy}
+                            onClick={() => run(deleteLegacyCooperation)}
+                        >
+                            Delete retired-topic records…
+                        </button>
+                    </div>
+                )}
             </div>
         </section>
     );
@@ -691,7 +734,7 @@ export default function BankWorkspace({
             )}
 
             {section === "maintenance" && !readOnly && (
-                <Maintenance busy={busy} run={run} refreshHome={refreshHome} />
+                <Maintenance busy={busy} run={run} refreshHome={refreshHome} superadmin={superadmin} />
             )}
         </>
     );

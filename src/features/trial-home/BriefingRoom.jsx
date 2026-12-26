@@ -1,23 +1,25 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, Lock, Phone, Play, Siren, Sparkles, Target, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Lock, Play, Siren, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../main.jsx';
 import { accuracy, hkTime, knowledgeApi } from '../knowledge-test/api.js';
 import { localizedTopic } from '../knowledge-test/quizLanguage.js';
 import { rememberKnowledgeLoginReturn } from '../knowledge-test/loginReturn.js';
-import { CampaignOverlays, PlayerHud } from './CampaignUI.jsx';
+import RoomShell from './RoomShell.jsx';
+import { FitGrid } from './gameControls.jsx';
 import Debrief from './Debrief.jsx';
 import MissionRunner from './MissionRunner.jsx';
 import Transmitting from './Transmitting.jsx';
 import { translateBriefing } from './briefingText.js';
 import { topicLabel } from './i18n.js';
 import { ESSAY_TOPIC, MIXES, assignedOrders, drillFromAttempt, mixTopics } from './knowledgeLink.js';
-import useCampaign, { ASSET } from './useCampaign.js';
+import useCampaign from './useCampaign.js';
 import useKnowledgeHome from './useKnowledgeHome.js';
 import { formatCountdown } from './weeklyOrders.js';
 import './trial-home.css';
 import './briefing.css';
+import './rooms.css';
 
 const sameTopics = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
@@ -151,6 +153,7 @@ export default function BriefingRoom() {
   const [report, setReport] = useState(null);
   const [rewards, setRewards] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [boardTab, setBoardTab] = useState(null);
   const [dismissedSearch, setDismissedSearch] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -272,6 +275,154 @@ export default function BriefingRoom() {
 
   const inMission = Boolean(attempt);
   const background = inMission || report ? 'mission-desk.webp' : 'briefing-board.webp';
+  const urgentCount = assigned.filter(order => order.urgent).length;
+  const defaultTab = assigned.length ? 'orders' : 'A';
+  const activeTab = boardTab || defaultTab;
+
+  const tabs = home ? [
+    ...(assigned.length ? [{ id: 'orders', icon: <Siren size={14} />, label: t('tabOrders'), badge: assigned.length, alert: urgentCount > 0 }] : []),
+    { id: 'A', label: t('tabA') },
+    { id: 'B', label: t('tabB') },
+    { id: 'mix', label: t('tabMix') },
+    { id: 'special', label: t('tabSpecial') }
+  ] : null;
+
+  const classicLink = (
+    <button type="button" className="br-link" onClick={() => navigate('/knowledge-test')}>{t('classic')}</button>
+  );
+
+  const renderPanel = () => {
+    const stats = home.summary?.stats || {};
+    const now = campaign.now;
+
+    if (activeTab === 'orders') {
+      return (
+        <FitGrid
+          key="orders"
+          items={assigned}
+          resetKey="orders"
+          language={language}
+          options={{ minWidth: 260, rowHeight: 128, gap: 12, maxCols: 3 }}
+          footer={classicLink}
+          renderItem={order => (
+            <button
+              type="button"
+              key={order.id}
+              className={`br-telegram ${order.urgent ? 'is-urgent' : ''}`}
+              disabled={busy}
+              onClick={() => { sfx('open'); setSelected({ kind: 'assignment', ...order, name: order.title }); }}
+            >
+              <span className="br-telegram-stamp">{order.urgent ? (language === 'zh' ? '緊急' : 'URGENT') : (language === 'zh' ? '指派' : 'ASSIGNED')}</span>
+              <strong>{order.title}</strong>
+              <span className="br-telegram-topics">{order.topics.map(id => topicLabel(id, language)).join(' · ')}</span>
+              <span className="br-telegram-meta">
+                <span>{order.done}/{order.target}</span>
+                <span className={order.overdue ? 'is-overdue' : ''}>
+                  {order.overdue ? (language === 'zh' ? '已逾期' : 'Overdue') : formatCountdown(order.dueAt - now, language)}
+                </span>
+              </span>
+            </button>
+          )}
+        />
+      );
+    }
+
+    if (activeTab === 'A' || activeTab === 'B') {
+      const topics = home.topics.filter(topic => topic.theme === activeTab);
+      return (
+        <FitGrid
+          key={activeTab}
+          items={topics}
+          resetKey={activeTab}
+          language={language}
+          options={{ minWidth: 150, rowHeight: 112, gap: 14, maxCols: 4 }}
+          footer={classicLink}
+          renderItem={(topic, index) => (
+            <TopicNote
+              key={topic.id}
+              index={index}
+              topic={topic}
+              stats={stats[topic.id]}
+              language={language}
+              orderTag={orderTagFor(topic.id)}
+              disabled={busy}
+              fileNo={`${language === 'zh' ? '檔案' : 'FILE'} ${activeTab}-${String(index + 1).padStart(2, '0')}`}
+              onSelect={() => { sfx('open'); setSelected(missionFor(topic.id, home, language)); }}
+            />
+          )}
+        />
+      );
+    }
+
+    const essay = home.topics.find(topic => topic.id === ESSAY_TOPIC);
+    const folders = activeTab === 'mix'
+      ? MIXES.map(mix => ({ kind: 'mix', mix }))
+      : [...(essay ? [{ kind: 'essay', topic: essay }] : []), { kind: 'classified' }];
+
+    return (
+      <FitGrid
+        key={activeTab}
+        items={folders}
+        resetKey={activeTab}
+        language={language}
+        options={{ minWidth: 170, rowHeight: 150, gap: 14, maxCols: 3 }}
+        footer={classicLink}
+        renderItem={folder => {
+          if (folder.kind === 'classified') {
+            return (
+              <div key="classified" className="br-op br-op--classified" aria-disabled="true">
+                <span className="br-classified-stamp">{t('classified')}</span>
+                <Sparkles size={20} />
+                <span className="br-op-topics">{t('comingSoon')}</span>
+              </div>
+            );
+          }
+          if (folder.kind === 'essay') {
+            const essayStats = stats[ESSAY_TOPIC];
+            return (
+              <button
+                type="button"
+                key="essay"
+                className="br-op br-op--essay"
+                disabled={busy || !folder.topic.ready}
+                onClick={() => { sfx('open'); setSelected(missionFor(ESSAY_TOPIC, home, language)); }}
+              >
+                <span className="br-folder-tab">{language === 'zh' ? '特別' : 'SPECIAL'}</span>
+                <span className="br-op-code">{language === 'zh' ? '技巧' : 'Skills'}</span>
+                <strong>{t('essayTitle')}</strong>
+                <span className="br-op-topics">{folder.topic.ready ? t('essayDesc') : t('lockedEssay')}</span>
+                {essayStats?.runs > 0 && (
+                  <span className="br-op-topics">
+                    {t('runs', { n: essayStats.runs })} · {t('bestAcc', { pct: accuracy(essayStats.correct, essayStats.answered) })}
+                  </span>
+                )}
+              </button>
+            );
+          }
+          const { mix } = folder;
+          const ready = mixTopics(mix, home.topics);
+          const mixOrder = mix.id === 'mix-all' && weeklyOrders.some(order => order.kind === 'mixed');
+          return (
+            <button
+              type="button"
+              key={mix.id}
+              className={`br-op br-op--${mix.id}`}
+              disabled={busy || !ready.length}
+              onClick={() => { sfx('open'); setSelected(missionFor(mix.id, home, language)); }}
+            >
+              <span className="br-folder-tab">{language === 'zh' ? '行動' : 'OPERATION'}</span>
+              {mixOrder && <span className="br-note-order"><Target size={11} /> {language === 'zh' ? '本週命令' : 'Weekly order'}</span>}
+              <span className="br-op-code">{language === 'zh' ? mix.codeZh : mix.codeEn}</span>
+              <strong>{language === 'zh' ? mix.zh : mix.en}</strong>
+              <span className="br-op-topics">
+                {ready.length ? ready.map(id => topicLabel(id, language)).join(' · ') : t('noTopicsReady')}
+              </span>
+            </button>
+          );
+        }}
+      />
+    );
+  };
 
   const renderBoard = () => {
     if (authLoading) return <p className="br-empty">{t('loading')}</p>;
@@ -296,17 +447,12 @@ export default function BriefingRoom() {
     }
     if (!home) return <p className="br-empty">{t('loading')}</p>;
 
-    const stats = home.summary?.stats || {};
-    const themeTopics = theme => home.topics.filter(topic => topic.theme === theme);
-    const essay = home.topics.find(topic => topic.id === ESSAY_TOPIC);
-    const now = campaign.now;
-
     return (
       <div className="br-board">
-        {readOnly && <p className="br-banner"><AlertTriangle size={16} /> {t('readOnly')}</p>}
+        {(readOnly || user?.isImpersonating) && <p className="br-banner"><AlertTriangle size={16} /> {t('readOnly')}</p>}
 
-        {home.summary?.activeAttemptId && (
-          <Motion.div className="br-banner br-banner--active" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+        {home.summary?.activeAttemptId ? (
+          <div className="br-banner br-banner--active">
             <div>
               <strong>{t('activeTitle')}</strong>
               <span>{t('activeBody')}</span>
@@ -336,197 +482,70 @@ export default function BriefingRoom() {
                 <Trash2 size={16} />
               </button>
             </div>
-          </Motion.div>
-        )}
-
-        {assigned.length > 0 && (
-          <section className="br-section">
-            <h2 className="br-chalk-title br-chalk-title--red"><Siren size={18} /> {t('urgentTitle')}</h2>
-            <div className="br-telegrams">
-              {assigned.map((order, index) => (
-                <Motion.button
-                  type="button"
-                  key={order.id}
-                  className={`br-telegram ${order.urgent ? 'is-urgent' : ''}`}
-                  disabled={busy}
-                  onClick={() => { sfx('open'); setSelected({ kind: 'assignment', ...order, name: order.title }); }}
-                  initial={{ opacity: 0, x: -30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.08 }}
-                  whileHover={{ y: -3 }}
-                >
-                  <span className="br-telegram-stamp">{order.urgent ? (language === 'zh' ? '緊急' : 'URGENT') : (language === 'zh' ? '指派' : 'ASSIGNED')}</span>
-                  <strong>{order.title}</strong>
-                  <span className="br-telegram-topics">{order.topics.map(id => topicLabel(id, language)).join(' · ')}</span>
-                  <span className="br-telegram-meta">
-                    <span>{order.done}/{order.target}</span>
-                    <span className={order.overdue ? 'is-overdue' : ''}>
-                      {order.overdue
-                        ? (language === 'zh' ? '已逾期' : 'Overdue')
-                        : formatCountdown(order.dueAt - now, language)}
-                    </span>
-                  </span>
-                </Motion.button>
-              ))}
-            </div>
+          </div>
+        ) : (
+          <section className="br-log" aria-label={t('serviceLog')}>
+            <span className="br-chalk-label">{t('serviceLog')}</span>
+            <div><strong>{home.summary?.completed || 0}</strong><span>{t('completed')}</span></div>
+            <div><strong>{accuracy(home.summary?.totalCorrect, home.summary?.totalAnswered)}</strong><span>{t('overall')}</span></div>
+            <div><strong>{home.summary?.unresolved || 0}</strong><span>{t('unresolved')}</span></div>
           </section>
         )}
 
-        <section className="br-log" aria-label={t('serviceLog')}>
-          <span className="br-chalk-label">{t('serviceLog')}</span>
-          <div><strong>{home.summary?.completed || 0}</strong><span>{t('completed')}</span></div>
-          <div><strong>{accuracy(home.summary?.totalCorrect, home.summary?.totalAnswered)}</strong><span>{t('overall')}</span></div>
-          <div><strong>{home.summary?.unresolved || 0}</strong><span>{t('unresolved')}</span></div>
-        </section>
+        <h2 className="br-chalk-title">
+          {activeTab === 'orders' ? t('urgentTitle')
+            : activeTab === 'A' ? t('themeA')
+              : activeTab === 'B' ? t('themeB')
+                : activeTab === 'mix' ? t('mixedOps') : t('specialOps')}
+        </h2>
 
-        <div className="br-theatres">
-          {['A', 'B'].map(theme => (
-            <section className="br-section" key={theme}>
-              <h2 className="br-chalk-title">{theme === 'A' ? t('themeA') : t('themeB')}</h2>
-              <div className="br-notes">
-                {themeTopics(theme).map((topic, index) => (
-                  <TopicNote
-                    key={topic.id}
-                    index={index}
-                    fileNo={`${language === 'zh' ? '檔案' : 'FILE'} ${theme}-${String(index + 1).padStart(2, '0')}`}
-                    topic={topic}
-                    stats={stats[topic.id]}
-                    language={language}
-                    orderTag={orderTagFor(topic.id)}
-                    disabled={busy}
-                    onSelect={() => { sfx('open'); setSelected(missionFor(topic.id, home, language)); }}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-
-        <section className="br-section">
-          <h2 className="br-chalk-title">{t('mixedOps')}</h2>
-          <div className="br-ops">
-            {MIXES.map((mix, index) => {
-              const ready = mixTopics(mix, home.topics);
-              const mixOrder = mix.id === 'mix-all' && weeklyOrders.some(order => order.kind === 'mixed');
-              return (
-                <Motion.button
-                  type="button"
-                  key={mix.id}
-                  className={`br-op br-op--${mix.id}`}
-                  disabled={busy || !ready.length}
-                  onClick={() => { sfx('open'); setSelected(missionFor(mix.id, home, language)); }}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.1 + index * 0.08 }}
-                  whileHover={ready.length ? { y: -4 } : undefined}
-                >
-                  <span className="br-folder-tab">{language === 'zh' ? '行動' : 'OPERATION'}</span>
-                  {mixOrder && <span className="br-note-order"><Target size={11} /> {language === 'zh' ? '本週命令' : 'Weekly order'}</span>}
-                  <span className="br-op-code">{language === 'zh' ? mix.codeZh : mix.codeEn}</span>
-                  <strong>{language === 'zh' ? mix.zh : mix.en}</strong>
-                  <span className="br-op-topics">
-                    {ready.length ? ready.map(id => topicLabel(id, language)).join(' · ') : t('noTopicsReady')}
-                  </span>
-                </Motion.button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="br-section">
-          <h2 className="br-chalk-title">{t('specialOps')}</h2>
-          <div className="br-ops">
-            {essay && (
-              <Motion.button
-                type="button"
-                className="br-op br-op--essay"
-                disabled={busy || !essay.ready}
-                onClick={() => { sfx('open'); setSelected(missionFor(ESSAY_TOPIC, home, language)); }}
-                whileHover={essay.ready ? { y: -4 } : undefined}
-              >
-                <span className="br-folder-tab">{language === 'zh' ? '特別' : 'SPECIAL'}</span>
-                <span className="br-op-code">{language === 'zh' ? '技巧' : 'Skills'}</span>
-                <strong>{t('essayTitle')}</strong>
-                <span className="br-op-topics">{essay.ready ? t('essayDesc') : t('lockedEssay')}</span>
-                {stats[ESSAY_TOPIC]?.runs > 0 && (
-                  <span className="br-op-topics">
-                    {t('runs', { n: stats[ESSAY_TOPIC].runs })} · {t('bestAcc', { pct: accuracy(stats[ESSAY_TOPIC].correct, stats[ESSAY_TOPIC].answered) })}
-                  </span>
-                )}
-              </Motion.button>
-            )}
-            <div className="br-op br-op--classified" aria-disabled="true">
-              <span className="br-classified-stamp">{t('classified')}</span>
-              <Sparkles size={20} />
-              <span className="br-op-topics">{t('comingSoon')}</span>
-            </div>
-          </div>
-        </section>
+        {renderPanel()}
       </div>
     );
   };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`th-root br-root ${inMission ? 'is-mission' : ''}`}>
-        <div className="br-bg" style={{ backgroundImage: `url(${ASSET}${background})` }} aria-hidden="true" />
-
-        {!inMission && (
-          <header className="br-top">
-            <button type="button" className="br-btn br-btn--ghost br-back" onClick={() => { sfx('tap'); navigate('/trial-home'); }}>
-              <ArrowLeft size={16} /> <span>{t('backHq')}</span>
-            </button>
-            <div className="br-top-title">
-              <span className="br-kicker">{campaign.tr('trialRibbon')}</span>
-              <h1>{report ? t('debrief') : t('boardTitle')}</h1>
-            </div>
-            <PlayerHud campaign={fullCampaign} compact className="br-hud" />
-            <button type="button" className="br-icon br-phone" onClick={() => campaign.openPanel('orders')} aria-label={campaign.tr('weeklyOrders')}>
-              <Phone size={18} />
-              {assigned.some(order => order.urgent) && <span className="br-phone-dot" aria-hidden="true" />}
-            </button>
-          </header>
-        )}
-
-        {user?.isImpersonating && !inMission && (
-          <p className="br-banner br-banner--inline"><AlertTriangle size={16} /> {t('readOnly')}</p>
-        )}
-
-        <main className="br-main">
-          {attempt ? (
-            <MissionRunner
-              key={attempt.id}
-              attempt={attempt}
-              language={language}
-              busy={busy}
-              run={run}
-              sfx={sfx}
-              missionName={attemptName(attempt, language)}
-              onFinish={finish}
-              onExit={async () => {
-                setAttempt(null);
-                await knowledge.refresh();
-              }}
-            />
-          ) : report ? (
-            <Debrief
-              key={report.id}
-              attempt={report}
-              language={language}
-              missionName={attemptName(report, language)}
-              rewards={rewards}
-              onBoard={backToBoard}
-              onHq={() => navigate('/trial-home')}
-              onAgain={again}
-            />
-          ) : renderBoard()}
-
-          {!inMission && !report && (
-            <p className="br-footnote">
-              <button type="button" className="br-link" onClick={() => navigate('/knowledge-test')}>{t('classic')}</button>
-            </p>
-          )}
-        </main>
+      <RoomShell
+        campaign={fullCampaign}
+        background={background}
+        className={`br-root ${inMission ? 'is-mission' : ''}`}
+        title={report ? t('debrief') : t('boardTitle')}
+        hideTop={inMission}
+        scroll={inMission}
+        showPhone
+        phoneAlert={urgentCount > 0}
+        tabs={!attempt && !report ? tabs : null}
+        tab={activeTab}
+        onTab={setBoardTab}
+      >
+        {attempt ? (
+          <MissionRunner
+            key={attempt.id}
+            attempt={attempt}
+            language={language}
+            busy={busy}
+            run={run}
+            sfx={sfx}
+            missionName={attemptName(attempt, language)}
+            onFinish={finish}
+            onExit={async () => {
+              setAttempt(null);
+              await knowledge.refresh();
+            }}
+          />
+        ) : report ? (
+          <Debrief
+            key={report.id}
+            attempt={report}
+            language={language}
+            missionName={attemptName(report, language)}
+            rewards={rewards}
+            onBoard={backToBoard}
+            onHq={() => navigate('/trial-home')}
+            onAgain={again}
+          />
+        ) : renderBoard()}
 
         <AnimatePresence>
           {dossier && home && !attempt && (
@@ -573,9 +592,7 @@ export default function BriefingRoom() {
         </AnimatePresence>
 
         <Transmitting active={busy} label={t('working')} />
-
-        <CampaignOverlays campaign={fullCampaign} />
-      </div>
+      </RoomShell>
     </MotionConfig>
   );
 }

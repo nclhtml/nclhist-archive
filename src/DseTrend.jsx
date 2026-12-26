@@ -3,68 +3,13 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 
 import { useAuth } from './main.jsx';
 import { loadAccessibleArchives } from './archiveAccessClient.js';
-
-const DBQ_QUESTIONS = ['Q1', 'Q2', 'Q3', 'Q4'];
-const ESSAY_QUESTIONS = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7'];
-
-const CATEGORY_NAMES = [
-  'First World War',
-  'Second World War',
-  'Cold War',
-  'China',
-  'Hong Kong',
-  'Japan',
-  'Intl. Cooperation'
-];
-
-function ensureArray(value) {
-  const values = Array.isArray(value)
-    ? value
-    : typeof value === 'string'
-      ? [value]
-      : [];
-
-  return values
-    .filter(item => typeof item === 'string')
-    .map(item => item.trim())
-    .filter(Boolean);
-}
-
-function getCategory(topic) {
-  const text = String(topic || '').toLowerCase();
-
-  if (text.includes('first world war') || text.includes('ww1')) {
-    return 'First World War';
-  }
-
-  if (text.includes('second world war') || text.includes('ww2')) {
-    return 'Second World War';
-  }
-
-  if (text.includes('cold war')) return 'Cold War';
-
-  if (text.includes('hong kong') || text.includes('hk')) {
-    return 'Hong Kong';
-  }
-
-  if (
-    text.includes('china') ||
-    text.includes('communist revolution')
-  ) {
-    return 'China';
-  }
-
-  if (text.includes('japan')) return 'Japan';
-
-  if (
-    text.includes('international') ||
-    text.includes('cooperation')
-  ) {
-    return 'Intl. Cooperation';
-  }
-
-  return '';
-}
+import {
+  DBQ_QUESTIONS,
+  ESSAY_QUESTIONS,
+  buildTrendGrids,
+  countTopics,
+  getCategory
+} from './dseTrendModel.js';
 
 function getTopicColor(topic) {
   const category = getCategory(topic);
@@ -86,36 +31,6 @@ function getTopicColor(topic) {
   }
 
   return 'bg-slate-100 text-slate-600 border-slate-200';
-}
-
-function sortYears(a, b) {
-  if (a === b) return 0;
-  if (a === 'SP') return -1;
-  if (b === 'SP') return 1;
-  if (a === 'PP') return -1;
-  if (b === 'PP') return 1;
-
-  return a.localeCompare(b, undefined, { numeric: true });
-}
-
-function countTopics(grid) {
-  const counts = Object.fromEntries(
-    CATEGORY_NAMES.map(category => [category, 0])
-  );
-
-  Object.values(grid).forEach(yearData => {
-    Object.values(yearData).forEach(topics => {
-      const categoriesInQuestion = new Set(
-        topics.map(getCategory).filter(Boolean)
-      );
-
-      categoriesInQuestion.forEach(category => {
-        counts[category] += 1;
-      });
-    });
-  });
-
-  return counts;
 }
 
 function TopicBadges({ topics }) {
@@ -285,67 +200,9 @@ export default function DseTrend() {
 
         if (cancelled) return;
 
-        const dseArchives = accessibleArchives.filter(
-          item => item.origin === 'DSE Pastpaper'
-        );
+        const { years: sortedYears, dbq: dbqGrid, essay: essayGrid } =
+          buildTrendGrids(accessibleArchives);
 
-        const dbqGrid = {};
-        const essayGrid = {};
-        const foundYears = new Set();
-
-        dseArchives.forEach(item => {
-
-          if (
-            item.year === undefined ||
-            item.year === null ||
-            String(item.year).trim() === ''
-          ) return;
-
-          const year = String(item.year).trim();
-          foundYears.add(year);
-
-          dbqGrid[year] ||= {};
-          essayGrid[year] ||= {};
-
-          if (item.paperType === 'Paper 1 (DBQ)') {
-            const match = String(item.title || '')
-              .match(/\bQ\s*([1-4])\b/i);
-
-            if (match) {
-              const question = `Q${match[1]}`;
-
-              dbqGrid[year][question] = [
-                ...new Set([
-                  ...(dbqGrid[year][question] || []),
-                  ...ensureArray(item.topic)
-                ])
-              ];
-            }
-          }
-
-          if (item.paperType === 'Paper 2 (Essay)') {
-            (item.subQuestions || []).forEach(subQuestion => {
-              const number = String(subQuestion.label || '')
-                .trim()
-                .replace(/^Q\s*/i, '');
-
-              const question = `Q${number}`;
-
-              if (!ESSAY_QUESTIONS.includes(question)) return;
-
-              essayGrid[year][question] = [
-                ...new Set([
-                  ...(essayGrid[year][question] || []),
-                  ...ensureArray(subQuestion.topic)
-                ])
-              ];
-            });
-          }
-        });
-
-        if (cancelled) return;
-
-        const sortedYears = [...foundYears].sort(sortYears);
 
         setYears(sortedYears);
         setTrendData(dbqGrid);

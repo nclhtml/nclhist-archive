@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { Check, Gift, Lock, Play, RotateCcw, Siren, SkipForward, X } from 'lucide-react';
 import { CAMPAIGN_TOPICS, topicLabel, translate } from './i18n.js';
+import { pageSlice } from './layoutFit.js';
+import { PageArrows, RoomTabs } from './gameControls.jsx';
 import { describeOrder, formatCountdown } from './weeklyOrders.js';
 
 const ASSET = `${import.meta.env.BASE_URL}assets/trial-home/`;
@@ -165,7 +167,11 @@ export default function WeeklyOrders({
   const tr = (key, vars) => translate(language, key, vars);
   const [simTopic, setSimTopic] = useState(orders[0]?.topic || 'ww2');
   const [simAccuracy, setSimAccuracy] = useState(80);
+  const [tab, setTab] = useState(null);
+  const [urgentPageIndex, setUrgentPageIndex] = useState(0);
   const done = orders.filter(order => (week.progress[order.id] || 0) >= order.target).length;
+  const activeTab = assigned.length ? (tab || 'urgent') : 'weekly';
+  const urgentPage = pageSlice(assigned, urgentPageIndex, 2);
 
   const topicOptions = [
     ...CAMPAIGN_TOPICS.map(topic => ({ value: topic.id, label: topicLabel(topic.id, language) })),
@@ -204,11 +210,22 @@ export default function WeeklyOrders({
         </header>
 
         {assigned.length > 0 && (
+          <RoomTabs
+            label={tr('weeklyOrders')}
+            active={activeTab}
+            onChange={setTab}
+            tabs={[
+              { id: 'urgent', icon: <Siren size={14} />, label: tr('urgentOrders'), badge: assigned.length, alert: assigned.some(order => order.urgent) },
+              { id: 'weekly', label: tr('weeklyOrders'), badge: `${done}/${orders.length}` }
+            ]}
+          />
+        )}
+
+        {activeTab === 'urgent' && (
           <section className="th-urgent" aria-label={tr('urgentOrders')}>
-            <h3 className="th-urgent-title"><Siren size={16} /> {tr('urgentOrders')}</h3>
             <p className="th-muted">{tr('urgentNote')}</p>
             <ol className="th-orders">
-              {assigned.map(order => (
+              {urgentPage.items.map(order => (
                 <UrgentOrderCard
                   key={order.id}
                   order={order}
@@ -218,10 +235,11 @@ export default function WeeklyOrders({
                 />
               ))}
             </ol>
-            <h3 className="th-urgent-title th-urgent-title--weekly">{tr('weeklyOrders')}</h3>
+            <PageArrows current={urgentPage.current} last={urgentPage.last} onChange={setUrgentPageIndex} language={language} />
           </section>
         )}
 
+        {activeTab === 'weekly' && (<>
         <ol className="th-orders">
           {orders.map((order, index) => (
             <OrderCard
@@ -280,6 +298,7 @@ export default function WeeklyOrders({
             </button>
           </div>
         </details>
+        </>)}
       </Motion.section>
     </Motion.div>
   );

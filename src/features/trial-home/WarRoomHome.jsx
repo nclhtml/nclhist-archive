@@ -105,7 +105,7 @@ function OrdersTracker({ campaign, collapsed, onToggle }) {
   );
 }
 
-export default function WarRoomHome({ campaign, layoutSwitch }) {
+export default function WarRoomHome({ campaign, topControls }) {
   const {
     tr, pick, language, profile, orders, ordersDone, crateReady, earnedCount, totalMedals,
     nextGoal, latestMedals, goToFeature, setPanel, sfx, rank, xpToRank
@@ -307,10 +307,10 @@ export default function WarRoomHome({ campaign, layoutSwitch }) {
       <div className="wr-fade" aria-hidden="true" />
 
       <div className="wr-hud-top">
-        <PlayerHud campaign={campaign} compact className="wr-player" />
+        <PlayerHud campaign={campaign} compact showLanguage className="wr-player" />
         <div className="wr-topcenter">
           <div className="th-trial-ribbon">{tr('trialRibbon')}</div>
-          {layoutSwitch}
+          {topControls}
         </div>
         <OrdersTracker
           campaign={campaign}

@@ -1,7 +1,7 @@
-// Minimal service worker: makes the site installable and keeps a cached
+﻿// Minimal service worker: makes the site installable and keeps a cached
 // copy of the app shell for poor connections. API and Firebase traffic is
 // never cached, so data is always live.
-const CACHE = 'nclhist-shell-v1';
+const CACHE = 'nclhist-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -49,3 +49,4 @@ self.addEventListener('fetch', event => {
     );
   }
 });
+

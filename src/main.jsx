@@ -40,6 +40,8 @@ const Timetable = React.lazy(() => import('./Timetable.jsx'));
 const KnowledgeTest = React.lazy(() => import('./features/knowledge-test/KnowledgeTest.jsx'));
 const TrialHome = React.lazy(() => import('./features/trial-home/TrialHome.jsx'));
 const BriefingRoom = React.lazy(() => import('./features/trial-home/BriefingRoom.jsx'));
+const FieldNotesRoom = React.lazy(() => import('./features/trial-home/FieldNotesRoom.jsx'));
+const IntelligenceRoom = React.lazy(() => import('./features/trial-home/IntelligenceRoom.jsx'));
 
 const MarkingSchemeGenerator = React.lazy(
   () => import('./features/marking-scheme/MarkingSchemeGenerator.jsx')
@@ -52,6 +54,7 @@ import './archive-responsive.css';
 import './dashboard-record-responsive.css';
 import usePhoneLayout from './usePhoneLayout.js';
 import SiteNavigation from './SiteNavigation.jsx';
+import InstallAppButton from './InstallAppButton.jsx';
 import {
   KnowledgeResolutionNotice
 } from './features/knowledge-test/KnowledgeQuestionReports.jsx';
@@ -833,6 +836,12 @@ const Layout = ({ children }) => {
                     ? language === 'en' ? '中' : 'EN'
                     : language === 'en' ? '繁體中文' : 'English'}
                 </button>
+
+                <InstallAppButton
+                  language={language}
+                  compact={isPhoneLayout}
+                  className="shrink-0 flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-md border border-emerald-800"
+                />
               </div>
 
               {/* User Profile / Login */}
@@ -1253,6 +1262,16 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/trial-home/briefing" element={
                 <SuperAdminTrialRoute>
                   <BriefingRoom />
+                </SuperAdminTrialRoute>
+              } />
+              <Route path="/trial-home/notes" element={
+                <SuperAdminTrialRoute>
+                  <FieldNotesRoom />
+                </SuperAdminTrialRoute>
+              } />
+              <Route path="/trial-home/intel" element={
+                <SuperAdminTrialRoute>
+                  <IntelligenceRoom />
                 </SuperAdminTrialRoute>
               } />
               <Route path="/trial-home" element={

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
-import { ChevronLeft, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Medal from './Medal.jsx';
+import { FitGrid } from './gameControls.jsx';
 import { ACHIEVEMENTS, CATEGORIES, describeRule, evaluateAchievement } from './achievements.js';
 import { translate } from './i18n.js';
 import { derivedStats } from './mockProfile.js';
@@ -104,6 +105,11 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
   });
 
   const pick = value => (language === 'zh' ? value.zh : value.en);
+  const categoryIds = ['all', ...CATEGORIES.map(item => item.id)];
+  const stepCategory = step => {
+    const index = categoryIds.indexOf(category);
+    setCategory(categoryIds[(index + step + categoryIds.length) % categoryIds.length]);
+  };
 
   return (
     <Motion.div
@@ -129,20 +135,13 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
       </header>
 
       <div className="th-filters" role="toolbar">
-        <div className="th-chip-row">
-          <button type="button" className={`th-filter ${category === 'all' ? 'is-active' : ''}`} onClick={() => setCategory('all')}>
-            {tr('all')} <em>{earnedCount}/{ACHIEVEMENTS.length}</em>
-          </button>
-          {CATEGORIES.map(item => (
-            <button
-              type="button"
-              key={item.id}
-              className={`th-filter ${category === item.id ? 'is-active' : ''}`}
-              onClick={() => setCategory(item.id)}
-            >
-              {pick(item)} <em>{counts[item.id][0]}/{counts[item.id][1]}</em>
-            </button>
-          ))}
+        <div className="th-category-dial">
+          <button type="button" onClick={() => stepCategory(-1)} aria-label={tr('prevCategory')}><ChevronLeft size={18} /></button>
+          <span>
+            <strong>{category === 'all' ? tr('all') : pick(CATEGORIES.find(item => item.id === category))}</strong>
+            <em>{category === 'all' ? `${earnedCount}/${ACHIEVEMENTS.length}` : `${counts[category][0]}/${counts[category][1]}`}</em>
+          </span>
+          <button type="button" onClick={() => stepCategory(1)} aria-label={tr('nextCategory')}><ChevronRight size={18} /></button>
         </div>
         <div className="th-segment">
           {['all', 'earned', 'locked'].map(value => (
@@ -158,37 +157,35 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
         </div>
       </div>
 
-      <Motion.ul className="th-medal-grid" layout>
-        {visible.map((achievement, index) => {
+      <FitGrid
+        className="th-medal-fit"
+        items={visible}
+        resetKey={`${category}|${status}`}
+        language={language}
+        options={{ minWidth: 76, rowHeight: 104, gap: 6, maxCols: 10 }}
+        renderItem={achievement => {
           const earned = Boolean(profile.earned[achievement.id]);
           const hidden = achievement.secret && !earned;
           const progress = earned ? null : evaluateAchievement(achievement, stats);
           return (
-            <Motion.li
+            <button
+              type="button"
               key={achievement.id}
-              layout
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(index, 30) * 0.012 }}
+              className={`th-medal-card ${earned ? 'is-earned' : 'is-locked'} th-medal-card--${achievement.tier}`}
+              onClick={() => {
+                onSelectSound?.();
+                setSelected(achievement);
+              }}
             >
-              <button
-                type="button"
-                className={`th-medal-card ${earned ? 'is-earned' : 'is-locked'} th-medal-card--${achievement.tier}`}
-                onClick={() => {
-                  onSelectSound?.();
-                  setSelected(achievement);
-                }}
-              >
-                <Medal achievement={achievement} earned={earned} size={58} />
-                <span className="th-medal-name">{hidden ? '???' : pick(achievement.name)}</span>
-                {progress && !hidden && (
-                  <span className="th-bar th-bar--thin"><span style={{ width: `${progress.ratio * 100}%` }} /></span>
-                )}
-              </button>
-            </Motion.li>
+              <Medal achievement={achievement} earned={earned} size={40} />
+              <span className="th-medal-name">{hidden ? '???' : pick(achievement.name)}</span>
+              {progress && !hidden && (
+                <span className="th-bar th-bar--thin"><span style={{ width: `${progress.ratio * 100}%` }} /></span>
+              )}
+            </button>
           );
-        })}
-      </Motion.ul>
+        }}
+      />
 
       <AnimatePresence>
         {selected && (

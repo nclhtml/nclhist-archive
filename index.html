@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>NCL History Archive</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#14180d" />
@@ -12,6 +12,26 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="History" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <script>
+      // Chrome/Edge fire this once, possibly before React loads; keep it so
+      // an in-page "Install app" button can open the native install dialog.
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__installPrompt = event;
+        window.dispatchEvent(new Event('installpromptready'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__installPrompt = null;
+        window.dispatchEvent(new Event('installpromptready'));
+      });
+      // iOS Safari ignores user-scalable=no, so block pinch and double-tap zoom directly.
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (name) {
+        document.addEventListener(name, function (event) { event.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener('touchmove', function (event) {
+        if (event.touches && event.touches.length > 1) event.preventDefault();
+      }, { passive: false });
+    </script>
   </head>
   <body>
     <div id="root"></div>
@@ -23,4 +43,3 @@
     </script>
   </body>
 </html>
-

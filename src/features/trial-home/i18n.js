@@ -23,8 +23,8 @@ export const FEATURES = [
   { id: 'search', to: '/', en: 'DSE Search', zh: 'DSE 搜尋', codeEn: 'Archive Intelligence', codeZh: '檔案情報' },
   { id: 'games', to: '/exercises', en: 'Interactive Games', zh: '互動遊戲', codeEn: 'Field Simulations', codeZh: '實地模擬' },
   { id: 'dashboard', to: '/dashboard', en: 'Student Dashboard', zh: '學生儀表板', codeEn: 'Service Record', codeZh: '服役紀錄' },
-  { id: 'list', to: '/list', en: 'Saved Lists', zh: '已儲存清單', codeEn: 'Field Notes', codeZh: '戰地筆記' },
-  { id: 'trend', to: '/trend', en: 'DSE Trend Analysis', zh: 'DSE 趨勢分析', codeEn: 'Intelligence Reports', codeZh: '情報報告' },
+  { id: 'list', to: '/trial-home/notes', en: 'Saved Lists', zh: '已儲存清單', codeEn: 'Field Notes', codeZh: '戰地筆記' },
+  { id: 'trend', to: '/trial-home/intel', en: 'DSE Trend Analysis', zh: 'DSE 趨勢分析', codeEn: 'Intelligence Reports', codeZh: '情報報告' },
   { id: 'honour', to: null, en: 'Achievement Library', zh: '成就圖鑑', codeEn: 'Hall of Honour', codeZh: '榮譽殿堂' }
 ];
 
@@ -103,9 +103,6 @@ const STRINGS = {
   tier_legendary: { en: 'Legendary', zh: '傳說' },
   accessDenied: { en: 'This trial page is only available to the superadmin.', zh: '此試行頁面只限超級管理員使用。' },
   newBadge: { en: 'NEW', zh: '新任務' },
-  layoutLabel: { en: 'Trial layout', zh: '試行版面' },
-  layoutDeck: { en: 'Mission deck', zh: '任務卡組' },
-  layoutRoom: { en: 'War room', zh: '作戰室' },
   roomHintHover: { en: 'Hover over an object to inspect it · click to enter', zh: '將滑鼠移到物件上查看 · 點擊進入' },
   roomHintTouch: { en: 'Tap an object in the room to inspect it', zh: '點選房間內的物件以查看' },
   enter: { en: 'Enter', zh: '進入' },
@@ -124,6 +121,8 @@ const STRINGS = {
   deployNow: { en: 'Deploy now', zh: '立即出發' },
   urgentCount: { en: '{n} urgent', zh: '{n} 項緊急' },
   exitSite: { en: 'Leave the game and open the website', zh: '離開遊戲並返回網站' },
+  prevCategory: { en: 'Previous category', zh: '上一類別' },
+  nextCategory: { en: 'Next category', zh: '下一類別' },
   ok: { en: 'Excellent', zh: '好極了' }
 };
 

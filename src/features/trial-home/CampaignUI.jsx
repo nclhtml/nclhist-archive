@@ -33,7 +33,7 @@ export function RankInsignia({ index, size = 34 }) {
   );
 }
 
-export function PlayerHud({ campaign, className = '', compact = false }) {
+export function PlayerHud({ campaign, className = '', compact = false, showLanguage = false }) {
   const { tr, pick, rank, level, profile, sound, toggleSound, floaters } = campaign;
   const { language, setLanguage } = useLanguage();
 
@@ -73,7 +73,7 @@ export function PlayerHud({ campaign, className = '', compact = false }) {
         >
           {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </button>
-        {setLanguage && (
+        {showLanguage && setLanguage && (
           <button
             type="button"
             className="th-icon-btn th-lang-btn"

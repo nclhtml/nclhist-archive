@@ -80,13 +80,148 @@ export function newDesignatedBatch({
     title,
     origin: category === 'Quizzes' ? 'Quiz' : 'Exercise',
     year: String(new Date().getFullYear()),
-    tier: '10',
+    tier: '',
     questions: [freshDesignatedQuestion()]
   };
 }
 
 export function newDesignatedBatchQuestion(paperType = DBQ) {
   return freshDesignatedQuestion(paperType);
+}
+
+// Parses batch-import JSON (Poe or pasted) into editor question sets.
+// Throws a readable error; nothing is changed on failure.
+export function parseDesignatedBatchJson(input) {
+  let text = String(input || '').trim();
+  const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fence) text = fence[1].trim();
+
+  const parsed = JSON.parse(text);
+  const rows = Array.isArray(parsed) ? parsed : parsed.questions;
+
+  if (!Array.isArray(rows) || !rows.length) {
+    throw new Error('The JSON must contain a non-empty questions array.');
+  }
+
+  const textValue = (value, field) => {
+    if (value === undefined || value === null) return '';
+
+    if (typeof value !== 'string') {
+      throw new Error(`${field} must be text.`);
+    }
+
+    return value;
+  };
+
+  const scalar = (value, field) => {
+    if (value === undefined || value === null) return '';
+
+    if (!['string', 'number'].includes(typeof value)) {
+      throw new Error(`${field} must be text or a number.`);
+    }
+
+    return String(value).trim();
+  };
+
+  const usedDbqs = new Set();
+  let essaySeen = false;
+
+  const questions = rows.map((row, index) => {
+    if (!row || ![DBQ, ESSAY].includes(row.paperType)) {
+      throw new Error(`Question set ${index + 1}: invalid paperType.`);
+    }
+
+    const essay = row.paperType === ESSAY;
+    const number = scalar(row.questionNumber, 'questionNumber');
+
+    if (essay) {
+      if (essaySeen) throw new Error('Group all essays in one final essay set.');
+      essaySeen = true;
+    } else {
+      if (
+        essaySeen ||
+        !/^[1-9]\d*$/.test(number) ||
+        usedDbqs.has(number)
+      ) {
+        throw new Error('Use unique original DBQ question numbers before the essay set.');
+      }
+
+      usedDbqs.add(number);
+    }
+
+    if (!Array.isArray(row.subQuestions) || !row.subQuestions.length) {
+      throw new Error('Every question set needs subQuestions.');
+    }
+
+    const labels = new Set();
+
+    return {
+      ...freshDesignatedQuestion(row.paperType),
+      questionNumber: essay ? '' : number,
+      pagesStr: textValue(row.pagesStr, 'pagesStr'),
+      pagesStrChi: textValue(row.pagesStrChi, 'pagesStrChi'),
+      ansPagesStr: textValue(row.ansPagesStr, 'ansPagesStr'),
+      ansPagesStrChi: textValue(row.ansPagesStrChi, 'ansPagesStrChi'),
+      ansSource: row.ansSource || 'main',
+      ansSourceChi: row.ansSourceChi || 'main',
+      subQuestions: row.subQuestions.map(sub => {
+        const label = scalar(sub.label, 'label');
+        const key = label.toLowerCase().replace(/\s/g, '');
+
+        if (!key || labels.has(key)) {
+          throw new Error('Blank or repeated sub-question label.');
+        }
+
+        labels.add(key);
+
+        const content = textValue(sub.content, 'content');
+        const contentChi = textValue(sub.contentChi, 'contentChi');
+        const marks = essay ? '' : scalar(sub.marks, 'marks');
+
+        if (!content.trim() && !contentChi.trim()) {
+          throw new Error(`Q${label}: no wording in either language.`);
+        }
+
+        if (marks && !/^\d+(?:\.\d+)?$/.test(marks)) {
+          throw new Error(`Q${label}: invalid DBQ marks.`);
+        }
+
+        return {
+          id: crypto.randomUUID(),
+          label,
+          content,
+          contentChi,
+          marks,
+          candidatePerformance: textValue(
+            sub.candidatePerformance,
+            'candidatePerformance'
+          ),
+          candidatePerformanceChi: textValue(
+            sub.candidatePerformanceChi,
+            'candidatePerformanceChi'
+          ),
+          topic: [],
+          questionType: [],
+          sourceType:
+            !essay &&
+            marks !== '' &&
+            Number(marks) <= 7 &&
+            Array.isArray(sub.sourceType)
+              ? sub.sourceType.filter(value => typeof value === 'string')
+              : [],
+          rating: 0,
+          designatedSample: {}
+        };
+      })
+    };
+  });
+
+  const origin = typeof parsed?.origin === 'string' ? parsed.origin : '';
+  const warnings = Array.isArray(parsed?.warnings)
+    ? parsed.warnings.filter(value => typeof value === 'string')
+    : [];
+
+  return { questions, origin, warnings };
 }
 
 export async function loadDesignatedBatch(archiveId) {
@@ -128,7 +263,7 @@ export async function loadDesignatedBatch(archiveId) {
 
       // Legacy standalone DBQs may not have a number in their title.
       // This number is only the editor/import matching identity;
-      // buildBatchWriteEntries preserves the saved title.
+      // buildBatchWriteEntries keeps the saved title's question suffix.
       questionNumber: record.paperType === DBQ
         ? getArchiveQuestionNumber(record) ||
           String(record.questionNumber || index + 1)
@@ -224,6 +359,10 @@ export async function saveDesignatedBatch({
 
   if (!form.origin || !/^\d{4}$/.test(String(form.year || ''))) {
     throw new Error('Select an origin and enter a four-digit year.');
+  }
+
+  if (!form.tier) {
+    throw new Error('Select the document tier level.');
   }
 
   if (!form.questions?.length) {
@@ -409,6 +548,7 @@ export async function createDesignatedArchive({
   title,
   paperType,
   category,
+  tier,
   englishFile,
   chineseFile,
   email
@@ -416,6 +556,8 @@ export async function createDesignatedArchive({
   const cleanTitle = String(title || '').trim();
 
   if (!cleanTitle) throw new Error('Enter the item/document name first.');
+
+  if (!tier) throw new Error('Select the document tier level.');
 
   if (!englishFile && !chineseFile) {
     throw new Error('Select at least one language PDF.');
@@ -434,13 +576,15 @@ export async function createDesignatedArchive({
     year,
     paperType,
     topic: [],
-    tier: '10',
+    tier: String(tier),
     rating: 0,
     subQuestions: [{
       id: crypto.randomUUID(),
       label: paperType === 'Paper 2 (Essay)' ? '1' : 'a',
-      content: cleanTitle,
-      contentChi: '',
+      // Wording only in the uploaded language(s), so a one-language
+      // document is not listed in the other language's search.
+      content: englishFile ? cleanTitle : '',
+      contentChi: chineseFile ? cleanTitle : '',
       marks: '',
       topic: [],
       questionType: [],

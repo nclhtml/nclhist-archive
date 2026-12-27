@@ -204,6 +204,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
         )}
       </AnimatePresence>
 
+      <div className="br-card-scroll">
       <AnimatePresence mode="wait">
         <Motion.article
           key={q.id}
@@ -409,6 +410,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
           </AnimatePresence>
         </Motion.article>
       </AnimatePresence>
+      </div>
 
       <footer className="br-mission-foot">
         <button

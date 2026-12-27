@@ -497,6 +497,24 @@ function permissionFor(archive, state) {
     return null;
 }
 
+function hasText(value) {
+    return typeof value === "string" && value.trim() !== "";
+}
+
+// A document is in a language when it has that language's question PDF
+// or question wording for at least one part. Computed on the full record,
+// before part-only projection blanks PDFs and hides other parts.
+function archiveLanguages(archive) {
+    const children = childrenOf(archive);
+
+    return {
+        en: hasText(archive.fileUrl) ||
+            children.some(child => hasText(child.content)),
+        zh: hasText(archive.fileUrlChi) ||
+            children.some(child => hasText(child.contentChi))
+    };
+}
+
 function projectArchive(archive, access) {
     const permittedChildren = childrenOf(archive).filter(child =>
         access.childIds.includes(String(child.id))
@@ -575,6 +593,7 @@ function projectArchive(archive, access) {
 
     // Always overwrite any old saved archiveAccess field.
     output.archiveAccess = access;
+    output.languages = archiveLanguages(archive);
 
     return output;
 }

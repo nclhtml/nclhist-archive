@@ -22,7 +22,7 @@ export const FEATURES = [
   { id: 'knowledge', to: '/trial-home/briefing', en: 'Knowledge Test', zh: '知識測驗', codeEn: 'Training Drills', codeZh: '訓練演習' },
   { id: 'search', to: '/', en: 'DSE Search', zh: 'DSE 搜尋', codeEn: 'Archive Intelligence', codeZh: '檔案情報' },
   { id: 'games', to: '/exercises', en: 'Interactive Games', zh: '互動遊戲', codeEn: 'Field Simulations', codeZh: '實地模擬' },
-  { id: 'dashboard', to: '/dashboard', en: 'Student Dashboard', zh: '學生儀表板', codeEn: 'Service Record', codeZh: '服役紀錄' },
+  { id: 'dashboard', to: '/trial-home/record', en: 'Student Dashboard', zh: '學生儀表板', codeEn: 'Service Record', codeZh: '服役紀錄' },
   { id: 'list', to: '/trial-home/notes', en: 'Saved Lists', zh: '已儲存清單', codeEn: 'Field Notes', codeZh: '戰地筆記' },
   { id: 'trend', to: '/trial-home/intel', en: 'DSE Trend Analysis', zh: 'DSE 趨勢分析', codeEn: 'Intelligence Reports', codeZh: '情報報告' },
   { id: 'honour', to: null, en: 'Achievement Library', zh: '成就圖鑑', codeEn: 'Hall of Honour', codeZh: '榮譽殿堂' }

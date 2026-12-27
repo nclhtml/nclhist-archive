@@ -124,7 +124,8 @@ export default function DesignatedCompactFiles({
     archives,
     loading = false,
     disabled = false,
-    uploadAllowed = false
+    uploadAllowed = false,
+    languageClasses = null
 }) {
     const [downloading, setDownloading] = useState('');
     const [message, setMessage] = useState('');
@@ -164,8 +165,19 @@ if (!item.archiveId || !item.linkedDocId) {
                         key={language}
                         className="flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-slate-50 p-1.5"
                     >
-                        <span className="mr-auto text-[11px] font-bold text-slate-600">
+                        <span className="mr-auto min-w-0 text-[11px] font-bold text-slate-600">
                             {label}
+
+                            {languageClasses && (
+                                <span
+                                    className="block break-words text-[9px] font-normal text-slate-500"
+                                    title="Classes that use this language version"
+                                >
+                                    {languageClasses[language]?.length
+                                        ? languageClasses[language].join(', ')
+                                        : 'No class'}
+                                </span>
+                            )}
                         </span>
 
                         {url ? (

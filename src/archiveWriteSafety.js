@@ -3,7 +3,9 @@ import {
   doc,
   getDocFromServer,
   getDocsFromServer,
-  runTransaction
+  query,
+  runTransaction,
+  where
 } from 'firebase/firestore';
 
 import { db } from './firebase.js';
@@ -211,6 +213,56 @@ function getNewVersionMetadata(form) {
   };
 }
 
+// The record title after its document family is renamed: the family part
+// is replaced and the question suffix (e.g. "D Q1", "E") is kept.
+export function renameArchiveTitle(record, oldBase, newBase) {
+  const title = String(record.title || '');
+  const from = String(oldBase || '').trim();
+  const to = String(newBase || '').trim();
+
+  if (!to || normalizeArchiveName(from) === normalizeArchiveName(to)) {
+    return title;
+  }
+
+  if (from && title.startsWith(from)) {
+    return to + title.slice(from.length);
+  }
+
+  const number = getArchiveQuestionNumber(record);
+
+  if (record.paperType === 'Paper 1 (DBQ)' && number) {
+    return `${to}D Q${number}`;
+  }
+
+  if (record.paperType === 'Paper 2 (Essay)' && /E$/i.test(title)) {
+    return `${to}E`;
+  }
+
+  return to;
+}
+
+// Student samples refer to questions by title-based tags
+// (see the preview's sample lookup in App.jsx).
+function sampleTagSuffixes(record) {
+  const suffixes = new Set(['']);
+
+  (record.subQuestions || []).forEach(child => {
+    const label = String(child?.label || '');
+    if (!label) return;
+
+    if (record.paperType === 'Paper 2 (Essay)') {
+      suffixes.add(` Q${label}`);
+      suffixes.add(` Q${label.replace(/[a-z]/gi, '')}`);
+      suffixes.add(label);
+    } else if (record.paperType === 'Paper 1 (DBQ)') {
+      suffixes.add(` Q1${label}`);
+      suffixes.add(label);
+    }
+  });
+
+  return [...suffixes];
+}
+
 export function buildBatchWriteEntries(form, originals) {
   const originalMap = new Map(originals.map(item => [item.id, item]));
   const baseTitle = String(form.title || '').trim();
@@ -220,19 +272,35 @@ export function buildBatchWriteEntries(form, originals) {
   }
 
   let metadata = {};
+  let originalBase = '';
 
   if (originals.length) {
     const first = originals[0];
-    const originalBase = getArchiveBatchTitle(first) || first.title;
+    originalBase = getArchiveBatchTitle(first) || first.title;
+
+    if (!baseTitle) {
+      throw new Error('Enter the document title.');
+    }
 
     if (
-      normalizeArchiveName(baseTitle) !== normalizeArchiveName(originalBase) ||
       form.origin !== first.origin ||
       String(form.year) !== String(first.year)
     ) {
       throw new Error(
-        'When editing, keep the original title, origin and year. ' +
+        'When editing, keep the original origin and year. ' +
         'Use Add new version to create a different year/version.'
+      );
+    }
+
+    // Versions of one family share their titles; renaming one version
+    // alone would split the family's names.
+    if (
+      normalizeArchiveName(baseTitle) !== normalizeArchiveName(originalBase) &&
+      originals.some(item => item.versionFamilyId)
+    ) {
+      throw new Error(
+        'Documents with several versions cannot be renamed. ' +
+        'Keep the original title.'
       );
     }
 
@@ -290,7 +358,7 @@ export function buildBatchWriteEntries(form, originals) {
     let questionNumber = '';
 
     if (original) {
-      title = original.title;
+      title = renameArchiveTitle(original, originalBase, baseTitle);
       questionNumber = getArchiveQuestionNumber(original);
     } else if (question.paperType === 'Paper 1 (DBQ)') {
       questionNumber = String(question.questionNumber || '');
@@ -489,15 +557,33 @@ export async function prepareArchiveWrite({
     }
   }
 
-  if (newExamTitle && !versionDraft) {
-    const key = normalizeArchiveName(newExamTitle);
+  // A renamed family must not take another family's name.
+  const renamedTo = originals.length && entries.length
+    ? String(entries[0].data.batchTitle || '').trim()
+    : '';
+
+  const familyName = !versionDraft && (
+    newExamTitle ||
+    (
+      renamedTo &&
+      normalizeArchiveName(renamedTo) !== normalizeArchiveName(
+        getArchiveBatchTitle(originals[0]) || originals[0].title
+      )
+        ? renamedTo
+        : ''
+    )
+  );
+
+  if (familyName) {
+    const key = normalizeArchiveName(familyName);
     const existing = current.find(item =>
+      !originalIds.has(item.id) &&
       normalizeArchiveName(getArchiveBatchTitle(item) || item.title) === key
     );
 
     if (existing) {
       throw new Error(
-        `The document family "${newExamTitle}" already exists.\n\n` +
+        `The document family "${familyName}" already exists.\n\n` +
         'Use Edit Parent to correct it or Add new version to create a version.'
       );
     }
@@ -555,6 +641,42 @@ export async function prepareArchiveWrite({
   const removed = originals.filter(item => !retainedIds.has(item.id));
   const removedIds = new Set(removed.map(item => item.id));
   const removedChildLinks = new Set();
+
+  // Renamed records: their student samples' title tags follow the new title.
+  const tagRenames = new Map();
+
+  plannedEntries.forEach(entry => {
+    const original = currentMap.get(entry.id);
+
+    if (!originalIds.has(entry.id) || !original || original.title === entry.data.title) {
+      return;
+    }
+
+    // Versions of one family share their titles; renaming one version
+    // alone would split the family's names.
+    if (original.versionFamilyId) {
+      throw new Error(
+        `"${original.title}" has several versions and cannot be renamed. ` +
+        'Keep the original title.'
+      );
+    }
+
+    sampleTagSuffixes(original).forEach(suffix => {
+      tagRenames.set(original.title + suffix, entry.data.title + suffix);
+    });
+  });
+
+  const sampleIds = new Set();
+  const oldTags = [...tagRenames.keys()];
+
+  for (let index = 0; index < oldTags.length; index += 10) {
+    const snapshot = await getDocsFromServer(query(
+      collection(db, 'student_samples'),
+      where('questionTags', 'array-contains-any', oldTags.slice(index, index + 10))
+    ));
+
+    snapshot.docs.forEach(sample => sampleIds.add(sample.id));
+  }
 
   for (const entry of plannedEntries) {
     const original = currentMap.get(entry.id);
@@ -622,7 +744,9 @@ export async function prepareArchiveWrite({
     sources,
     promotions,
     removed,
-    currentMap
+    currentMap,
+    tagRenames,
+    sampleIds: [...sampleIds]
   };
 }
 
@@ -650,10 +774,28 @@ function checkPrivateAttachments(value, archiveId) {
   }
 }
 
-export async function commitArchiveWrite(plan, payloads, email) {
-  if (payloads.length !== plan.entries.length) {
+export async function commitArchiveWrite(plan, inputPayloads, email) {
+  if (inputPayloads.length !== plan.entries.length) {
     throw new Error('The prepared document count changed.');
   }
+
+  // A renamed single document regroups under its new title.
+  const payloads = inputPayloads.map((payload, index) => {
+    const original = plan.currentMap.get(plan.entries[index].id);
+
+    if (
+      original &&
+      original.title !== payload.title &&
+      payload.batchTitle === undefined
+    ) {
+      return {
+        ...payload,
+        batchTitle: getArchiveBatchTitle({ ...payload, batchTitle: '' })
+      };
+    }
+
+    return payload;
+  });
 
   const expectedRecords = new Map(
     [...plan.originals, ...(plan.sources || [])]
@@ -701,6 +843,12 @@ export async function commitArchiveWrite(plan, payloads, email) {
       snapshots.push(await transaction.get(doc(db, 'archives', id)));
     }
 
+    const sampleSnapshots = [];
+
+    for (const id of plan.sampleIds || []) {
+      sampleSnapshots.push(await transaction.get(doc(db, 'student_samples', id)));
+    }
+
     for (const snapshot of snapshots) {
       const expected = expectedRecords.get(snapshot.id);
 
@@ -733,6 +881,22 @@ export async function commitArchiveWrite(plan, payloads, email) {
 
     plan.removed.forEach(item => {
       transaction.delete(doc(db, 'archives', item.id));
+    });
+
+    const renameTag = tag => plan.tagRenames?.get(tag) ?? tag;
+
+    sampleSnapshots.forEach(sample => {
+      if (!sample.exists()) return;
+
+      const data = sample.data();
+      const questionTags = (data.questionTags || []).map(renameTag);
+      const scoresData = Object.fromEntries(
+        Object.entries(data.scoresData || {}).map(([tag, value]) => [renameTag(tag), value])
+      );
+
+      if (fingerprint(questionTags) === fingerprint(data.questionTags || [])) return;
+
+      transaction.update(sample.ref, { questionTags, scoresData });
     });
 
     transaction.set(guardRef, {

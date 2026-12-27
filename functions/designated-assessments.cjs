@@ -3,6 +3,7 @@
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const { createHash } = require("node:crypto");
+const { classLanguage, linkReady } = require("./designated-language.cjs");
 
 const db = admin.firestore();
 const OWNER = "clng@ktls.edu.hk";
@@ -15,6 +16,12 @@ const BUCKETS = {
 };
 
 const MAX_ITEMS = 80;
+
+// Actions that class administrators of the level may also run.
+// linkCommon: link a document to a common item that has none yet.
+// syncLinks: give class copies the common document once their language exists.
+// promoteLinks: move a document linked only on class copies to the common item.
+const SHARED_ACTIONS = ["linkCommon", "syncLinks", "promoteLinks"];
 
 function fail(code, message) {
     throw new functions.https.HttpsError(code, message);
@@ -186,7 +193,8 @@ exports.designatedAssessments = functions
                 "load",
                 "saveConfig",
                 "saveItem",
-                "deleteItem"
+                "deleteItem",
+                ...SHARED_ACTIONS
             ].includes(action)) {
                 fail("invalid-argument", "Unknown designated-assessment action.");
             }
@@ -303,16 +311,20 @@ exports.designatedAssessments = functions
 
 if (action === "load") return output();
 
-                if (!owner) {
+                if (!owner && !SHARED_ACTIONS.includes(action)) {
                     fail(
                         "permission-denied",
-                        "Only the superadmin can edit designated lists. Class administrators can view them and upload missing PDFs."
+                        "Only the superadmin can edit designated lists. Class administrators can link documents and add translations."
                     );
                 }
 
                 // A shared revision protects configuration changes,
                 // list edits and deletion from stale browser drafts.
-                if (data.groupRevision !== group.revision) {
+                // Synchronising links is idempotent and needs no revision.
+                if (
+                    action !== "syncLinks" &&
+                    data.groupRevision !== group.revision
+                ) {
                     fail(
                         "failed-precondition",
                         "This list changed in another window. Reload it before saving."
@@ -323,8 +335,236 @@ if (action === "load") return output();
                 let config = group.config;
                 let affected = [];
                 let deleting = null;
+                let promotion = null;
 
-                if (action === "saveConfig") {
+                // Finds the archive owning a whole-record or part link.
+                const resolveLinkArchive = async linkedDocId => {
+                    const direct = await transaction.get(
+                        db.collection("archives").doc(linkedDocId)
+                    );
+
+                    if (direct.exists) {
+                        return { archiveId: direct.id, archive: direct.data() };
+                    }
+
+                    for (let index = linkedDocId.indexOf("_"); index > 0;
+                        index = linkedDocId.indexOf("_", index + 1)) {
+                        const archiveId = linkedDocId.slice(0, index);
+                        const snapshot = await transaction.get(
+                            db.collection("archives").doc(archiveId)
+                        );
+
+                        if (
+                            snapshot.exists &&
+                            (snapshot.data().subQuestions || []).some(child =>
+                                `${archiveId}_${child.id}` === linkedDocId
+                            )
+                        ) {
+                            return { archiveId, archive: snapshot.data() };
+                        }
+                    }
+
+                    return null;
+                };
+
+                if (action === "syncLinks") {
+                    if (data.id !== undefined && !validId(data.id)) {
+                        fail("invalid-argument", "Invalid list item ID.");
+                    }
+
+                    affected = items.filter(item =>
+                        item.linkedDocId && (!data.id || item.id === data.id)
+                    );
+
+                    if (data.id && !affected.length) {
+                        fail(
+                            "failed-precondition",
+                            "This common item has no linked document yet."
+                        );
+                    }
+                } else if (action === "linkCommon") {
+                    if (!validId(data.id)) {
+                        fail("invalid-argument", "Invalid list item ID.");
+                    }
+
+                    const existing = items.find(item => item.id === data.id);
+
+                    if (!existing) {
+                        fail("not-found", "This common item was deleted. Reload the list.");
+                    }
+
+                    const archiveId = text(data.archiveId, 1500);
+                    const linkedDocId = text(data.linkedDocId, 3000);
+
+                    if (
+                        !archiveId ||
+                        !linkedDocId ||
+                        archiveId.includes("/") ||
+                        linkedDocId.includes("/")
+                    ) {
+                        fail("invalid-argument", "Select a document to link.");
+                    }
+
+                    if ((existing.linkedDocId || "") !== text(data.expectedLink, 3000)) {
+                        fail(
+                            "failed-precondition",
+                            "Someone else linked a document to this item. Reload the list."
+                        );
+                    }
+
+                    if (!owner && existing.linkedDocId) {
+                        fail(
+                            "permission-denied",
+                            "This common item already has a document. Add your language as a translation instead, or ask the superadmin to change it."
+                        );
+                    }
+
+                    const archiveSnapshot = await transaction.get(
+                        db.collection("archives").doc(archiveId)
+                    );
+
+                    if (
+                        !archiveSnapshot.exists ||
+                        !(
+                            linkedDocId === archiveId ||
+                            (archiveSnapshot.data().subQuestions || []).some(child =>
+                                `${archiveId}_${child.id}` === linkedDocId
+                            )
+                        )
+                    ) {
+                        fail(
+                            "failed-precondition",
+                            "The selected document or question part no longer exists."
+                        );
+                    }
+
+                    const item = {
+                        ...existing,
+                        archiveId,
+                        linkedDocId,
+                        updatedAt: now,
+                        updatedBy: email
+                    };
+
+                    items = items.map(value => value.id === item.id ? item : value);
+                    affected = [item];
+                } else if (action === "promoteLinks") {
+                    const stateSnapshot = await transaction.get(
+                        db.collection("designated_incoming_private").doc(level)
+                    );
+
+                    const classLanguages = stateSnapshot.data()?.languages || {};
+
+                    const candidates = items.filter(item =>
+                        !item.linkedDocId &&
+                        Object.keys(item.bindings || {}).length
+                    );
+
+                    const copyRefs = new Map();
+
+                    candidates.forEach(item => {
+                        Object.values(item.bindings || {}).forEach(binding => {
+                            if (
+                                typeof binding.assessmentId === "string" &&
+                                binding.assessmentId &&
+                                !binding.assessmentId.includes("/")
+                            ) {
+                                copyRefs.set(
+                                    binding.assessmentId,
+                                    db.collection("assessments").doc(binding.assessmentId)
+                                );
+                            }
+                        });
+                    });
+
+                    if (copyRefs.size > 300) {
+                        fail("failed-precondition", "Too many class copies to inspect at once.");
+                    }
+
+                    const copySnapshots = new Map(
+                        (await Promise.all(
+                            [...copyRefs.values()].map(ref => transaction.get(ref))
+                        )).map(snapshot => [snapshot.id, snapshot])
+                    );
+
+                    promotion = { promoted: [], conflicts: [], review: [] };
+
+                    for (const item of candidates) {
+                        const copies = Object.values(item.bindings || {})
+                            .map(binding => {
+                                const snapshot = copySnapshots.get(binding.assessmentId);
+                                const copy = snapshot?.exists ? snapshot.data() : null;
+
+                                return copy &&
+                                    copy.designatedSource?.level === level &&
+                                    copy.designatedSource?.itemId === item.id &&
+                                    copy.linkedDocId
+                                    ? {
+                                        className: binding.className,
+                                        linkedDocId: copy.linkedDocId
+                                    }
+                                    : null;
+                            })
+                            .filter(Boolean);
+
+                        const links = [...new Set(copies.map(copy => copy.linkedDocId))];
+
+                        if (!links.length) continue;
+
+                        if (links.length > 1) {
+                            promotion.conflicts.push({
+                                name: item.name,
+                                classes: copies.map(copy => copy.className)
+                            });
+                            continue;
+                        }
+
+                        const resolved = await resolveLinkArchive(links[0]);
+
+                        // Promote only links that already show their class
+                        // the correct language, so no class loses a document.
+                        const ready = resolved && copies.every(copy =>
+                            linkReady(
+                                { ...resolved.archive, id: resolved.archiveId },
+                                links[0],
+                                classLanguage(classLanguages, copy.className)
+                            )
+                        );
+
+                        if (!ready) {
+                            promotion.review.push({ name: item.name });
+                            continue;
+                        }
+
+                        const promoted = {
+                            ...item,
+                            archiveId: resolved.archiveId,
+                            linkedDocId: links[0],
+                            updatedAt: now,
+                            updatedBy: email
+                        };
+
+                        items = items.map(value =>
+                            value.id === promoted.id ? promoted : value
+                        );
+
+                        affected.push(promoted);
+                        promotion.promoted.push({ name: item.name });
+                    }
+
+                    if (!affected.length) {
+                        return output({
+                            result: {
+                                created: 0,
+                                updated: 0,
+                                removed: [],
+                                retained: [],
+                                skipped: [],
+                                ...promotion
+                            }
+                        });
+                    }
+                } else if (action === "saveConfig") {
                     if (!owner) {
                         fail(
                             "permission-denied",
@@ -508,11 +748,64 @@ bindings: existing?.bindings || {},
                     ])
                 );
 
+                // Class languages and linked documents decide whether each
+                // class copy can use the common document yet.
+                const archiveIds = deleting
+                    ? []
+                    : [...new Set(
+                        affected.map(item => item.archiveId).filter(Boolean)
+                    )];
+
+                const [stateSnapshot, ...archiveSnapshots] = await Promise.all([
+                    transaction.get(
+                        db.collection("designated_incoming_private").doc(level)
+                    ),
+                    ...archiveIds.map(archiveId =>
+                        transaction.get(db.collection("archives").doc(archiveId))
+                    )
+                ]);
+
+                const languages = stateSnapshot.data()?.languages || {};
+
+                const archiveMap = new Map(
+                    archiveSnapshots
+                        .filter(snapshot => snapshot.exists)
+                        .map(snapshot => [
+                            snapshot.id,
+                            { ...snapshot.data(), id: snapshot.id }
+                        ])
+                );
+
+                // A copy takes the common document only once that document has
+                // its class's language version. Returns undefined for no change.
+                const nextLink = (item, className, current, last) => {
+                    if (item.linkedDocId) {
+                        const ready = linkReady(
+                            archiveMap.get(item.archiveId),
+                            item.linkedDocId,
+                            classLanguage(languages, className)
+                        );
+
+                        if (ready) {
+                            return current === item.linkedDocId
+                                ? undefined
+                                : item.linkedDocId;
+                        }
+
+                        // Remove a premature link to the untranslated document.
+                        return current === item.linkedDocId ? "" : undefined;
+                    }
+
+                    // The common link was removed.
+                    return last && current === last ? "" : undefined;
+                };
+
                 const retained = [];
                 const removed = [];
                 const skipped = [];
                 let created = 0;
                 let updated = 0;
+                let linksChanged = false;
 
                 if (deleting) {
                     for (const binding of Object.values(deleting.bindings || {})) {
@@ -612,10 +905,13 @@ for (const className of config.classes) {
                                 }
 
                                 if (!previous) {
+                                    const link = nextLink(item, className, "", "") || "";
+
                                     transaction.set(
                                         targetRefs.get(assessmentId),
                                         {
                                             ...desired,
+                                            linkedDocId: link,
 
                                             // Initial default only.
                                             // Subsequent source saves never update this name.
@@ -646,10 +942,31 @@ for (const className of config.classes) {
                                     // Unrelated saves must not overwrite edits
                                     // that were made independently in Marks.
                                     Object.entries(desired).forEach(([field, value]) => {
-                                        if (previous.last?.[field] !== value) {
+                                        if (
+                                            field !== "linkedDocId" &&
+                                            previous.last?.[field] !== value
+                                        ) {
                                             patch[field] = value;
                                         }
                                     });
+
+                                    // The common document is every class
+                                    // copy's document once its language
+                                    // version exists for that class.
+                                    const link = nextLink(
+                                        item,
+                                        className,
+                                        snapshot.data()?.linkedDocId || "",
+                                        previous.last?.linkedDocId || ""
+                                    );
+
+                                    if (link !== undefined) {
+                                        patch.linkedDocId = link;
+                                    }
+
+                                    if ("linkedDocId" in patch) {
+                                        linksChanged = true;
+                                    }
 
                                     if (Object.keys(patch).length) {
                                         transaction.update(
@@ -666,6 +983,40 @@ for (const className of config.classes) {
                                     assessmentId,
                                     last: desired
                                 };
+                            }
+                        } else {
+                            // Sync stopped: no copies are created and other
+                            // fields stay as edited in Marks, but existing
+                            // class copies still use the common document.
+                            for (const [key, binding] of Object.entries(bindings)) {
+                                const snapshot = targetMap.get(binding.assessmentId);
+
+                                if (!snapshot?.exists) continue;
+
+                                const link = nextLink(
+                                    item,
+                                    binding.className,
+                                    snapshot.data()?.linkedDocId || "",
+                                    binding.last?.linkedDocId || ""
+                                );
+
+                                if (link === undefined) continue;
+
+                                transaction.update(
+                                    targetRefs.get(binding.assessmentId),
+                                    { linkedDocId: link }
+                                );
+
+                                bindings[key] = {
+                                    ...binding,
+                                    last: {
+                                        ...(binding.last || {}),
+                                        linkedDocId: item.linkedDocId
+                                    }
+                                };
+
+                                linksChanged = true;
+                                updated++;
                             }
                         }
 
@@ -687,6 +1038,17 @@ for (const className of config.classes) {
                     }
                 }
 
+                // Lets open student dashboards pick up changed links.
+                if (linksChanged) {
+                    transaction.set(
+                        db.collection("settings").doc("designated_link_updates"),
+                        {
+                            revision: db.collection("_ids").doc().id,
+                            updatedAt: now
+                        }
+                    );
+                }
+
                 const revision = group.revision + 1;
 
                 transaction.set(reference, {
@@ -704,7 +1066,8 @@ for (const className of config.classes) {
                         updated,
                         removed,
                         retained,
-                        skipped
+                        skipped,
+                        ...(promotion || {})
                     }
                 });
             });

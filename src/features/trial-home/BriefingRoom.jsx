@@ -287,10 +287,6 @@ export default function BriefingRoom() {
     { id: 'special', label: t('tabSpecial') }
   ] : null;
 
-  const classicLink = (
-    <button type="button" className="br-link" onClick={() => navigate('/knowledge-test')}>{t('classic')}</button>
-  );
-
   const renderPanel = () => {
     const stats = home.summary?.stats || {};
     const now = campaign.now;
@@ -303,7 +299,6 @@ export default function BriefingRoom() {
           resetKey="orders"
           language={language}
           options={{ minWidth: 260, rowHeight: 128, gap: 12, maxCols: 3 }}
-          footer={classicLink}
           renderItem={order => (
             <button
               type="button"
@@ -336,7 +331,6 @@ export default function BriefingRoom() {
           resetKey={activeTab}
           language={language}
           options={{ minWidth: 150, rowHeight: 112, gap: 14, maxCols: 4 }}
-          footer={classicLink}
           renderItem={(topic, index) => (
             <TopicNote
               key={topic.id}
@@ -366,7 +360,6 @@ export default function BriefingRoom() {
         resetKey={activeTab}
         language={language}
         options={{ minWidth: 170, rowHeight: 150, gap: 14, maxCols: 3 }}
-        footer={classicLink}
         renderItem={folder => {
           if (folder.kind === 'classified') {
             return (

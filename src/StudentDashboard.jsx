@@ -544,7 +544,7 @@ function ClassPicker({
     );
 }
 
-export default function StudentDashboard() {
+export default function StudentDashboard({ renderGame = null } = {}) {
     const { user, authLoading } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -3528,6 +3528,20 @@ const filteredItems = sourceItems.filter(item => {
         }
     };
 
+    if (renderGame) {
+        let status = null;
+        if (authLoading) status = 'loading';
+        else if (!user?.isAuthorized) status = 'signedOut';
+        else if (
+            isLoading ||
+            loadedDashboardIdentity !== dashboardIdentity ||
+            (selectedClass && loadedClass !== selectedClass)
+        ) status = 'loading';
+        else if (dashboardError) status = 'error';
+        else if (classes.length === 0) status = 'noClass';
+        if (status) return renderGame({ status, error: dashboardError, t });
+    }
+
     if (authLoading) {
         return (
             <div className="flex justify-center py-20">
@@ -4025,6 +4039,60 @@ const filteredItems = sourceItems.filter(item => {
 
         setShowExportDialog(true);
     };
+
+    // The game room reuses all loading, permission and marking rules above
+    // and only replaces the presentation.
+    if (renderGame) {
+        return renderGame({
+            status: 'ready',
+            t,
+            language,
+            isAdmin: Boolean(user?.isAdmin),
+            classes,
+            selectedClass,
+            setSelectedClass,
+            currentStudentId,
+            summaryCards,
+            graphData,
+            graphMetric,
+            setGraphMetric,
+            graphCategories,
+            setGraphCategories,
+            excludeNoMarks,
+            setExcludeNoMarks,
+            topicStats,
+            comparisonText,
+            handleRecommend,
+            catalogueLoading,
+            recommendedQuestions,
+            showRecommendations,
+            setShowRecommendations,
+            items,
+            work: {
+                access: item => getDashboardItemAccess(item, linkableDocs, user?.isAdmin),
+                mark: (item, access) => getStudentMarkContent(item, access),
+                questionSet: (item, access) => renderQuestionSet(item, access, true),
+                smallWording: getSmallWording,
+                date: formatDisplayDate,
+                categoryStyle: getCategoryStyle
+            },
+            dse: {
+                items,
+                archives,
+                studentId: currentStudentId,
+                classStudentIds,
+                newestYear: newestDseYear,
+                isAdmin: Boolean(user?.isAdmin),
+                isDummy: isDummyStudent,
+                disclosedItems,
+                selfChecks: dseSelfChecks,
+                onToggleSelfCheck: toggleDseSelfCheck,
+                selfCheckFailed,
+                isImpersonating: Boolean(user?.isImpersonating),
+                t
+            }
+        });
+    }
 
     return (
         <div className="dashboard-page page-frame min-w-0 py-3 md:py-6">

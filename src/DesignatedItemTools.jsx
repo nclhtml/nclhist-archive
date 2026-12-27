@@ -6,17 +6,19 @@ import React, {
 } from 'react';
 
 import { PDFDocument } from 'pdf-lib';
-import { auth } from './firebase.js';
 import { useAuth } from './main.jsx';
 
 import {
     loadDesignatedBatch,
     newDesignatedBatch,
     newDesignatedBatchQuestion,
+    parseDesignatedBatchJson,
     saveDesignatedBatch
 } from './designatedArchiveFiles.js';
 
 import ArchiveTranslationImport from './ArchiveTranslationImport.jsx';
+import { ArchiveTierSelect, TagPicker } from './ArchiveTagFields.jsx';
+import { collectArchiveTags } from './archiveTags.js';
 import PoeImportPanel, { BATCH_PROMPT } from './PoeImportPanel.jsx';
 import { convertBatchWord } from './convertBatchWord.js';
 import { VersionPdfInline } from './VersionPdf.jsx';
@@ -29,6 +31,9 @@ import {
     downloadAppearanceDocx
 } from './designatedWordExport.js';
 
+import { ClassTag } from './DesignatedClassTag.jsx';
+import { languageName } from './designatedClassLanguage.js';
+
 const buttonClass =
     'rounded-lg border border-slate-300 bg-white px-3 py-2 ' +
     'text-xs font-bold text-slate-700 disabled:opacity-40';
@@ -38,6 +43,7 @@ function asArray(value) {
 }
 
 function EmbeddedArchiveEditor({
+    archives = [],
     archiveId = '',
     initialLanguage = 'en',
     initialTitle = '',
@@ -58,6 +64,11 @@ function EmbeddedArchiveEditor({
     const [previewRole, setPreviewRole] = useState('');
     const [previewSaved, setPreviewSaved] = useState('');
     const [savedResult, setSavedResult] = useState(null);
+
+    const tagOptions = useMemo(
+        () => collectArchiveTags([...archives, ...(form?.questions || [])]),
+        [archives, form]
+    );
 
     const originals = useRef([]);
     const sourceUrls = useRef(new Set());
@@ -258,131 +269,7 @@ function EmbeddedArchiveEditor({
         if (blocked || editing || !json.trim()) return;
 
         try {
-            let text = json.trim();
-            const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-            if (fence) text = fence[1].trim();
-
-            const parsed = JSON.parse(text);
-            const rows = Array.isArray(parsed) ? parsed : parsed.questions;
-
-            if (!Array.isArray(rows) || !rows.length) {
-                throw new Error('The JSON must contain a non-empty questions array.');
-            }
-
-            const textValue = (value, field) => {
-                if (value === undefined || value === null) return '';
-
-                if (typeof value !== 'string') {
-                    throw new Error(`${field} must be text.`);
-                }
-
-                return value;
-            };
-
-            const scalar = (value, field) => {
-                if (value === undefined || value === null) return '';
-
-                if (!['string', 'number'].includes(typeof value)) {
-                    throw new Error(`${field} must be text or a number.`);
-                }
-
-                return String(value).trim();
-            };
-
-            const usedDbqs = new Set();
-            let essaySeen = false;
-
-            const questions = rows.map((row, index) => {
-                if (!row || !['Paper 1 (DBQ)', 'Paper 2 (Essay)'].includes(row.paperType)) {
-                    throw new Error(`Question set ${index + 1}: invalid paperType.`);
-                }
-
-                const essay = row.paperType === 'Paper 2 (Essay)';
-                const number = scalar(row.questionNumber, 'questionNumber');
-
-                if (essay) {
-                    if (essaySeen) throw new Error('Group all essays in one final essay set.');
-                    essaySeen = true;
-                } else {
-                    if (
-                        essaySeen ||
-                        !/^[1-9]\d*$/.test(number) ||
-                        usedDbqs.has(number)
-                    ) {
-                        throw new Error('Use unique original DBQ question numbers before the essay set.');
-                    }
-
-                    usedDbqs.add(number);
-                }
-
-                if (!Array.isArray(row.subQuestions) || !row.subQuestions.length) {
-                    throw new Error('Every question set needs subQuestions.');
-                }
-
-                const labels = new Set();
-
-                const question = {
-                    ...newDesignatedBatchQuestion(row.paperType),
-                    questionNumber: essay ? '' : number,
-                    pagesStr: textValue(row.pagesStr, 'pagesStr'),
-                    pagesStrChi: textValue(row.pagesStrChi, 'pagesStrChi'),
-                    ansPagesStr: textValue(row.ansPagesStr, 'ansPagesStr'),
-                    ansPagesStrChi: textValue(row.ansPagesStrChi, 'ansPagesStrChi'),
-                    ansSource: row.ansSource || 'main',
-                    ansSourceChi: row.ansSourceChi || 'main',
-                    subQuestions: row.subQuestions.map(sub => {
-                        const label = scalar(sub.label, 'label');
-                        const key = label.toLowerCase().replace(/\s/g, '');
-
-                        if (!key || labels.has(key)) {
-                            throw new Error('Blank or repeated sub-question label.');
-                        }
-
-                        labels.add(key);
-
-                        const content = textValue(sub.content, 'content');
-                        const contentChi = textValue(sub.contentChi, 'contentChi');
-                        const marks = essay ? '' : scalar(sub.marks, 'marks');
-
-                        if (!content.trim() && !contentChi.trim()) {
-                            throw new Error(`Q${label}: no wording in either language.`);
-                        }
-
-                        if (marks && !/^\d+(?:\.\d+)?$/.test(marks)) {
-                            throw new Error(`Q${label}: invalid DBQ marks.`);
-                        }
-
-                        return {
-                            id: crypto.randomUUID(),
-                            label,
-                            content,
-                            contentChi,
-                            marks,
-                            candidatePerformance: textValue(
-                                sub.candidatePerformance,
-                                'candidatePerformance'
-                            ),
-                            candidatePerformanceChi: textValue(
-                                sub.candidatePerformanceChi,
-                                'candidatePerformanceChi'
-                            ),
-                            topic: [],
-                            questionType: [],
-                            sourceType:
-                                !essay &&
-                                marks !== '' &&
-                                Number(marks) <= 7 &&
-                                Array.isArray(sub.sourceType)
-                                    ? sub.sourceType.filter(value => typeof value === 'string')
-                                    : [],
-                            rating: 0,
-                            designatedSample: {}
-                        };
-                    })
-                };
-
-                return question;
-            });
+            const { questions } = parseDesignatedBatchJson(json);
 
             if (!window.confirm(
                 `Replace this NEW draft with ${questions.length} question set(s)?\n\n` +
@@ -453,8 +340,6 @@ function EmbeddedArchiveEditor({
     const suffix = preferredLanguage === 'zh' ? 'Chi' : '';
     const previewUrl = previewSaved || sources[previewRole]?.url || '';
 
-    const csv = value =>
-        String(value || '').split(/[,，]/).map(part => part.trim()).filter(Boolean);
 
     const preview = url => (
         <iframe
@@ -537,7 +422,6 @@ function EmbeddedArchiveEditor({
                                     Exam/document title
                                     <input
                                         required
-                                        readOnly={editing}
                                         value={form.title}
                                         onChange={event => setForm(previous => ({
                                             ...previous,
@@ -545,6 +429,11 @@ function EmbeddedArchiveEditor({
                                         }))}
                                         className="mt-1 w-full rounded border p-2 text-sm"
                                     />
+                                    {editing && (
+                                        <span className="mt-1 block font-normal text-slate-500">
+                                            Renaming updates every question title and linked student samples.
+                                        </span>
+                                    )}
                                 </label>
 
                                 <label className="text-xs font-bold">
@@ -580,13 +469,12 @@ function EmbeddedArchiveEditor({
                                 </label>
 
                                 <label className="text-xs font-bold">
-                                    Tier — stored archive tier ID
-                                    <input
-                                        required
+                                    Tier
+                                    <ArchiveTierSelect
                                         value={form.tier}
-                                        onChange={event => setForm(previous => ({
+                                        onChange={tier => setForm(previous => ({
                                             ...previous,
-                                            tier: event.target.value
+                                            tier
                                         }))}
                                         className="mt-1 w-full rounded border p-2 text-sm"
                                     />
@@ -713,7 +601,7 @@ function EmbeddedArchiveEditor({
                                         Page numbers are physical positions in each selected PDF.
                                         New batch titles receive the same D Q / E suffixes as
                                         the archive batch uploader. Existing saved titles and IDs stay unchanged.
-                                        Tags below are comma-separated.
+                                        Select tags from the existing archive tags, or type a new one and press Enter.
                                     </p>
 
                                     {form.questions.map((question, questionIndex) => (
@@ -752,7 +640,17 @@ function EmbeddedArchiveEditor({
                                                 disabled={Boolean(question.originalTitle)}
                                                 value={question.paperType}
                                                 onChange={event => updateQuestion(questionIndex, {
-                                                    paperType: event.target.value
+                                                    paperType: event.target.value,
+                                                    // Essays have no whole-question topic or source types.
+                                                    ...(event.target.value === 'Paper 2 (Essay)'
+                                                        ? {
+                                                            topic: [],
+                                                            subQuestions: question.subQuestions.map(sub => ({
+                                                                ...sub,
+                                                                sourceType: []
+                                                            }))
+                                                        }
+                                                        : {})
                                                 })}
                                                 className="w-full rounded border p-2 text-sm"
                                             >
@@ -775,16 +673,21 @@ function EmbeddedArchiveEditor({
                                                 </label>
                                             )}
 
-                                            <label className="block text-xs">
-                                                Main topics — comma-separated
-                                                <input
-                                                    value={asArray(question.topic).join(', ')}
-                                                    onChange={event => updateQuestion(questionIndex, {
-                                                        topic: csv(event.target.value)
-                                                    })}
-                                                    className="mt-1 w-full rounded border p-2"
-                                                />
-                                            </label>
+                                            <div className="block text-xs">
+                                                Topic (whole question)
+                                                {question.paperType === 'Paper 2 (Essay)' ? (
+                                                    <p className="mt-1 rounded border bg-slate-100 p-2 text-slate-400">
+                                                        N/A for Essay — set each essay's topics below.
+                                                    </p>
+                                                ) : (
+                                                    <TagPicker
+                                                        options={tagOptions.topic}
+                                                        value={question.topic}
+                                                        disabled={blocked}
+                                                        onChange={topic => updateQuestion(questionIndex, { topic })}
+                                                    />
+                                                )}
+                                            </div>
 
                                             {[
                                                 [`fileUrl${suffix}`, `pagesStr${suffix}`, 'Question'],
@@ -904,7 +807,11 @@ function EmbeddedArchiveEditor({
                                                             <input
                                                                 value={sub.marks ?? ''}
                                                                 onChange={event => updateSub(questionIndex, subIndex, {
-                                                                    marks: event.target.value
+                                                                    marks: event.target.value,
+                                                                    sourceType: event.target.value !== '' &&
+                                                                        Number(event.target.value) <= 7
+                                                                        ? asArray(sub.sourceType)
+                                                                        : []
                                                                 })}
                                                                 className="mt-1 w-full rounded border p-2"
                                                             />
@@ -913,19 +820,28 @@ function EmbeddedArchiveEditor({
 
                                                     {[
                                                         ['questionType', 'Question-type tags'],
-                                                        ['topic', 'Topic tags'],
-                                                        ['sourceType', 'Source-type tags']
+                                                        ...(question.paperType === 'Paper 2 (Essay)'
+                                                            ? [['topic', 'Essay topic(s)']]
+                                                            : []),
+                                                        ...(question.paperType === 'Paper 1 (DBQ)' &&
+                                                            String(sub.marks ?? '') !== '' &&
+                                                            Number(sub.marks) <= 7
+                                                            ? [['sourceType', 'Source-type tags']]
+                                                            : [])
                                                     ].map(([field, label]) => (
-                                                        <label key={field} className="block text-xs">
+                                                        <div key={field} className="block text-xs">
                                                             {label}
-                                                            <input
-                                                                value={asArray(sub[field]).join(', ')}
-                                                                onChange={event => updateSub(questionIndex, subIndex, {
-                                                                    [field]: csv(event.target.value)
+                                                            <TagPicker
+                                                                options={field === 'questionType'
+                                                                    ? tagOptions.questionType[question.paperType] || []
+                                                                    : tagOptions[field]}
+                                                                value={sub[field]}
+                                                                disabled={blocked}
+                                                                onChange={values => updateSub(questionIndex, subIndex, {
+                                                                    [field]: values
                                                                 })}
-                                                                className="mt-1 w-full rounded border p-2"
                                                             />
-                                                        </label>
+                                                        </div>
                                                     ))}
 
                                                     <label className="block text-xs">
@@ -1189,7 +1105,8 @@ export function DesignatedLanguageActions({
                 ].map(([language, label, url]) => {
                     const editQuery = new URLSearchParams({
                         editArchiveId: archive.id,
-                        editArchiveLanguage: language
+                        editArchiveLanguage: language,
+                        editArchiveMode: 'translate'
                     });
 
                     return (
@@ -1279,11 +1196,31 @@ export function DesignatedDocumentLinker({
     onClose,
     recommendations = [],
     preferredLanguage = '',
+    targetClasses = [],
     initialTitle = '',
     category = 'Assignments',
-    allowArchiveEditing = false
+    allowArchiveEditing = false,
+    onCreateNew = null,
+    onAddTranslation = null
 }) {
     const { user, impersonatedEmail } = useAuth();
+
+    // Languages are fixed per class, so the classes being linked
+    // determine which language versions the document needs.
+    const requiredLanguages = [...new Set([
+        ...(['en', 'zh'].includes(preferredLanguage) ? [preferredLanguage] : []),
+        ...targetClasses
+            .map(value => value.language)
+            .filter(value => ['en', 'zh'].includes(value))
+    ])];
+
+    const fixedLanguage = requiredLanguages.length === 1
+        ? requiredLanguages[0]
+        : '';
+
+    const unsetClasses = targetClasses.filter(value =>
+        !['en', 'zh'].includes(value.language)
+    );
 
     const canEditArchive = Boolean(
         allowArchiveEditing &&
@@ -1300,7 +1237,11 @@ export function DesignatedDocumentLinker({
     const [origin, setOrigin] = useState('');
     const [year, setYear] = useState('');
     const [mode, setMode] = useState('full');
-    const [language, setLanguage] = useState('en');
+    const [language, setLanguage] = useState(
+        preferredLanguage === 'zh' || preferredLanguage === 'en'
+            ? preferredLanguage
+            : requiredLanguages[0] || 'en'
+    );
 const [candidateId, setCandidateId] = useState(selectedId || '');
 
     const availableArchives = useMemo(() => {
@@ -1388,11 +1329,11 @@ const origins = [...new Set(
             .filter(Boolean)
     )].sort((a, b) => b.localeCompare(a));
 
-    const inspectLanguage = option => {
-        if (!['en', 'zh'].includes(preferredLanguage)) {
+    const inspectLanguage = (option, required = preferredLanguage) => {
+        if (!['en', 'zh'].includes(required)) {
             return {
                 available: false,
-                description: 'Select the class PDF language before deciding which translation is required.'
+                description: 'Set the class language in Classes / terms before deciding which translation is required.'
             };
         }
 
@@ -1401,8 +1342,8 @@ const origins = [...new Set(
             ? [option.child]
             : parent.subQuestions || [];
 
-        const field = preferredLanguage === 'zh' ? 'contentChi' : 'content';
-        const pdf = preferredLanguage === 'zh'
+        const field = required === 'zh' ? 'contentChi' : 'content';
+        const pdf = required === 'zh'
             ? parent.fileUrlChi
             : parent.fileUrl;
 
@@ -1492,6 +1433,44 @@ const origins = [...new Set(
                     </button>
                 </header>
 
+                {targetClasses.length > 0 && (
+                    <div className="shrink-0 space-y-1 border-b bg-indigo-50 px-4 py-2 text-xs text-indigo-950">
+                        <p className="flex flex-wrap items-center gap-2">
+                            <strong>
+                                {targetClasses.length === 1
+                                    ? 'Linking for class:'
+                                    : 'Common item — links every class:'}
+                            </strong>
+
+                            {targetClasses.map(value => (
+                                <ClassTag
+                                    key={value.className}
+                                    className={value.className}
+                                    language={value.language}
+                                />
+                            ))}
+                        </p>
+
+                        <p>
+                            {fixedLanguage
+                                ? `The ${languageName(fixedLanguage)} version of the selected document is used automatically. No language choice is needed.`
+                                : requiredLanguages.length > 1
+                                    ? 'Link one document. Each class automatically uses its own language version (中文 / English) of it.'
+                                    : 'Each class uses its own language version of the selected document.'}
+                        </p>
+
+                        {unsetClasses.length > 0 && (
+                            <p className="font-bold text-amber-800">
+                                Language not set for{' '}
+                                {unsetClasses
+                                    .map(value => value.className.replace(/\u200B/g, ''))
+                                    .join(', ')}
+                                . Set it in Classes / terms → Class language.
+                            </p>
+                        )}
+                    </div>
+                )}
+
 <div className="max-h-[32dvh] shrink-0 space-y-3 overflow-auto border-b bg-amber-50 p-3">
                     {savedMessage && (
                         <p role="status" className="text-xs font-bold text-green-800">
@@ -1545,6 +1524,12 @@ const origins = [...new Set(
                                                     className={buttonClass}
                                                     onClick={() => {
                                                         setCandidateId(option.id);
+
+                                                        if (onAddTranslation && !status.available) {
+                                                            onAddTranslation(option.parent.id, preferredLanguage || 'en');
+                                                            return;
+                                                        }
+
                                                         setEditor({
                                                             archiveId: option.parent.id,
                                                             language: preferredLanguage || 'en'
@@ -1574,12 +1559,16 @@ const origins = [...new Set(
                             <button
                                 type="button"
                                 className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white"
-                                onClick={() => setEditor({
-                                    archiveId: '',
-                                    language: preferredLanguage || 'en'
-                                })}
+                                onClick={() => onCreateNew
+                                    ? onCreateNew()
+                                    : setEditor({
+                                        archiveId: '',
+                                        language: preferredLanguage || 'en'
+                                    })}
                             >
-                                + Create a NEW batch document here
+                                {onCreateNew
+                                    ? '+ Upload a new document (step by step)'
+                                    : '+ Create a NEW batch document here'}
                             </button>
                         )}
 
@@ -1676,6 +1665,27 @@ const origins = [...new Set(
                                         {option.parent.versionLabel ||
                                             (option.parent.versionFamilyId ? 'Version' : 'Original')}
                                     </span>
+
+                                    {requiredLanguages.length > 0 && (
+                                        <span className="mt-1 flex flex-wrap gap-1">
+                                            {requiredLanguages.map(value => {
+                                                const ready = inspectLanguage(option, value).available;
+
+                                                return (
+                                                    <span
+                                                        key={value}
+                                                        className={`rounded px-1 text-[10px] font-bold ${ready
+                                                            ? 'bg-green-100 text-green-800'
+                                                            : 'bg-amber-100 text-amber-900'
+                                                            }`}
+                                                    >
+                                                        {value === 'zh' ? '中文' : 'EN'}
+                                                        {ready ? ' ✓' : ' incomplete'}
+                                                    </span>
+                                                );
+                                            })}
+                                        </span>
+                                    )}
                                 </button>
                             ))}
                         </div>
@@ -1691,6 +1701,19 @@ const origins = [...new Set(
                                         {candidate.title}
                                     </h3>
 
+                                    {canEditArchive && onAddTranslation && requiredLanguages
+                                        .filter(value => !inspectLanguage(candidate, value).available)
+                                        .map(value => (
+                                            <button
+                                                key={value}
+                                                type="button"
+                                                className="mr-2 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white"
+                                                onClick={() => onAddTranslation(candidate.parent.id, value)}
+                                            >
+                                                Add {languageName(value)} translation (step by step)
+                                            </button>
+                                        ))}
+
                                     {canEditArchive && (
                                         <button
                                             type="button"
@@ -1704,17 +1727,47 @@ const origins = [...new Set(
                                         </button>
                                     )}
 
-                                    <label className="flex items-center gap-2 text-xs font-bold">
-                                        Preview language
-                                        <select
-                                            value={language}
-                                            onChange={event => setLanguage(event.target.value)}
-                                            className="rounded border p-2"
-                                        >
-                                            <option value="en">English</option>
-                                            <option value="zh">中文</option>
-                                        </select>
-                                    </label>
+                                    {requiredLanguages.map(value => {
+                                        const status = inspectLanguage(candidate, value);
+
+                                        return (
+                                            <p
+                                                key={value}
+                                                className={`rounded p-2 text-xs ${status.available
+                                                    ? 'bg-green-50 text-green-800'
+                                                    : 'bg-amber-50 text-amber-900'
+                                                    }`}
+                                            >
+                                                <strong>{languageName(value)}:</strong>{' '}
+                                                {status.description}
+                                                {!status.available && targetClasses.length > 0 && (
+                                                    <>
+                                                        {' '}Classes using {languageName(value)} stay unlinked
+                                                        until this translation is added. Adding it here links
+                                                        them automatically.
+                                                    </>
+                                                )}
+                                            </p>
+                                        );
+                                    })}
+
+                                    {fixedLanguage ? (
+                                        <p className="text-xs font-bold text-slate-600">
+                                            Showing the {languageName(fixedLanguage)} version — the class language.
+                                        </p>
+                                    ) : (
+                                        <label className="flex items-center gap-2 text-xs font-bold">
+                                            Preview language
+                                            <select
+                                                value={language}
+                                                onChange={event => setLanguage(event.target.value)}
+                                                className="rounded border p-2"
+                                            >
+                                                <option value="en">English</option>
+                                                <option value="zh">中文</option>
+                                            </select>
+                                        </label>
+                                    )}
 
                                     {children.map(child => {
                                         const preferred = language === 'zh'
@@ -1761,6 +1814,7 @@ const origins = [...new Set(
 {editor && canEditArchive && (
                     <EmbeddedArchiveEditor
                         key={`${editor.archiveId || 'new'}:${editor.language}`}
+                        archives={availableArchives}
                         archiveId={editor.archiveId}
                         initialLanguage={editor.language}
                         initialTitle={initialTitle}
@@ -1795,3 +1849,4 @@ const origins = [...new Set(
         </div>
     );
 }
+export { ArchiveTierSelect };

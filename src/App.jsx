@@ -64,6 +64,7 @@ import { UpdateContent, updateVersion } from './UpdateContent.jsx';
 import { useLanguage } from './LanguageContext.jsx';
 import PoeImportPanel from './PoeImportPanel.jsx';
 import ArchiveTranslationImport from './ArchiveTranslationImport.jsx';
+import DocumentWizard from './DocumentWizard.jsx';
 import StudentSampleAuditPanel from './StudentSampleAuditPanel.jsx';
 import usePhoneLayout from './usePhoneLayout.js';
 import { useSkillBooks } from './SkillBooks.jsx';
@@ -161,6 +162,25 @@ const ensureArray = (data) => {
   if (Array.isArray(data)) return data;
   if (data && typeof data === 'string') return [data];
   return [];
+};
+
+// A document is listed only in the languages it has: that language's
+// question PDF, or question wording for at least one part. A record with
+// no content in either language is listed in neither. Students may
+// receive part-only records, so the server's full-record summary is used
+// for them.
+const archiveHasLanguage = (parent, language, preferServer) => {
+  const filled = value => typeof value === 'string' && value.trim() !== '';
+  const children = parent.subQuestions || [];
+
+  const languages = preferServer && parent.languages
+    ? parent.languages
+    : {
+      en: filled(parent.fileUrl) || children.some(child => filled(child.content)),
+      zh: filled(parent.fileUrlChi) || children.some(child => filled(child.contentChi))
+    };
+
+  return Boolean(languages[language === 'zh' ? 'zh' : 'en']);
 };
 
 // --- STUDENT SAMPLE: STRICT PAGE VALIDATION ---
@@ -1861,6 +1881,8 @@ export default function AdvancedHistoryArchive() {
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadSelection, setUploadSelection] = useState(null); // 'question' | 'sample' | null
+  // Step-by-step upload: { mode: 'new' } or { mode: 'translation', archiveId, language }.
+  const [guidedUpload, setGuidedUpload] = useState(null);
   const [isManageFiltersOpen, setIsManageFiltersOpen] = useState(false);
   const [isUserManagementOpen, setIsUserManagementOpen] = useState(false);
   const [manageTab, setManageTab] = useState('users'); // 'users' | 'tiers'
@@ -2040,7 +2062,7 @@ export default function AdvancedHistoryArchive() {
     year: new Date().getFullYear().toString(),
     paperType: '',
     topic: [],
-    tier: '10',
+    tier: '',
     rating: 0,
     subQuestions: [{ id: Date.now(), label: 'a', questionType: [], content: '', contentChi: '', topic: [], sourceType: [], marks: '', candidatePerformance: '', candidatePerformanceChi: '' }]
   });
@@ -2052,7 +2074,7 @@ export default function AdvancedHistoryArchive() {
   // Batch Exam Form State
   const [batchLangTab, setBatchLangTab] = useState('en'); // 'en' or 'zh'
   const [batchForm, setBatchForm] = useState({
-    title: '', origin: '', year: new Date().getFullYear().toString(), tier: '10', rating: 0,
+    title: '', origin: '', year: new Date().getFullYear().toString(), tier: '', rating: 0,
     questions: [
       {
         id: Date.now(), paperType: 'Paper 1 (DBQ)', topic: [], pagesStr: '', ansPagesStr: '', ansSource: 'answer',
@@ -3600,6 +3622,8 @@ export default function AdvancedHistoryArchive() {
 
       if (!matchOrigin || !matchYear || !matchPaper || !matchTier) return;
 
+      if (!archiveHasLanguage(parent, language, !user.isAdmin)) return;
+
       (parent.subQuestions || []).forEach(child => {
         const childUniqueId = `${parent.id}_${child.id}`;
 
@@ -3848,7 +3872,8 @@ export default function AdvancedHistoryArchive() {
     starredItems,
     doneItems,
     activeReports,
-    selectedSearchVersions
+    selectedSearchVersions,
+    language
   ]);
 
   // --- PAGINATION LOGIC ---
@@ -4371,12 +4396,18 @@ export default function AdvancedHistoryArchive() {
       parameters.get('editArchiveLanguage') === 'zh' ? 'zh' : 'en';
 
     const openEditor = async () => {
-      await handleEditClick(
-        { stopPropagation() { } },
-        archive
-      );
+      if (parameters.get('editArchiveMode') === 'translate') {
+        setGuidedUpload({ mode: 'translation', archiveId: archive.id, language });
+      } else {
+        await handleEditClick(
+          { stopPropagation() { } },
+          archive
+        );
 
-      setBatchLangTab(language);
+        setBatchLangTab(language);
+      }
+
+      parameters.delete('editArchiveMode');
 
       parameters.delete('editArchiveId');
       parameters.delete('editArchiveLanguage');
@@ -4629,6 +4660,11 @@ export default function AdvancedHistoryArchive() {
 
     if (!String(uploadForm.title || '').trim()) return;
 
+    if (!uploadForm.tier) {
+      alert('Please select the document tier level.');
+      return;
+    }
+
     archiveWriteBusyRef.current = true;
     archiveReadVersionRef.current += 1;
     setArchiveSaving(true);
@@ -4813,6 +4849,9 @@ export default function AdvancedHistoryArchive() {
     }
     if (!/^\d{4}$/.test(String(batchForm.year || ''))) {
       return alert('Please provide a four-digit year.');
+    }
+    if (!batchForm.tier) {
+      return alert('Please select the document tier level.');
     }
     if (!batchForm.questions.length && !editingId) {
       return alert('Please add or import at least one question set.');
@@ -5792,7 +5831,7 @@ export default function AdvancedHistoryArchive() {
       setEditingId(null);
       setDeleteConfirm(false);
       setUploadForm({
-        title: '', origin: '', year: new Date().getFullYear().toString(), paperType: '', topic: [], tier: '10',
+        title: '', origin: '', year: new Date().getFullYear().toString(), paperType: '', topic: [], tier: '',
         subQuestions: [{ id: Date.now(), label: 'a', questionType: [], content: '', contentChi: '', topic: [], sourceType: [], marks: '', candidatePerformance: '', candidatePerformanceChi: '' }]
       });
       setSelectedFile(null);
@@ -5810,7 +5849,7 @@ export default function AdvancedHistoryArchive() {
 
       // Add these new resets:
       setBatchForm({
-        title: '', origin: '', year: new Date().getFullYear().toString(), tier: '10',
+        title: '', origin: '', year: new Date().getFullYear().toString(), tier: '',
         questions: [{ id: Date.now(), paperType: 'Paper 1 (DBQ)', topic: [], pagesStr: '', ansPagesStr: '', ansSource: 'answer', subQuestions: [{ id: Date.now() + 1, label: 'a', questionType: [], content: '', topic: [], sourceType: [], marks: '' }] }]
       });
       setBatchPdfFile(null);
@@ -8574,6 +8613,24 @@ export default function AdvancedHistoryArchive() {
           }
         </AnimatePresence >
 
+        {guidedUpload && user?.isAdmin && (
+          <DocumentWizard
+            mode={guidedUpload.mode}
+            archives={archives}
+            archiveId={guidedUpload.archiveId || ''}
+            language={guidedUpload.language || ''}
+            languages={['en']}
+            category="Assignments"
+            onClose={() => setGuidedUpload(null)}
+            onSaved={async () => {
+              await refreshArchiveAfterMaintenance();
+              return guidedUpload.mode === 'translation'
+                ? 'Translation saved. Linked designated items pick it up when you click "Finish linking" in Designated Assessment.'
+                : 'Uploaded to the archive. Link it from Designated Assessment or Marks when needed.';
+            }}
+          />
+        )}
+
         {/* --- UPLOAD / EDIT MODAL --- */}
         < AnimatePresence >
           {isUploadModalOpen && user?.isAdmin && (
@@ -8614,6 +8671,22 @@ export default function AdvancedHistoryArchive() {
                   {/* SELECTION SCREEN */}
                   {!uploadSelection && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 p-4">
+                      <button
+                        onClick={() => {
+                          closeModal();
+                          setGuidedUpload({ mode: 'new' });
+                        }}
+                        className="sm:col-span-2 flex items-center gap-4 p-6 bg-blue-50 border-2 border-blue-300 rounded-2xl hover:border-blue-600 transition-all text-left"
+                      >
+                        <div className="w-14 h-14 shrink-0 bg-blue-600 text-white rounded-full flex items-center justify-center">
+                          <Sparkles size={28} />
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-bold text-slate-800">{t("Step-by-step upload (recommended)")}</h3>
+                          <p className="text-sm text-slate-600">{t("Files → AI auto-fill → origin, year, name, tier → questions → question types → upload. One or both languages.")}</p>
+                        </div>
+                      </button>
+
                       <button
                         onClick={() => setUploadSelection('batch')}
                         className="flex flex-col items-center justify-center p-8 bg-white border-2 border-slate-200 rounded-2xl hover:border-teal-500 hover:bg-teal-50 transition-all group"
@@ -8686,7 +8759,8 @@ export default function AdvancedHistoryArchive() {
                                 <label className="label flex items-center gap-2">
                                   <Layers size={14} /> {t("Document Tier Level")}
                                 </label>
-                                <select required className="input-field" value={uploadForm.tier} onChange={(e) => handleParentChange('tier', e.target.value)}>
+                                <select required className={`input-field ${uploadForm.tier ? '' : 'border-red-400 bg-red-50'}`} value={uploadForm.tier} onChange={(e) => handleParentChange('tier', e.target.value)}>
+                                  <option value="" disabled>{t("Select tier (required)")}</option>
                                   {systemTiers.map(tier => <option key={tier.id} value={tier.id}>{tier.name}</option>)}
                                 </select>
                               </div>
@@ -9175,6 +9249,33 @@ export default function AdvancedHistoryArchive() {
                               >
                                 Download original record backup
                               </button>
+
+                              {(() => {
+                                const missing = ['en', 'zh'].filter(language => {
+                                  const suffix = language === 'zh' ? 'Chi' : '';
+                                  const field = language === 'zh' ? 'contentChi' : 'content';
+
+                                  return batchForm.questions.some(record =>
+                                    (record.paperType === 'Paper 1 (DBQ)' && !record[`fileUrl${suffix}`]) ||
+                                    (record.subQuestions || []).some(sub => !String(sub[field] || '').trim())
+                                  );
+                                });
+
+                                return missing.length === 1 ? (
+                                  <button
+                                    type="button"
+                                    disabled={isLoading || poeBusy || archiveSaving}
+                                    onClick={() => {
+                                      const archiveId = editingId;
+                                      closeModal();
+                                      setGuidedUpload({ mode: 'translation', archiveId, language: missing[0] });
+                                    }}
+                                    className="ml-2 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                                  >
+                                    Add the {missing[0] === 'zh' ? '中文' : 'English'} version step by step
+                                  </button>
+                                ) : null;
+                              })()}
                             </div>
                           )}
 
@@ -9309,7 +9410,7 @@ export default function AdvancedHistoryArchive() {
                                     <input
                                       type="text"
                                       required
-                                      readOnly={Boolean(editingId || batchForm.versionDraft)}
+                                      readOnly={Boolean(batchForm.versionDraft)}
                                       className="input-field"
                                       value={batchForm.title}
                                       onChange={(e) => setBatchForm({
@@ -9317,6 +9418,11 @@ export default function AdvancedHistoryArchive() {
                                         title: e.target.value
                                       })}
                                     />
+                                    {editingId && (
+                                      <p className="text-xs text-slate-500 mt-1">
+                                        {t("Renaming updates every question title in this document and the linked student samples.")}
+                                      </p>
+                                    )}
                                   </div>
                                   <div>
                                     <label className="label">{t("Origin")}</label>
@@ -9388,7 +9494,7 @@ export default function AdvancedHistoryArchive() {
                                     <label className="label flex items-center gap-2">
                                       <Layers size={14} /> {t("Document Tier Level")}
                                     </label>
-                                    <select required className="input-field" value={batchForm.tier} onChange={(e) => {
+                                    <select required className={`input-field ${batchForm.tier ? '' : 'border-red-400 bg-red-50'}`} value={batchForm.tier} onChange={(e) => {
                                       const newTier = e.target.value;
                                       let newTitle = batchForm.title;
                                       const yearNum = parseInt(batchForm.year, 10);
@@ -9409,6 +9515,7 @@ export default function AdvancedHistoryArchive() {
                                           : newTitle
                                       });
                                     }}>
+                                      <option value="" disabled>{t("Select tier (required)")}</option>
                                       {systemTiers.map(tier => <option key={tier.id} value={tier.id}>{tier.name}</option>)}
                                     </select>
                                   </div>

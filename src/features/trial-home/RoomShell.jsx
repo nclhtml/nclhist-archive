@@ -16,6 +16,7 @@ export default function RoomShell({
   tab,
   onTab,
   hideTop = false,
+  hideHud = false,
   scroll = false,
   showPhone = false,
   phoneAlert = false,
@@ -50,7 +51,7 @@ export default function RoomShell({
               {phoneAlert && <span className="br-phone-dot" aria-hidden="true" />}
             </button>
           )}
-          <PlayerHud campaign={campaign} compact className="gs-hud" />
+          <PlayerHud campaign={campaign} compact className={`gs-hud ${hideHud ? 'is-hidden' : ''}`} />
         </header>
       )}
 

@@ -1,5 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
 import { MotionConfig, motion as Motion } from 'framer-motion';
 import { BarChart3, CalendarDays, ChevronLeft, ChevronRight, Grid3x3 } from 'lucide-react';
 import {
@@ -12,9 +11,6 @@ import {
   getCategory
 } from '../../dseTrendModel.js';
 import RoomShell from './RoomShell.jsx';
-import { PageArrows } from './gameControls.jsx';
-import { useElementSize } from './gameHooks.js';
-import { pageSlice } from './layoutFit.js';
 import useArchiveData from './useArchiveData.js';
 import useCampaign from './useCampaign.js';
 import './trial-home.css';
@@ -126,18 +122,14 @@ function YearView({ grid, years, questions, language, t, yearIndex, setYearIndex
   );
 }
 
-function HeatView({ grid, years, questions, language, t, categoryIndex, setCategoryIndex }) {
+// The heat map always shows the full run of examination years, newest first.
+const HEAT_YEARS = Array.from({ length: 2026 - 2012 + 1 }, (_, i) => String(2026 - i));
+
+function HeatView({ grid, questions, language, t, categoryIndex, setCategoryIndex }) {
   const category = CATEGORY_NAMES[categoryIndex];
   const color = CATEGORY_STYLE[category].color;
-  const rows = useMemo(() => categoryMatrix(grid, years, questions, category), [grid, years, questions, category]);
+  const rows = useMemo(() => categoryMatrix(grid, HEAT_YEARS, questions, category), [grid, questions, category]);
   const total = rows.reduce((sum, row) => sum + row.cells.filter(Boolean).length, 0);
-  const areaRef = useRef(null);
-  const { height } = useElementSize(areaRef);
-  const perPage = Math.max(3, Math.floor((height - 28) / 30));
-  const [page, setPage] = useState({ key: '', index: 0 });
-  const pageKey = `${category}|${questions.length}|${perPage}`;
-  // Newest years first so the most recent papers are on the first page.
-  const slice = pageSlice([...rows].reverse(), page.key === pageKey ? page.index : 0, perPage);
 
   const step = delta => setCategoryIndex((categoryIndex + delta + CATEGORY_NAMES.length) % CATEGORY_NAMES.length);
 
@@ -148,30 +140,28 @@ function HeatView({ grid, years, questions, language, t, categoryIndex, setCateg
         <strong>{categoryLabel(category, language)}<em>{t('hits', { n: total })}</em></strong>
         <button type="button" onClick={() => step(1)} aria-label={t('nextTopic')}><ChevronRight size={20} /></button>
       </div>
-      <div className="ir-heat-area" ref={areaRef}>
-        <table className="ir-heat-table">
-          <thead>
-            <tr>
-              <th />
-              {questions.map(question => <th key={question}>{question}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {slice.items.map(row => (
-              <tr key={row.year}>
-                <th>{row.year}</th>
-                {row.cells.map((on, index) => (
-                  <td key={questions[index]}>
-                    <span className={on ? 'is-on' : ''} aria-label={on ? `${row.year} ${questions[index]}` : undefined} />
-                  </td>
-                ))}
-              </tr>
+      <div
+        className="ir-heat-grid"
+        style={{
+          gridTemplateColumns: `44px repeat(${questions.length}, minmax(0, 1fr))`,
+          gridTemplateRows: `auto repeat(${rows.length}, minmax(0, 1fr))`
+        }}
+      >
+        <span />
+        {questions.map(question => <span key={question} className="ir-heat-q">{question}</span>)}
+        {rows.map(row => (
+          <React.Fragment key={row.year}>
+            <span className={`ir-heat-year ${grid[row.year] ? '' : 'is-empty'}`}>{row.year}</span>
+            {row.cells.map((on, index) => (
+              <span
+                key={questions[index]}
+                className={`ir-heat-cell ${on ? 'is-on' : ''} ${grid[row.year] ? '' : 'is-empty'}`}
+                aria-label={on ? `${row.year} ${questions[index]}` : undefined}
+              />
             ))}
-          </tbody>
-        </table>
+          </React.Fragment>
+        ))}
       </div>
-      <PageArrows current={slice.current} last={slice.last} onChange={index => setPage({ key: pageKey, index })} language={language} />
-      <p className="ir-note">{t('heatNote')}</p>
     </div>
   );
 }
@@ -180,7 +170,6 @@ export default function IntelligenceRoom() {
   const campaign = useCampaign();
   const { language } = campaign;
   const t = (key, vars = {}) => TEXT[key][language === 'zh' ? 1 : 0].replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
-  const navigate = useNavigate();
   const data = useArchiveData();
   const [tab, setTab] = useState('freq');
   const [paper, setPaper] = useState('p1');
@@ -220,13 +209,8 @@ export default function IntelligenceRoom() {
           <YearView grid={grid} years={years} questions={questions} language={language} t={t} yearIndex={yearIndex} setYearIndex={setYearChoice} />
         )}
         {tab === 'heat' && (
-          <HeatView grid={grid} years={years} questions={questions} language={language} t={t} categoryIndex={categoryIndex} setCategoryIndex={setCategoryIndex} />
+          <HeatView grid={grid} questions={questions} language={language} t={t} categoryIndex={categoryIndex} setCategoryIndex={setCategoryIndex} />
         )}
-
-        <div className="gs-fit-foot">
-          <span className="gs-foot-note">{t('partial')}</span>
-          <button type="button" className="br-link" onClick={() => navigate('/trend')}>{t('classic')}</button>
-        </div>
       </div>
     );
   };
@@ -239,6 +223,7 @@ export default function IntelligenceRoom() {
         className="ir-root"
         kicker={t('kicker')}
         title={t('title')}
+        hideHud
         tab={tab}
         onTab={setTab}
         tabs={[

@@ -1,5 +1,4 @@
 import React, {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -23,11 +22,17 @@ import { auth } from './firebase.js';
 import { useAuth } from './main.jsx';
 
 import { DesignatedDocumentLinker } from './DesignatedItemTools.jsx';
-import { DesignatedPdfUploadButton } from './DesignatedCompactFiles.jsx';
+import DesignatedCompactFiles, {
+  DesignatedPdfUploadButton
+} from './DesignatedCompactFiles.jsx';
 
 import {
   createDesignatedRowComponents
 } from './DesignatedRows.jsx';
+
+import { ClassTag } from './DesignatedClassTag.jsx';
+import { DesignatedIncomingContext } from './designatedIncomingContext.js';
+import { plainClassName } from './designatedClassLanguage.js';
 
 import {
   useDesignatedLocalFlag
@@ -45,7 +50,7 @@ const api = httpsCallable(
   { timeout: 120000 }
 );
 
-const Context = createContext(null);
+const Context = DesignatedIncomingContext;
 
 const correctedRows = createDesignatedRowComponents(
   Context,
@@ -452,6 +457,7 @@ const reportRefresh = result => {
             selectedId={target.linkedDocId}
             recommendations={recommendations}
             preferredLanguage={language}
+            targetClasses={[{ className: target.className, language }]}
             initialTitle={target.name || ''}
             category={target.category || 'Assignments'}
             allowArchiveEditing={Boolean(
@@ -800,6 +806,100 @@ function LegacyClassList({ className, records, bucket, category }) {
         ))}
       </div>
     </section>
+  );
+}
+
+function classLanguages(snapshot) {
+  return (snapshot?.classes || []).map(className => ({
+    className,
+    language: snapshot.languages?.[className] || ''
+  }));
+}
+
+// One fixed PDF language per class. Every document link for that class
+// automatically uses this language; no per-link language choice is needed.
+export function DesignatedClassLanguageSettings() {
+  const context = useContext(Context);
+
+  if (!context?.snapshot) {
+    return <p className="text-xs text-slate-400">Loading class languages…</p>;
+  }
+
+  const { snapshot, busy, perform, setMessage } = context;
+
+  if (!snapshot.classes.length) return null;
+
+  return (
+    <div className="rounded-lg border border-indigo-200 bg-white p-3">
+      <h3 className="text-sm font-bold">Class language</h3>
+
+      <p className="mb-2 text-xs text-slate-500">
+        Each class always uses this language version of every linked document.
+        Saved immediately.
+      </p>
+
+      <div className="grid gap-2 md:grid-cols-2">
+        {classLanguages(snapshot).map(({ className, language }) => (
+          <label key={className} className="text-xs font-bold text-slate-600">
+            <ClassTag className={className} language={language} />
+
+            <select
+              disabled={busy || !snapshot.owner}
+              value={language}
+              onChange={async event => {
+                const result = await perform('language', {
+                  className,
+                  language: event.target.value
+                });
+
+                if (result) {
+                  setMessage(
+                    `${plainClassName(className)} now uses the ` +
+                    `${event.target.value === 'zh' ? '中文' : 'English'} version of linked documents.`
+                  );
+                }
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"
+            >
+              <option value="" disabled>Select language</option>
+              <option value="zh">CMI · 中文</option>
+              <option value="en">EMI · English</option>
+            </select>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Linker for a common item: the selected document is linked to every class
+// copy, and each class uses its own fixed language version.
+export function DesignatedCommonDocumentLinker(props) {
+  const context = useContext(Context);
+
+  return (
+    <DesignatedDocumentLinker
+      {...props}
+      targetClasses={classLanguages(context?.snapshot)}
+    />
+  );
+}
+
+// Common-item files, labelled with the classes using each language.
+export function DesignatedCommonFiles(props) {
+  const context = useContext(Context);
+
+  const languageClasses = { zh: [], en: [] };
+
+  classLanguages(context?.snapshot).forEach(({ className, language }) => {
+    languageClasses[language]?.push(plainClassName(className));
+  });
+
+  return (
+    <DesignatedCompactFiles
+      {...props}
+      languageClasses={languageClasses}
+    />
   );
 }
 

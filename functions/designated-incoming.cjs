@@ -3,6 +3,7 @@
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const { createHash } = require("node:crypto");
+const { classLanguage, linkReady } = require("./designated-language.cjs");
 
 const db = admin.firestore();
 const OWNER = "clng@ktls.edu.hk";
@@ -97,6 +98,7 @@ exports.designatedIncoming = functions
                     "stop",
                     "language",
                     "reorder",
+                    "move",
                     "link",
                     "commonOrder",
                     "adopt",
@@ -500,6 +502,57 @@ let linkPatch = null;
                     changed = true;
                 }
 
+                // Moves a class-specific placement to another period.
+                // The period must be assigned to the assessment's own term.
+                if (action === "move") {
+                    const target = records.find(record =>
+                        record.key === data.key
+                    );
+
+                    if (!target) {
+                        fail("not-found", "This assessment was removed. Reload the list.");
+                    }
+
+                    if (!BUCKETS[level].includes(data.bucket)) {
+                        fail("invalid-argument", "Select a valid period.");
+                    }
+
+                    if (
+                        config.terms?.[data.bucket]?.[target.className] !==
+                        target.term
+                    ) {
+                        fail(
+                            "failed-precondition",
+                            `"${target.name}" is a ${target.term || "term-less"} assessment. ` +
+                            "It can only move to a period assigned to that term for this class. " +
+                            "Change its term in Marks, or the period's term in Classes / terms."
+                        );
+                    }
+
+                    if (target.bucket !== data.bucket) {
+                        const order = Math.max(
+                            0,
+                            ...records
+                                .filter(record =>
+                                    record.className === target.className &&
+                                    record.bucket === data.bucket &&
+                                    record.category === target.category
+                                )
+                                .map(record => Number(record.order) || 0)
+                        ) + 1;
+
+                        state.slots[target.key] = {
+                            ...state.slots[target.key],
+                            bucket: data.bucket,
+                            order
+                        };
+
+                        target.bucket = data.bucket;
+                        target.order = order;
+                        changed = true;
+                    }
+                }
+
                 if (action === "link") {
                     const target = [...records, ...boundCopies].find(record =>
                         record.key === data.key
@@ -507,6 +560,15 @@ let linkPatch = null;
 
                     if (!target || !ownsClass(target.className)) {
                         fail("permission-denied", "You cannot edit this class.");
+                    }
+
+                    // A common item's classes share one document, each in
+                    // its own language. Linking one copy would split them.
+                    if (target.commonId) {
+                        fail(
+                            "failed-precondition",
+                            "This assessment belongs to a common item. Link the document to the common item instead; each class then uses its own language version."
+                        );
                     }
 
                     const item = target.commonId
@@ -764,6 +826,19 @@ const excludedClasses = {
 
                     delete excludedClasses[key];
 
+                    const commonArchive = commonItem.archiveId
+                        ? await transaction.get(
+                            db.collection("archives").doc(commonItem.archiveId)
+                        )
+                        : null;
+
+                    const linkIsReady = Boolean(commonArchive?.exists) &&
+                        linkReady(
+                            { ...commonArchive.data(), id: commonArchive.id },
+                            commonItem.linkedDocId,
+                            classLanguage(state.languages, target.className)
+                        );
+
                     adoption = {
                         assessmentRef: db.collection("assessments")
                             .doc(target.assessmentId),
@@ -771,6 +846,13 @@ const excludedClasses = {
                         bindings,
                         excludedClasses,
                         replaceRef,
+                        // A linked common item's document replaces the
+                        // adopted assessment's link, as for every class copy,
+                        // once it has this class's language version.
+                        link: linkIsReady &&
+                            assessment.linkedDocId !== commonItem.linkedDocId
+                            ? commonItem.linkedDocId
+                            : "",
                         now
                     };
 
@@ -1031,8 +1113,20 @@ if (action === "detach") {
                         // Its original configuration and marks stay intact.
                         designatedPending: false,
                         designatedAdoptedAt: adoption.now,
-                        designatedAdoptedBy: email
+                        designatedAdoptedBy: email,
+                        ...(adoption.link ? { linkedDocId: adoption.link } : {})
                     });
+
+                    if (adoption.link) {
+                        transaction.set(
+                            db.collection("settings")
+                                .doc("designated_link_updates"),
+                            {
+                                revision: db.collection("_ids").doc().id,
+                                updatedAt: adoption.now
+                            }
+                        );
+                    }
 
 transaction.update(adoption.commonRef, {
                         bindings: adoption.bindings,

@@ -20,6 +20,7 @@ import {
 import { DesignatedPdfUploadButton } from './DesignatedCompactFiles.jsx';
 import { useDesignatedLocalFlag } from './DesignatedBrowserState.jsx';
 import { resolveDesignatedLink } from './designatedWordExport.js';
+import { ClassTag } from './DesignatedClassTag.jsx';
 
 const iconClass =
   'inline-flex h-7 w-7 shrink-0 items-center justify-center ' +
@@ -45,6 +46,19 @@ function sorted(values) {
     Number(a.order) - Number(b.order) ||
     String(a.key || a.id).localeCompare(String(b.key || b.id))
   );
+}
+
+// Class copies of a common item use the common document, so the superadmin
+// links the common item (all classes at once) instead of a single copy.
+function openRecordLinker(context, record) {
+  if (record.commonId && context.snapshot.owner) {
+    window.dispatchEvent(new CustomEvent('designated-link-reference', {
+      detail: { itemId: record.commonId }
+    }));
+    return;
+  }
+
+  context.openLinker(record);
 }
 
 // All components share the actual provider Context passed by
@@ -87,12 +101,14 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
         disabled={context.busy || !canRepair}
         title={
           canRepair
-            ? 'Add the missing document link'
+            ? record.commonId && context.snapshot.owner
+              ? 'Link the common item’s document (all classes)'
+              : 'Add the missing document link'
             : 'Only the class owner or superadmin can add the link'
         }
         className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 bg-amber-100 px-1.5 py-1 text-[10px] font-bold text-amber-950 disabled:opacity-60"
         onClick={() => {
-          if (canRepair) context.openLinker(record);
+          if (canRepair) openRecordLinker(context, record);
         }}
       >
         <LinkIcon size={11} />
@@ -112,7 +128,6 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
       snapshot,
       archives,
       busy,
-      openLinker,
       downloadOne,
       perform,
       onCommonChanged,
@@ -197,7 +212,7 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
               title={
                 bound
                   ? 'Drag back onto this class’s class-specific column'
-                  : 'Drag onto a common item’s attachment area'
+                  : 'Drag onto a common item to attach it, or onto this class in another period to move it'
               }
               className="shrink-0 pt-0.5 text-slate-400"
             >
@@ -255,9 +270,13 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
 
             {owner && record.linkedDocId && (
               <Icon
-                title="Change document"
+                title={
+                  bound
+                    ? 'Change the common item’s document (all classes)'
+                    : 'Change document'
+                }
                 disabled={busy}
-                onClick={() => openLinker(record)}
+                onClick={() => openRecordLinker(context, record)}
               >
                 <LinkIcon size={13} />
               </Icon>
@@ -395,14 +414,43 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
       }
     };
 
+    const moveDropped = async key => {
+      if (!key || !snapshot.owner || busy) return;
+
+      const record = snapshot.records.find(item => item.key === key);
+
+      if (!record || record.bucket === bucket) return;
+
+      if (
+        record.className !== className ||
+        record.category !== category
+      ) {
+        window.alert(
+          'Drop the assessment onto the same class and Assignment/Quiz column in another period.'
+        );
+        return;
+      }
+
+      const result = await perform('move', { key, bucket });
+
+      if (result) {
+        setMessage(`"${record.name}" moved. Its marks and settings were kept.`);
+      }
+    };
+
+    const dropTypes = [
+      'application/x-designated-bound',
+      'application/x-designated-assessment'
+    ];
+
     return (
       <section
         onDragOver={event => {
           if (
             snapshot.owner &&
             !busy &&
-            Array.from(event.dataTransfer.types).includes(
-              'application/x-designated-bound'
+            Array.from(event.dataTransfer.types).some(type =>
+              dropTypes.includes(type)
             )
           ) {
             event.preventDefault();
@@ -416,14 +464,17 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
           }
         }}
         onDrop={event => {
-          if (!event.dataTransfer.getData('application/x-designated-bound')) {
-            return;
-          }
+          const bound = event.dataTransfer.getData('application/x-designated-bound');
+          const moved = event.dataTransfer.getData('application/x-designated-assessment');
+
+          if (!bound && !moved) return;
 
           event.preventDefault();
           event.stopPropagation();
           setDragOver(false);
-          returnDropped(event);
+
+          if (bound) returnDropped(event);
+          else moveDropped(moved);
         }}
         className={`min-w-0 rounded-md border p-2 ${
           dragOver
@@ -438,9 +489,9 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
           className="flex w-full items-start gap-2 text-left"
         >
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-[11px] font-bold text-slate-700">
+            <span className="flex items-start gap-1 break-words text-[11px] font-bold text-slate-700">
               {expanded ? '▾ ' : '▸ '}
-              {className.replace(/\u200B/g, '')}
+              <ClassTag className={className} language={language} />
             </span>
 
             <span className="text-[10px] text-slate-400">
@@ -455,32 +506,13 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
           )}
         </button>
 
-        <div hidden={!expanded} className="mt-2">
-          <label className="text-[10px] text-slate-500">
-            Class PDF language
-            <select
-              disabled={busy || !snapshot.owner}
-              value={language || ''}
-              onChange={event =>
-                perform('language', {
-                  className,
-                  language: event.target.value
-                })
-              }
-              className="mt-1 w-full rounded border bg-white p-1.5 text-xs"
-            >
-              <option value="" disabled>Select language</option>
-              <option value="zh">CMI · 中文</option>
-              <option value="en">EMI · English</option>
-            </select>
-          </label>
-        </div>
-
         <div className="mt-2 space-y-1">
           {!list.length && (
             <p className="text-[11px] text-slate-400">
               No items.
-              {snapshot.owner ? ' Drop an attached class assessment here to return it.' : ''}
+              {snapshot.owner
+                ? ' Drop an attached class assessment here to return it, or drag this class’s item from another period to move it here.'
+                : ''}
             </p>
           )}
 
@@ -574,9 +606,12 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
 
             return (
               <div key={className} className="min-w-0">
-                {expanded && (
-                  <p className="mb-1 break-words text-[10px] text-slate-500">
-                    {className.replace(/\u200B/g, '')}
+                {(expanded || copy) && (
+                  <p className="mb-1 text-[10px] text-slate-500">
+                    <ClassTag
+                      className={className}
+                      language={snapshot.languages[className]}
+                    />
                   </p>
                 )}
 
@@ -598,7 +633,7 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
     );
   }
 
-  function CategoryFrame({ bucket, label, children }) {
+  function CategoryFrame({ bucket, label, children, onCommonDrop = null }) {
     const context = useContext(Context);
     const snapshot = context?.snapshot;
 
@@ -638,6 +673,7 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
       : [];
 
     const missing = records.filter(record => !record.linkedDocId);
+    const [commonOver, setCommonOver] = useState(false);
 
     const setAll = value => {
       // Keep the category itself visible. "Collapse all" retains names
@@ -650,8 +686,41 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
       });
     };
 
+    const acceptsCommon = event =>
+      Boolean(onCommonDrop) &&
+      Array.from(event.dataTransfer.types).includes(
+        'application/x-designated-common'
+      );
+
     return (
-      <section className="rounded-lg border border-slate-200 bg-white p-3">
+      <section
+        onDragOver={event => {
+          if (!acceptsCommon(event)) return;
+
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          setCommonOver(true);
+        }}
+        onDragLeave={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setCommonOver(false);
+          }
+        }}
+        onDrop={event => {
+          setCommonOver(false);
+
+          const id = event.dataTransfer.getData('application/x-designated-common');
+          if (!id || !onCommonDrop) return;
+
+          event.preventDefault();
+          onCommonDrop(id);
+        }}
+        className={`rounded-lg border p-3 ${
+          commonOver
+            ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300'
+            : 'border-slate-200 bg-white'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -701,7 +770,10 @@ export function createDesignatedRowComponents(Context, CategoryControls) {
                 <span className="min-w-0 flex-1 truncate text-[11px]">
                   {record.name}
                   <span className="ml-1 text-[10px] text-slate-400">
-                    {record.className.replace(/\u200B/g, '')}
+                    <ClassTag
+                      className={record.className}
+                      language={snapshot.languages[record.className]}
+                    />
                   </span>
                 </span>
 

@@ -42,6 +42,7 @@ const TrialHome = React.lazy(() => import('./features/trial-home/TrialHome.jsx')
 const BriefingRoom = React.lazy(() => import('./features/trial-home/BriefingRoom.jsx'));
 const FieldNotesRoom = React.lazy(() => import('./features/trial-home/FieldNotesRoom.jsx'));
 const ServiceRecordRoom = React.lazy(() => import('./features/trial-home/ServiceRecordRoom.jsx'));
+const ArchiveSearchRoom = React.lazy(() => import('./features/trial-home/ArchiveSearchRoom.jsx'));
 const IntelligenceRoom = React.lazy(() => import('./features/trial-home/IntelligenceRoom.jsx'));
 
 const MarkingSchemeGenerator = React.lazy(
@@ -1263,6 +1264,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/trial-home/briefing" element={
                 <SuperAdminTrialRoute>
                   <BriefingRoom />
+                </SuperAdminTrialRoute>
+              } />
+              <Route path="/trial-home/search" element={
+                <SuperAdminTrialRoute>
+                  <ArchiveSearchRoom />
                 </SuperAdminTrialRoute>
               } />
               <Route path="/trial-home/record" element={

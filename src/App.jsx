@@ -68,6 +68,8 @@ import DocumentWizard from './DocumentWizard.jsx';
 import StudentSampleAuditPanel from './StudentSampleAuditPanel.jsx';
 import usePhoneLayout from './usePhoneLayout.js';
 import { useSkillBooks } from './SkillBooks.jsx';
+import { TrialFilterBar, TrialResultCard } from './ArchiveTrialParts.jsx';
+import './archive-trial.css';
 import {
   DesignatedSampleEditor,
   DesignatedSampleList,
@@ -1803,7 +1805,7 @@ function EnglishFilterLabelEditor({
   );
 }
 
-export default function AdvancedHistoryArchive() {
+export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial = null } = {}) {
   const location = useLocation(); // <-- ADD THIS
   const navigate = useNavigate(); // <-- ADD THIS
   // --- GRAB GLOBAL AUTH STATE ---
@@ -6211,7 +6213,7 @@ export default function AdvancedHistoryArchive() {
   return (
     <FilterEnglishLabelsContext.Provider value={englishFilterLabels}>
       <div
-        className="archive-shell min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col relative"
+        className={`archive-shell min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col relative ${trialMode ? 'archive-trial' : ''}`}
         data-phone-layout={isPhoneLayout ? 'true' : 'false'}
       >
 
@@ -6273,15 +6275,28 @@ export default function AdvancedHistoryArchive() {
         )}
 
         {/* DEBUG BAR */}
-        <div className="archive-debug-status fixed bottom-0 right-0 bg-black text-white text-xs p-2 z-50 opacity-80 pointer-events-none font-mono">
+        {!trialMode && <div className="archive-debug-status fixed bottom-0 right-0 bg-black text-white text-xs p-2 z-50 opacity-80 pointer-events-none font-mono">
           STATUS: {user ? (user.isAdmin ? "ADMIN" : (user.isAuthorized ? "VIEWER" : "UNAUTHORIZED")) : "LOGGED OUT"}
-        </div>
+        </div>}
 
         {/* --- MAIN CONTENT --- */}
         <main className="archive-main page-frame flex-1 min-w-0 py-3 sm:py-6 md:py-10">
 
+          {trialMode && (
+            <header className="at-top">
+              <button type="button" className="at-back" onClick={onExitTrial} aria-label={language === 'zh' ? '?????' : 'Back to the war room'}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="at-top-title">
+                <span>{language === 'zh' ? '????' : 'Archive intelligence'}</span>
+                <h1>{language === 'zh' ? 'DSE ??' : 'DSE Search'}</h1>
+              </div>
+              {skills.compactBar}
+            </header>
+          )}
+
           {/* Header */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 mb-3 md:mb-6">
+          {!trialMode && <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 mb-3 md:mb-6">
             <div className="flex-1 flex flex-row md:flex-col items-center md:items-start justify-between w-full md:w-auto">
               <h1 className="text-sm md:text-3xl font-bold text-slate-800 flex items-center gap-2 md:gap-3">
                 <span className="hidden md:inline">{t("HISTORY ARCHIVE")}</span>
@@ -6343,10 +6358,10 @@ export default function AdvancedHistoryArchive() {
                 </button>
               </div>
             )}
-          </div>
+          </div>}
 
           {/* --- SKILLS BOOK LIBRARY --- */}
-          {skills.launchBar}
+          {!trialMode && skills.launchBar}
           {skills.dialogs}
 
           <ArchiveLabelAudit
@@ -6403,7 +6418,7 @@ export default function AdvancedHistoryArchive() {
           {user && user.isAuthorized && (
             <div className="archive-layout animate-in fade-in duration-300 flex flex-col md:flex-row gap-6 items-start">
               {/* --- LEFT FILTER PANEL --- */}
-              <div
+              {!trialMode && <div
                 data-expanded={showFilters ? 'true' : 'false'}
                 className="archive-filters w-full md:w-72 lg:w-80 shrink-0 mb-3 md:mb-0 md:sticky md:top-6 md:max-h-[calc(100vh-3rem)] md:overflow-y-auto md:custom-scrollbar"
               >
@@ -6511,6 +6526,8 @@ export default function AdvancedHistoryArchive() {
                 </div>
               </div>
 
+              }
+
               {/* --- MAIN CONTENT AREA (Search & Results) --- */}
               <div className="archive-results flex-1 min-w-0 w-full">
                 {/* Search Bar, Display Mode & Sort */}
@@ -6530,7 +6547,7 @@ export default function AdvancedHistoryArchive() {
                     />
                   </div>
 
-                  <div className="relative w-[130px] md:w-56 shrink-0">
+                  {!trialMode && <div className="relative w-[130px] md:w-56 shrink-0">
                     <div className="absolute left-2 md:left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                       <ArrowUpDown size={12} className="md:w-4 md:h-4" />
                     </div>
@@ -6546,8 +6563,52 @@ export default function AdvancedHistoryArchive() {
                     <div className="absolute right-2 md:right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                       <ChevronDown size={12} className="md:w-3.5 md:h-3.5" />
                     </div>
-                  </div>
+                  </div>}
                 </div>
+
+                {trialMode && (
+                  <TrialFilterBar
+                    language={language}
+                    t={t}
+                    filters={filters}
+                    setFilters={setFilters}
+                    resultCount={filteredResults.length}
+                    onReset={handleResetFilters}
+                    sort={sortOption}
+                    onSort={setSortOption}
+                    sortOptions={SORT_OPTIONS}
+                    labelOf={(value, label) => (
+                      language === 'zh'
+                        ? tagTranslations[value] || (typeof label === 'string' ? t(label) : label)
+                        : englishFilterLabels[value] || (typeof label === 'string' ? t(label) : label)
+                    )}
+                    groups={[
+                      { key: 'paperType', title: 'Paper Type', short: language === 'zh' ? '??' : 'Paper', options: PAPER_TYPES },
+                      { key: 'year', title: 'Year', short: language === 'zh' ? '??' : 'Year', options: availableYears },
+                      { key: 'topic', title: 'Topics', short: language === 'zh' ? '??' : 'Topic', options: availableTopics },
+                      {
+                        key: 'questionType',
+                        title: 'Question Type',
+                        short: language === 'zh' ? '??' : 'Type',
+                        options: [...availableQuestionTypes["Paper 1 (DBQ)"], ...availableQuestionTypes["Paper 2 (Essay)"]],
+                        sections: (filters.paperType.length ? filters.paperType : PAPER_TYPES).map(paper => ({
+                          title: paper,
+                          options: availableQuestionTypes[paper] || []
+                        }))
+                      },
+                      {
+                        key: 'sourceType',
+                        title: 'Source Type',
+                        short: language === 'zh' ? '??' : 'Source',
+                        options: availableSourceTypes,
+                        disabled: filters.paperType.length > 0 && !filters.paperType.includes("Paper 1 (DBQ)"),
+                        helper: t("Only available for Paper 1")
+                      },
+                      { key: 'marks', title: 'Marks', short: language === 'zh' ? '??' : 'Marks', options: MARK_OPTIONS },
+                      { key: 'origin', title: 'Origin', short: language === 'zh' ? '??' : 'Origin', options: ORIGINS }
+                    ]}
+                  />
+                )}
 
                 {/* TOP PAGINATION CONTROLS */}
                 {filteredResults.length > 0 && (
@@ -6570,6 +6631,39 @@ export default function AdvancedHistoryArchive() {
                       const isMissingChiPdf = parent.paperType !== "Paper 2 (Essay)" && !parent.fileUrlChi;
                       const isMissingChiTranslation = parent.subQuestions.some(sq => !sq.contentChi || sq.contentChi.trim() === '');
                       const isMissingChi = user?.email === 'clng@ktls.edu.hk' && (isMissingChiPdf || isMissingChiTranslation);
+
+                      if (trialMode) {
+                        const textOf = sub => {
+                          const text = language === 'zh' && sub.contentChi ? sub.contentChi : sub.content;
+                          return text ? highlightText(text, searchTerm) : t("No text content provided.");
+                        };
+                        const trialFilters = filters.questionType.length > 0 || filters.sourceType.length > 0 || filters.marks.length > 0 || filters.topic.length > 0;
+                        return (
+                          <TrialResultCard
+                            key={uniqueId}
+                            item={item}
+                            language={language}
+                            t={t}
+                            hasSearch={searchTerm.trim().length > 0 || trialFilters}
+                            starred={starredItems.includes(uniqueId)}
+                            done={doneItems.includes(uniqueId)}
+                            onStar={event => toggleStar(event, uniqueId)}
+                            onDone={event => toggleMarkAsDone(event, uniqueId)}
+                            onOpen={() => setPreviewItem(item)}
+                            onOpenChild={sub => setPreviewItem({
+                              uniqueId: `${parent.id}_${sub.id}`,
+                              parent,
+                              child: sub,
+                              isFullPaper: false,
+                              isExtraPractice: item.isExtraPractice,
+                              hasFullAccess: item.hasFullAccess,
+                              isDseViewOnly: item.isDseViewOnly
+                            })}
+                            snippet={textOf}
+                            tags={sub => (showTags ? ensureArray(sub.topic).map(getTranslatedTag) : [])}
+                          />
+                        );
+                      }
 
                       if (isFullPaper) {
                         // --- FULL PAPER RENDER ---

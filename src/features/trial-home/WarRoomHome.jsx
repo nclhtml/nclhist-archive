@@ -118,6 +118,11 @@ export default function WarRoomHome({ campaign, topControls }) {
   const tall = viewport.height > viewport.width;
   const scene = tall ? SCENES.tall : SCENES.wide;
   const stage = fitScene(viewport.width, viewport.height, scene.aspect);
+  // Keep markers inside the part of the picture that is actually on screen
+  // (the scene is wider than a narrow phone, so its edges are cropped).
+  const visibleFrom = stage.width > viewport.width ? ((stage.width - viewport.width) / 2 / stage.width) * 100 : 0;
+  const markerMargin = stage.width ? (30 / stage.width) * 100 : 0;
+  const clampX = x => Math.min(100 - visibleFrom - markerMargin, Math.max(visibleFrom + markerMargin, x));
 
   const [hoverable] = useState(canHover);
   const [active, setActive] = useState(null);
@@ -265,7 +270,7 @@ export default function WarRoomHome({ campaign, topControls }) {
                   type="button"
                   key={id}
                   className={`wr-hotspot wr-hotspot--${hotspot.side} ${isActive ? 'is-active' : ''} ${active && !isActive ? 'is-dimmed' : ''}`}
-                  style={{ left: `${hotspot.x}%`, top: `${hotspot.y}%`, '--delay': `${index * 0.35}s` }}
+                  style={{ left: `${clampX(hotspot.x)}%`, top: `${hotspot.y}%`, '--delay': `${index * 0.35}s` }}
                   onPointerDown={event => {
                     lastPointer.current = event.pointerType;
                   }}

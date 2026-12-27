@@ -1303,6 +1303,25 @@ export function useSkillBooks({
         </section>
     ) : null;
 
+    // Small pill buttons for screens where the large launch bar takes too much room.
+    const compactBar = allowed ? (
+        <div className="skill-compact-bar">
+            {['dbq', 'essay'].map(kind => (
+                <button
+                    key={kind}
+                    type="button"
+                    disabled={busy}
+                    className={`skill-compact skill-compact--${kind}`}
+                    title={catalog && !catalog?.[kind]?.[language] ? (zh ? '尚未上載' : 'Not uploaded yet') : undefined}
+                    onClick={() => openReader({ action: 'open', mode: 'book', kind, language })}
+                >
+                    <BookOpen size={14} />
+                    {zh ? (kind === 'dbq' ? 'DBQ 技巧' : '論述題技巧') : (kind === 'dbq' ? 'DBQ skills' : 'Essay skills')}
+                </button>
+            ))}
+        </div>
+    ) : null;
+
     const recallButton = allowed && previewItem ? (
         <button
             type="button"
@@ -1364,5 +1383,5 @@ export function useSkillBooks({
         </>
     );
 
-    return { launchBar, recallButton, dialogs };
+    return { launchBar, compactBar, recallButton, dialogs };
 }

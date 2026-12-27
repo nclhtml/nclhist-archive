@@ -527,9 +527,6 @@
 .sr-detail-mark { font-weight: 800; color: #8a2424; }
 .sr-detail-set { font-family: system-ui, sans-serif; font-size: 13px; }
 
-/* The DSE checklist is genuinely large, so this one panel may scroll. */
-.sr-dse { overflow-y: auto; overscroll-behavior: contain; }
-.sr-dse > * { box-shadow: none !important; }
 
 .sr-recs { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
 .sr-recs li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 6px; background: rgba(255, 250, 235, 0.7); }
@@ -537,3 +534,56 @@
 .sr-recs strong { font-size: 14px; }
 .sr-recs span { font-family: system-ui, sans-serif; font-size: 11px; color: #5a4423; }
 .sr-recs a { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #2f3a22; color: #ffe6a8; }
+
+/* Work ledger: the classic list, newest first. Long histories scroll inside the paper only. */
+.sr-work-tools { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.sr-search { flex: 1 1 160px; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid rgba(42, 29, 14, 0.35); border-radius: 8px; background: rgba(255, 250, 235, 0.8); color: #5a4423; }
+.sr-search input { flex: 1; min-width: 0; border: none; background: transparent; color: #1e140a; font-size: 16px; outline: none; }
+.sr-work-tools .th-segment button { padding: 5px 10px; font-size: 12px; }
+.sr-work-meta { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-family: system-ui, sans-serif; font-size: 12px; color: #5a4423; }
+.sr-work-bulk { display: inline-flex; gap: 6px; }
+.sr-work-bulk button { padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(42, 29, 14, 0.35); background: transparent; color: #3d2b14; font-size: 11px; font-weight: 700; }
+.sr-ledger { flex: 1; min-height: 0; margin: 0; padding: 0 2px 0 0; list-style: none; overflow-y: auto; overscroll-behavior: none; }
+.sr-term { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; padding: 5px 10px; background: #2f3a22; color: #ffe6a8; font-size: 13px; }
+.sr-term span { font-family: system-ui, sans-serif; font-size: 11px; opacity: 0.8; }
+.sr-entry { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 4px; border-bottom: 1px dashed rgba(42, 29, 14, 0.3); }
+.sr-entry-no { font-family: 'Courier New', monospace; font-weight: 900; font-size: 13px; color: #9b2226; text-align: right; padding-top: 2px; }
+.sr-entry-main { display: grid; gap: 3px; min-width: 0; }
+.sr-entry-top { display: flex; align-items: center; gap: 6px; }
+.sr-entry-top em { font-style: normal; font-size: 11px; color: #6b5a3a; }
+.sr-entry-name { font-size: 14px; line-height: 1.25; }
+.sr-entry-small { font-size: 11px; font-style: italic; color: #6b5a3a; }
+.sr-entry-set { font-family: system-ui, sans-serif; font-size: 12px; }
+.sr-entry-set a { padding: 2px 6px !important; font-size: 12px !important; }
+.sr-entry-mark { max-width: 40vw; text-align: right; color: #8a2424; font-weight: 800; font-size: 14px; }
+.sr-entry-mark .flex-col { align-items: flex-end !important; }
+
+/* Flipped DSE checklist */
+.sr-dse { overflow: hidden; }
+.rc { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.rc-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.rc-head .th-segment { background: rgba(42, 29, 14, 0.12); border-color: rgba(42, 29, 14, 0.35); }
+.rc-head .th-segment button { color: #3d2b14; background: transparent; padding: 5px 10px; font-size: 12px; }
+.rc-head .th-segment button.is-active { background: #8a2424; color: #fff6dc; }
+.rc-edit { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 8px; border: 1px solid #6a4c93; background: transparent; color: #4a2f73; font-size: 12px; font-weight: 700; }
+.rc-edit.is-on { background: #4a2f73; color: #fff; }
+.rc-tally { flex: none; margin: 0; font-family: system-ui, sans-serif; font-size: 12px; color: #5a4423; }
+.rc-tally strong { font-size: 16px; color: #1e140a; }
+.rc-hint { flex: none; margin: 0; padding: 4px 8px; border-radius: 6px; background: rgba(106, 76, 147, 0.12); font-family: system-ui, sans-serif; font-size: 11px; color: #4a2f73; }
+.rc-hint.is-error { background: rgba(155, 34, 38, 0.12); color: #9b2226; }
+.rc-grid { flex: 1; min-height: 0; display: grid; gap: 3px; }
+.rc-q { display: grid; place-items: center; font-family: 'Courier New', monospace; font-weight: 900; font-size: 12px; color: #9b2226; }
+.rc-year { display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; min-height: 0; font-family: 'Courier New', monospace; font-weight: 900; font-size: 12px; }
+.rc-cell { position: relative; display: grid; place-items: center; min-height: 0; padding: 0; border: 1px dashed rgba(42, 29, 14, 0.25); border-radius: 4px; background: rgba(255, 250, 235, 0.45); color: #1e140a; font-size: 13px; font-weight: 900; line-height: 1; }
+.rc-cell.is-attempted { border: 1px solid #1d7a42; background: #cdeed7; color: #1d6b3a; }
+.rc-cell.is-missing { border: 1px solid #9b2226; background: #f7d0d0; color: #9b2226; }
+.rc-cell.is-pending { border: 1px solid #8a8070; background: #e2dccd; color: #5a4423; }
+.rc-cell.is-class { border: 1px solid #2e5c8a; background: #d3e2f2; color: #1f4f80; font-size: 10px; }
+.rc-cell.is-self { border: 2px solid #6a4c93; background: #fff; color: #4a2f73; }
+.rc-self-btn { cursor: pointer; }
+.rc-self-btn:not(.is-self):not(.is-missing):not(.is-pending) { border: 1px dashed #6a4c93; }
+.rc-low { position: absolute; top: -3px; right: -3px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; background: #e3a500; color: #1e140a; font-style: normal; font-size: 9px; font-weight: 900; }
+.rc-legend { flex: none; display: flex; flex-wrap: wrap; gap: 3px 10px; margin: 0; padding: 0; list-style: none; font-family: system-ui, sans-serif; font-size: 10px; color: #5a4423; }
+.rc-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.rc-legend .rc-cell { width: 22px; height: 16px; font-size: 10px; }
+.rc-legend .rc-cell.is-class { width: 34px; }

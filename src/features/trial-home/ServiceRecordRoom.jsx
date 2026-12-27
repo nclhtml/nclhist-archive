@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { BarChart2, BookOpen, ExternalLink, FileText, ListChecks, Loader2, Star, X } from 'lucide-react';
+import { BarChart2, BookOpen, ExternalLink, FileText, ListChecks, Loader2, Search, Star, X } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import StudentDashboard from '../../StudentDashboard.jsx';
-import DseChecklist from '../dashboard/DseChecklist.jsx';
+import RecordChecklist from './RecordChecklist.jsx';
 import { formatAssessmentMark } from '../../assessmentScoring.js';
 import { isPaperGroup } from '../../topicPercentile.js';
 import RoomShell from './RoomShell.jsx';
@@ -183,76 +183,77 @@ function Topics({ data, onRecommend }) {
   );
 }
 
-function WorkDetail({ item, data, onClose }) {
-  const { t, work } = data;
-  const access = work.access(item);
-  const style = work.categoryStyle(item.category);
-  const small = work.smallWording(item);
-  return (
-    <Motion.div className="br-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <Motion.section
-        className="br-dossier sr-detail"
-        role="dialog"
-        aria-modal="true"
-        initial={{ y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 30, opacity: 0 }}
-        onClick={event => event.stopPropagation()}
-      >
-        <button type="button" className="br-icon br-dossier-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
-        <span className={`sr-cat ${style.badge}`}>{t(item.category)}</span>
-        <h2>{item.name}</h2>
-        {small && <p className="br-dossier-code">{small}</p>}
-        <dl className="br-dossier-facts">
-          <dt>{t('Term')}</dt><dd>{item.term || t('Unassigned')}</dd>
-          {item.date && (<><dt>{t('Date')}</dt><dd>{work.date(item.date)}</dd></>)}
-          <dt>{t('Mark')}</dt><dd className="sr-detail-mark">{work.mark(item, access)}</dd>
-        </dl>
-        <h3>{t('Question Set')}</h3>
-        <div className="sr-detail-set">{work.questionSet(item, access)}</div>
-      </Motion.section>
-    </Motion.div>
-  );
-}
-
 function Work({ data }) {
-  const { t, items, work, language } = data;
-  const [category, setCategory] = useState('all');
-  const [open, setOpen] = useState(null);
-  const shown = category === 'all' ? items : items.filter(item => item.category === category);
+  const { t, workList, work } = data;
+  const list = workList.visibleItems;
 
   return (
     <div className="sr-work">
-      <div className="th-segment sr-work-filter">
-        {['all', ...CATEGORIES].map(id => (
-          <button type="button" key={id} className={category === id ? 'is-active' : ''} onClick={() => setCategory(id)}>
-            {id === 'all' ? t('All') : t(id)}
-          </button>
-        ))}
-      </div>
-      <FitGrid
-        items={shown}
-        resetKey={category}
-        language={language}
-        options={{ minWidth: 150, rowHeight: 104, gap: 10, maxCols: 5 }}
-        empty={<p className="sr-empty">{t('No assignments or quizzes found.')}</p>}
-        renderItem={item => {
-          const access = work.access(item);
-          return (
-            <button type="button" key={item.id} className="sr-work-card" onClick={() => setOpen(item)}>
-              <span className="sr-work-top">
-                <span className={`sr-cat ${work.categoryStyle(item.category).badge}`}>{t(item.category)}</span>
-                <em>{work.date(item.date)}</em>
-              </span>
-              <strong>{item.name}</strong>
-              <span className="sr-work-mark">{work.mark(item, access)}</span>
+      <div className="sr-work-tools">
+        <label className="sr-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            value={workList.search}
+            onChange={event => workList.setSearch(event.target.value)}
+            placeholder={t('Search work...')}
+            aria-label={t('Search work...')}
+          />
+        </label>
+        <div className="th-segment">
+          {[['all', t('All')], ['marked', t('Marked')], ['none', t('No mark')]].map(([id, label]) => (
+            <button type="button" key={id} className={workList.filter === id ? 'is-active' : ''} onClick={() => workList.setFilter(id)}>
+              {label}
             </button>
-          );
-        }}
-      />
-      <AnimatePresence>
-        {open && <WorkDetail key={open.id} item={open} data={data} onClose={() => setOpen(null)} />}
-      </AnimatePresence>
+          ))}
+        </div>
+      </div>
+      <div className="sr-work-meta">
+        <span role="status">{list.length} / {workList.total} {t('items')}</span>
+        {!data.isAdmin && (
+          <span className="sr-work-bulk">
+            <button type="button" onClick={workList.markAllDone}>{t('Mark All as Done')}</button>
+            <button type="button" onClick={workList.clearAllDone}>{t('Clear All')}</button>
+          </span>
+        )}
+      </div>
+
+      {list.length === 0 ? (
+        <p className="sr-empty">{workList.total === 0 ? t('No assignments or quizzes found.') : t('No work matches your search or filter.')}</p>
+      ) : (
+        <ol className="sr-ledger">
+          {list.map((item, index) => {
+            const access = work.access(item);
+            const style = work.categoryStyle(item.category);
+            const small = work.smallWording(item);
+            const newTerm = index === 0 || list[index - 1].term !== item.term;
+            const termCount = newTerm ? list.filter(other => other.term === item.term).length : 0;
+            return (
+              <React.Fragment key={item.id}>
+                {newTerm && (
+                  <li className="sr-term">
+                    <strong>{item.term || t('Unassigned')}</strong>
+                    <span>{termCount} {t('items')}</span>
+                  </li>
+                )}
+                <li className="sr-entry">
+                  <span className="sr-entry-no">{workList.numberOf(item)}</span>
+                  <div className="sr-entry-main">
+                    <div className="sr-entry-top">
+                      <span className={`sr-cat ${style.badge}`}>{t(item.category)}</span>
+                      {item.date && <em>{work.date(item.date)}</em>}
+                    </div>
+                    <strong className="sr-entry-name">{item.name}</strong>
+                    {small && <span className="sr-entry-small">{small}</span>}
+                    <div className="sr-entry-set">{work.questionSet(item, access)}</div>
+                  </div>
+                  <div className="sr-entry-mark">{work.mark(item, access)}</div>
+                </li>
+              </React.Fragment>
+            );
+          })}
+        </ol>
+      )}
     </div>
   );
 }
@@ -323,7 +324,7 @@ function ServiceRecordView({ data, tab }) {
       {tab === 'topics' && <Topics data={data} onRecommend={data.handleRecommend} />}
       {tab === 'dse' && (data.isAdmin || data.currentStudentId) && (
         <div className="sr-dse">
-          <DseChecklist {...data.dse} />
+          <RecordChecklist {...data.dse} />
         </div>
       )}
       {tab === 'work' && <Work data={data} />}

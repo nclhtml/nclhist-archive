@@ -4068,6 +4068,20 @@ const filteredItems = sourceItems.filter(item => {
             showRecommendations,
             setShowRecommendations,
             items,
+            workList: {
+                visibleItems,
+                total: items.length,
+                search: workSearch,
+                setSearch: setWorkSearch,
+                filter: workFilter,
+                setFilter: setWorkFilter,
+                numberOf: item => items.length - items.indexOf(item),
+                comment: (item, access) => getTeacherComment(item, access),
+                openComment: selectedCommentId,
+                setOpenComment: setSelectedCommentId,
+                markAllDone: () => handleBulkMarkAsDone(true),
+                clearAllDone: () => handleBulkMarkAsDone(false)
+            },
             work: {
                 access: item => getDashboardItemAccess(item, linkableDocs, user?.isAdmin),
                 mark: (item, access) => getStudentMarkContent(item, access),

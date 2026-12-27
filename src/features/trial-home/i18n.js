@@ -20,7 +20,7 @@ export const THEMES = {
 
 export const FEATURES = [
   { id: 'knowledge', to: '/trial-home/briefing', en: 'Knowledge Test', zh: '知識測驗', codeEn: 'Training Drills', codeZh: '訓練演習' },
-  { id: 'search', to: '/', en: 'DSE Search', zh: 'DSE 搜尋', codeEn: 'Archive Intelligence', codeZh: '檔案情報' },
+  { id: 'search', to: '/trial-home/search', en: 'DSE Search', zh: 'DSE 搜尋', codeEn: 'Archive Intelligence', codeZh: '檔案情報' },
   { id: 'games', to: '/exercises', en: 'Interactive Games', zh: '互動遊戲', codeEn: 'Field Simulations', codeZh: '實地模擬' },
   { id: 'dashboard', to: '/trial-home/record', en: 'Student Dashboard', zh: '學生儀表板', codeEn: 'Service Record', codeZh: '服役紀錄' },
   { id: 'list', to: '/trial-home/notes', en: 'Saved Lists', zh: '已儲存清單', codeEn: 'Field Notes', codeZh: '戰地筆記' },

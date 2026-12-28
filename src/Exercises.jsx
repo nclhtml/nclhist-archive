@@ -12,7 +12,7 @@ import {
 import PublicPeaceTableCard from "./features/peace-table/PublicPeaceTableCard.jsx";
 import PublicGirlNextDoorCard from "./features/girl-next-door/PublicGirlNextDoorCard.jsx";
 
-export default function Exercises() {
+export default function Exercises({ renderGame = null } = {}) {
   const { user, authLoading } = useAuth();
 
   const {
@@ -264,6 +264,18 @@ useEffect(() => {
     }
     setLoadingProgress(false);
   };
+
+  // The game room reuses the same assignment rules and only changes the layout.
+  if (renderGame) {
+    return renderGame({
+      status: loading ? 'loading' : loadError ? 'error' : 'ready',
+      error: loadError,
+      retry: fetchData,
+      exercises,
+      isAdmin: Boolean(user?.isAdmin),
+      signedIn: Boolean(user)
+    });
+  }
 
   if (loading) {
     return (

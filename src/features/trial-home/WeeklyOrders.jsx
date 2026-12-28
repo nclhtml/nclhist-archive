@@ -151,6 +151,7 @@ function SupplyCrate({ week, language, onOpen, lastReward }) {
 export default function WeeklyOrders({
   language,
   orders,
+  board,
   week,
   weekInfo,
   now,
@@ -169,7 +170,7 @@ export default function WeeklyOrders({
   const [simAccuracy, setSimAccuracy] = useState(80);
   const [tab, setTab] = useState(null);
   const [urgentPageIndex, setUrgentPageIndex] = useState(0);
-  const done = orders.filter(order => (week.progress[order.id] || 0) >= order.target).length;
+  const done = board.done;
   const activeTab = assigned.length ? (tab || 'urgent') : 'weekly';
   const urgentPage = pageSlice(assigned, urgentPageIndex, 2);
 
@@ -202,7 +203,7 @@ export default function WeeklyOrders({
           <div>
             <p className="th-kicker">{weekInfo.key} · {tr('resetsIn', { time: formatCountdown(weekInfo.end - now, language) })}</p>
             <h2>{tr('weeklyOrders')}</h2>
-            <p className="th-muted">{tr('ordersDone', { done, total: orders.length })}</p>
+            <p className="th-muted">{tr('ordersDone', { done, total: board.total })}</p>
           </div>
           <button type="button" className="th-icon-btn" onClick={onClose} aria-label={tr('close')}>
             <X size={20} />
@@ -216,7 +217,7 @@ export default function WeeklyOrders({
             onChange={setTab}
             tabs={[
               { id: 'urgent', icon: <Siren size={14} />, label: tr('urgentOrders'), badge: assigned.length, alert: assigned.some(order => order.urgent) },
-              { id: 'weekly', label: tr('weeklyOrders'), badge: `${done}/${orders.length}` }
+              { id: 'weekly', label: tr('weeklyOrders'), badge: `${done}/${board.total}` }
             ]}
           />
         )}
@@ -252,6 +253,9 @@ export default function WeeklyOrders({
             />
           ))}
         </ol>
+        <p className="th-quest-note">
+          {board.exhausted ? tr('questsExhausted') : tr('questRefills', { n: board.refillsLeft })}
+        </p>
 
         <SupplyCrate week={week} language={language} onOpen={onOpenCrate} lastReward={lastReward} />
 

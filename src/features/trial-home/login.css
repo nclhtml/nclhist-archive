@@ -1,0 +1,103 @@
+/* Trial sign-in: deliberately plain and professional (teachers use it too).
+   Only the student hand-off has a game flourish. */
+.lg-root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', sans-serif;
+  color: #1f2a1a;
+  background: #f3eee3;
+}
+
+.lg-bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: saturate(0.85); }
+.lg-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(243, 238, 227, 0.92), rgba(243, 238, 227, 0.55) 70%, rgba(243, 238, 227, 0.3)); }
+
+.lg-card {
+  position: relative;
+  width: min(400px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 28px 24px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 20px 50px rgba(40, 30, 10, 0.18);
+  backdrop-filter: blur(6px);
+  text-align: center;
+}
+
+.lg-logo { width: 64px; height: 64px; margin: 0 auto; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+.lg-card h1 { margin: 0; font-family: Georgia, 'Noto Serif TC', serif; font-size: 24px; color: #2f3a22; }
+.lg-tagline { margin: 0 0 6px; font-size: 14px; color: #5a5a4a; }
+.lg-signed { margin: 0; font-size: 13px; color: #2f3a22; word-break: break-all; }
+
+.lg-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid #d0d0c8;
+  background: #fff;
+  color: #1f1f1f;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.lg-google:hover { background: #f7f7f2; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+.lg-g { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); color: #fff; font-weight: 900; font-size: 13px; }
+.lg-hint { margin: 0; font-size: 12px; color: #77776a; }
+.lg-link { justify-self: center; border: none; background: none; color: #556b2f; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.lg-error { margin: 0; color: #9b2226; font-size: 13px; }
+
+.lg-route { margin: 6px 0 0; padding: 8px; border: 1px dashed #c9c2a8; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.lg-route legend { padding: 0 6px; font-size: 11px; color: #8a7a5a; }
+.lg-route label { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid #d8d2bf; font-size: 12px; cursor: pointer; }
+.lg-route label.is-on { border-color: #556b2f; background: #eef2e6; color: #2f3a22; font-weight: 700; }
+.lg-route input { accent-color: #556b2f; }
+
+.lg-progress { display: grid; gap: 10px; text-align: left; }
+.lg-bar { height: 6px; border-radius: 3px; background: #e6e2d6; overflow: hidden; }
+.lg-bar span { display: block; height: 100%; background: linear-gradient(90deg, #556b2f, #8fa35a); transition: width 0.5s ease; }
+.lg-progress ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.lg-progress li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #a0a090; }
+.lg-progress li.is-active { color: #2f3a22; font-weight: 600; }
+.lg-progress li.is-done { color: #556b2f; }
+.lg-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #d0cbb8; }
+.lg-spin { animation: lg-spin 0.9s linear infinite; }
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+.lg-next { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: #2f3a22; font-weight: 600; }
+.lg-placeholder { margin: 4px 0 0; font-size: 11px; color: #9a9480; }
+
+/* Student hand-off: the conference-room doors open */
+.lg-enter { position: fixed; inset: 0; z-index: 10; background: #0b0c07; }
+.lg-room { position: absolute; inset: 0; background-size: cover; background-position: center; animation: lg-zoom 2.4s ease-out forwards; }
+@keyframes lg-zoom { from { transform: scale(1.25); filter: brightness(0.4); } to { transform: scale(1); filter: brightness(1); } }
+.lg-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, #3b2a17, #24190d);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+}
+.lg-door--left { left: 0; border-right: 3px solid #c9a24a; }
+.lg-door--right { right: 0; border-left: 3px solid #c9a24a; }
+.lg-door::after { content: ''; position: absolute; top: 50%; width: 14px; height: 50px; margin-top: -25px; border-radius: 7px; background: linear-gradient(180deg, #ffe08a, #b8860b); }
+.lg-door--left::after { right: 18px; }
+.lg-door--right::after { left: 18px; }
+.lg-enter-text { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); text-align: center; color: #ffe6a8; font-family: Georgia, serif; font-size: 18px; letter-spacing: 0.08em; text-shadow: 0 2px 6px #000; z-index: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-room { animation: none; }
+}
+
+/* Dims into darkness just before the war room opens out of the same darkness. */
+.lg-veil { position: absolute; inset: 0; z-index: 3; background: #0b0906; opacity: 0; animation: lg-veil 0.45s ease-in 1.95s forwards; }
+@keyframes lg-veil { to { opacity: 1; } }

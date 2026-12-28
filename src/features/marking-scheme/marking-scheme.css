@@ -1753,7 +1753,7 @@
   font-weight: 400;
 }
 
-/* Poe: DBQs and essays side by side, each with short numbered steps. */
+/* Grok: DBQs and essays side by side, each with short numbered steps. */
 .msg-poe-parts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));

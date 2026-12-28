@@ -1888,6 +1888,12 @@ const foundation = require("./foundation.cjs")({
     emptySummary
 });
 
+// Trial game actions; remove with trialSquad.cjs.
+const trialSquad = require("./trialSquad.cjs")({
+    db, attemptsRef, userRef, questions, idOf, requireValue,
+    publicAttempt, emptySummary, prepareRegular: foundation.prepareRegular
+});
+
 const bankTools = require("./bank-tools.cjs")({
     db,
     root,
@@ -2052,6 +2058,16 @@ requireValue(
 
                 case "abandon":
                     return await saveAttempt(actor, data, true);
+
+                // Trial game actions (superadmin-only; delete with trialSquad.cjs).
+                case "trialStrike":
+                    return await trialSquad.strike(actor, actualActor, data);
+                case "trialHint":
+                    return await trialSquad.hint(actor, actualActor, data);
+                case "trialForgive":
+                    return await trialSquad.forgive(actor, actualActor, data);
+                case "trialTreat":
+                    return await trialSquad.treat(actor, actualActor, data);
 
                 case "submit":
                     return await foundation.submit(actor, data);

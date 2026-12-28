@@ -53,6 +53,7 @@ const db = {
             get: ref => ref.get(),
             getAll: (...refs) => Promise.all(refs.map(ref => ref.get())),
             set: (ref, value) => writes.push(() => records.set(ref.path, value)),
+            create: (ref, value) => writes.push(() => records.set(ref.path, value)),
             update: (ref, value) => writes.push(() => records.set(ref.path, {
                 ...records.get(ref.path), ...value
             })),
@@ -173,4 +174,52 @@ test("legacy cleanup is confirmed, batched and restricted to the retired topic",
     assert.equal(records.has(`${root}/questions/${old[0].id}`), false);
     assert.equal(records.has(`${root}/questions/${replacement.id}`), true);
     assert.equal(records.get(attemptPath).status, "submitted");
+});
+
+test("trialStrike is superadmin-only and only ever crosses out a wrong option", async () => {
+    const question = { id: "mc", type: "mc", choices: ["A", "B", "C", "D"], answer: 2 };
+    records.set(attemptPath, {
+        id: "exercise", email: student, uid: "student-uid", status: "active", questions: [question]
+    });
+    await assert.rejects(call("trialStrike", { id: "exercise", questionId: "mc" }),
+        { code: "permission-denied" });
+
+    const ownPath = `${root}/users/clng@ktls.edu.hk/attempts/own`;
+    records.set(ownPath, { id: "own", status: "active", questions: [question], feedback: {} });
+    for (let i = 0; i < 20; i += 1) {
+        const { strike } = await asSuperadmin("trialStrike", { id: "own", questionId: "mc" });
+        assert.ok([0, 1, 3].includes(strike));
+    }
+
+    records.set(ownPath, { id: "own", status: "active", assignmentId: "a1", questions: [question], feedback: {} });
+    await assert.rejects(asSuperadmin("trialStrike", { id: "own", questionId: "mc" }),
+        { code: "failed-precondition" });
+});
+
+test("trial skills: two-option strike, masked hint, one forgive, and hospital missions", async () => {
+    const question = { id: "mc", type: "mc", choices: ["Treaty of Nanking", "B", "C", "D"], answer: 0 };
+    const ownPath = `${root}/users/clng@ktls.edu.hk/attempts/own`;
+    records.set(ownPath, { id: "own", status: "active", questions: [question], feedback: {}, answers: {}, answerRevision: 3 });
+
+    const { strikes } = await asSuperadmin("trialStrike", { id: "own", questionId: "mc", count: 2 });
+    assert.equal(strikes.length, 2);
+    assert.ok(!strikes.includes(0));
+
+    assert.equal((await asSuperadmin("trialHint", { id: "own", questionId: "mc" })).hint, "T_____ o_ N______");
+    await assert.rejects(call("trialHint", { id: "own", questionId: "mc" }), { code: "permission-denied" });
+
+    records.set(ownPath, { ...records.get(ownPath), feedback: { mc: false }, answers: { mc: 2 } });
+    const forgiven = await asSuperadmin("trialForgive", { id: "own", questionId: "mc" });
+    assert.deepEqual(forgiven.feedback, {});
+    assert.equal(forgiven.answerRevision, 4);
+    records.set(ownPath, { ...records.get(ownPath), feedback: { mc: false } });
+    await assert.rejects(asSuperadmin("trialForgive", { id: "own", questionId: "mc" }), { code: "failed-precondition" });
+
+    records.set(`${root}/questions/q1`, { type: "mc", topic: "china", active: true, choices: ["A", "B", "C", "D"], answer: 1 });
+    records.set(`${root}/users/clng@ktls.edu.hk`, { activeAttemptId: "own" });
+    const treated = await asSuperadmin("trialTreat", { questionIds: ["q1", "missing"] });
+    assert.equal(treated.questions.length, 1);
+    assert.deepEqual(treated.topics, ["china"]);
+    assert.equal(records.get(ownPath).status, "abandoned");
+    await assert.rejects(call("trialTreat", { questionIds: ["q1"] }), { code: "permission-denied" });
 });

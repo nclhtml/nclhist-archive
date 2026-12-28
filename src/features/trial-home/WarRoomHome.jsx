@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, DoorOpen, Gift, Target, Trophy } from 'lucide-react';
 import Medal from './Medal.jsx';
 import { ProgressRing } from './HallOfHonour.jsx';
@@ -8,6 +9,7 @@ import { FEATURES } from './i18n.js';
 import { ASSET } from './useCampaign.js';
 import { HOTSPOT_ORDER, ROOM_OBJECTS, SCENES, fitScene } from './warRoomScene.js';
 import { describeOrder, formatCountdown } from './weeklyOrders.js';
+import { SQUAD_ENABLED } from './squad/config.js';
 
 const DUST = Array.from({ length: 18 }, (_, i) => ({
   left: (i * 37) % 100,
@@ -18,7 +20,9 @@ const DUST = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 function useElementSize(ref) {
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  // Start from the window size so the first frame already shows the room
+  // (an empty first frame made the room flash when returning to it).
+  const [size, setSize] = useState(initialViewport);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
@@ -32,6 +36,15 @@ function useElementSize(ref) {
   return size;
 }
 
+function initialViewport() {
+  if (typeof window === 'undefined') return { width: 0, height: 0 };
+  const width = window.innerWidth;
+  // The trial tab bar takes the bottom 58px (see .th-tabbar in war-room.css).
+  const height = window.innerHeight - (SQUAD_ENABLED ? 58 : 0);
+  // Matches the portrait offset of .wr-viewport in war-room.css.
+  return { width, height: height > width ? height - 62 : height };
+}
+
 function canHover() {
   return typeof window !== 'undefined' &&
     window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
@@ -39,6 +52,7 @@ function canHover() {
 
 function OrdersTracker({ campaign, collapsed, onToggle }) {
   const { tr, language, orders, week, ordersDone, crateReady, weekInfo, simulatedNow, openPanel } = campaign;
+  const total = campaign.questBoard.total;
   const assigned = campaign.assigned || [];
   const urgent = assigned.filter(order => order.urgent).length;
 
@@ -51,13 +65,13 @@ function OrdersTracker({ campaign, collapsed, onToggle }) {
         aria-expanded={!collapsed}
         aria-label={collapsed ? tr('showTracker') : tr('hideTracker')}
       >
-        <ProgressRing ratio={ordersDone / orders.length} size={40} label={`${ordersDone}/${orders.length}`} />
+        <ProgressRing ratio={total ? ordersDone / total : 1} size={40} label={`${ordersDone}/${total}`} />
         <span className="wr-tracker-title">
           <strong>{tr('weeklyOrders')}</strong>
           <em>{tr('resetsIn', { time: formatCountdown(weekInfo.end - simulatedNow, language) })}</em>
         </span>
         {urgent > 0 && <span className="wr-urgent-badge">{urgent}</span>}
-        {(crateReady || ordersDone < orders.length) && !urgent && <span className="wr-dot" aria-hidden="true" />}
+        {(crateReady || orders.length > 0) && !urgent && <span className="wr-dot" aria-hidden="true" />}
         {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
       </button>
 
@@ -95,6 +109,9 @@ function OrdersTracker({ campaign, collapsed, onToggle }) {
                 );
               })}
             </ul>
+            <p className="wr-quest-note">
+              {campaign.questBoard.exhausted ? tr('questsExhausted') : tr('questRefills', { n: campaign.questBoard.refillsLeft })}
+            </p>
             <button type="button" className={`th-btn th-btn--small ${crateReady ? 'th-btn--gold' : ''}`} onClick={() => openPanel('orders')}>
               {crateReady ? <><Gift size={14} /> {tr('claimCrate')}</> : tr('openOrders')}
             </button>
@@ -108,10 +125,13 @@ function OrdersTracker({ campaign, collapsed, onToggle }) {
 export default function WarRoomHome({ campaign, topControls }) {
   const {
     tr, pick, language, profile, orders, ordersDone, crateReady, earnedCount, totalMedals,
-    nextGoal, latestMedals, goToFeature, setPanel, sfx, rank, xpToRank
+    goToFeature, setPanel, sfx
   } = campaign;
 
   const rootRef = useRef(null);
+  const location = useLocation();
+  // Arriving from the sign-in doors: open out of the same darkness instead of cutting in.
+  const [intro] = useState(() => Boolean(location.state?.intro));
   const lastPointer = useRef(null);
   const viewportRef = useRef(null);
   const viewport = useElementSize(viewportRef);
@@ -122,7 +142,9 @@ export default function WarRoomHome({ campaign, topControls }) {
   // (the scene is wider than a narrow phone, so its edges are cropped).
   const visibleFrom = stage.width > viewport.width ? ((stage.width - viewport.width) / 2 / stage.width) * 100 : 0;
   const markerMargin = stage.width ? (30 / stage.width) * 100 : 0;
-  const clampX = x => Math.min(100 - visibleFrom - markerMargin, Math.max(visibleFrom + markerMargin, x));
+  // On phones the round buttons run down the left edge, so keep markers clear of them.
+  const leftMargin = stage.width ? ((tall ? 70 : 30) / stage.width) * 100 : 0;
+  const clampX = x => Math.min(100 - visibleFrom - markerMargin, Math.max(visibleFrom + leftMargin, x));
 
   const [hoverable] = useState(canHover);
   const [active, setActive] = useState(null);
@@ -143,13 +165,16 @@ export default function WarRoomHome({ campaign, topControls }) {
   const spot = scene.hotspots[active || entering] || null;
 
   const badgeFor = id => {
-    if (id === 'knowledge') return { text: `${ordersDone}/${orders.length}` };
+    if (id === 'knowledge') return { text: `${ordersDone}/${campaign.questBoard.total}` };
     if (id === 'orders') {
       const urgent = (campaign.assigned || []).filter(order => order.urgent).length;
       if (urgent) return { text: tr('urgentCount', { n: urgent }), hot: true };
-      return crateReady ? { text: '🎁', hot: true } : ordersDone < orders.length ? { text: '!', hot: true } : null;
+      return crateReady ? { text: '🎁', hot: true } : orders.length > 0 ? { text: '!', hot: true } : null;
     }
-    if (id === 'honour') return { text: `${earnedCount}/${totalMedals}` };
+    if (id === 'honour') {
+      const waiting = campaign.unclaimed?.length || 0;
+      return waiting ? { text: `🎁 ${waiting}`, hot: true } : { text: `${earnedCount}/${totalMedals}` };
+    }
     return profile.stats.visited[id] ? null : { text: tr('newBadge'), hot: true };
   };
 
@@ -199,7 +224,7 @@ export default function WarRoomHome({ campaign, topControls }) {
   return (
     <div
       ref={rootRef}
-      className={`th-root wr-root ${tall ? 'is-tall' : 'is-wide'} ${entering ? 'is-entering' : ''}`}
+      className={`th-root wr-root ${tall ? 'is-tall' : 'is-wide'} ${entering ? 'is-entering' : ''} ${intro ? 'is-intro' : ''}`}
       onPointerMove={onPointerMove}
     >
       <div className="wr-blur" style={{ backgroundImage: `url(${ASSET}${scene.src})` }} aria-hidden="true" />
@@ -221,7 +246,7 @@ export default function WarRoomHome({ campaign, topControls }) {
               '--zoom': entering ? 2.4 : 1
             }}
           >
-            <img className="wr-art" src={`${ASSET}${scene.src}`} alt="" draggable="false" />
+            <img className="wr-art" src={`${ASSET}${scene.src}`} alt="" draggable="false" decoding="sync" fetchPriority="high" />
 
             {scene.lamps.map(lamp => (
               <span
@@ -310,11 +335,11 @@ export default function WarRoomHome({ campaign, topControls }) {
       </div>
 
       <div className="wr-fade" aria-hidden="true" />
+      {intro && <div className="wr-intro-veil" aria-hidden="true" />}
 
       <div className="wr-hud-top">
-        <PlayerHud campaign={campaign} compact showLanguage className="wr-player" />
-        <div className="wr-topcenter">
-          <div className="th-trial-ribbon">{tr('trialRibbon')}</div>
+        <div className="wr-player-col">
+          <PlayerHud campaign={campaign} compact showLanguage className="wr-player" />
           {topControls}
         </div>
         <OrdersTracker
@@ -328,16 +353,7 @@ export default function WarRoomHome({ campaign, topControls }) {
       </div>
 
       <div className="wr-hud-bottom">
-        <div className="wr-goal">
-          {nextGoal ? (
-            <button type="button" className="th-goal th-goal--medal" onClick={() => campaign.openPanel('honour')}>
-              <Medal achievement={nextGoal.achievement} earned={false} size={22} />
-              <span>{tr('closestMedal', { name: pick(nextGoal.achievement.name), pct: Math.floor(nextGoal.ratio * 100) })}</span>
-            </button>
-          ) : rank.next && (
-            <span className="th-goal"><Target size={16} /> {tr('toNextRank', { xp: xpToRank.toLocaleString(), rank: pick(rank.next) })}</span>
-          )}
-        </div>
+        <span className="wr-goal" aria-hidden="true" />
 
         <AnimatePresence mode="wait">
           {info ? (
@@ -371,10 +387,7 @@ export default function WarRoomHome({ campaign, topControls }) {
           )}
         </AnimatePresence>
 
-        <button type="button" className="wr-honour" onClick={() => campaign.openPanel('honour')} aria-label={tr('hallOfHonour')}>
-          {latestMedals[0] ? <Medal achievement={latestMedals[0]} size={26} /> : <Trophy size={20} />}
-          <span>{earnedCount}/{totalMedals}</span>
-        </button>
+        <span className="wr-honour-slot" aria-hidden="true" />
       </div>
 
       <CampaignOverlays campaign={campaign} />

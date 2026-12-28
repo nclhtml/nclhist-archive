@@ -1,0 +1,10 @@
+.lb-wrap { display: grid; place-items: center; width: 100%; min-height: 160px; padding: 20px; }
+.lb-wrap.is-full { position: fixed; inset: 0; z-index: 400; min-height: 0; background: radial-gradient(ellipse at 50% 40%, #2a1d12, #0d0905 75%); }
+.lb-box { width: min(320px, 80vw); display: grid; gap: 8px; text-align: center; font-family: Georgia, 'Noto Serif TC', serif; }
+.lb-label { margin: 0; color: #f3e6c8; font-size: 14px; letter-spacing: 0.06em; }
+.lb-track { position: relative; height: 10px; border-radius: 999px; overflow: hidden; border: 1px solid #b8913a; background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7); }
+.lb-track span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #8a6a20, #ffd76a); box-shadow: 0 0 10px rgba(255, 215, 106, 0.6); transition: width 0.2s ease-out; }
+.lb-track span::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0 6px, transparent 6px 12px); animation: lb-move 0.8s linear infinite; }
+.lb-pct { margin: 0; color: #bfa877; font: 700 11px system-ui, sans-serif; letter-spacing: 0.1em; }
+@keyframes lb-move { from { background-position: 0 0; } to { background-position: 17px 0; } }
+@media (prefers-reduced-motion: reduce) { .lb-track span::after { animation: none; } }

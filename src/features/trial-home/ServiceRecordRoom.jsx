@@ -13,6 +13,7 @@ import useCampaign from './useCampaign.js';
 import './trial-home.css';
 import './briefing.css';
 import './rooms.css';
+import LoadingBar from './LoadingBar.jsx';
 
 const CATEGORIES = ['Assignments', 'Quizzes', 'Uniform Test', 'Exam'];
 
@@ -296,6 +297,7 @@ function Recommendations({ data, onClose }) {
 function ServiceRecordView({ data, tab }) {
   const { t } = data;
 
+  if (data.status === 'loading') return <LoadingBar label={t('Loading...')} />;
   if (data.status !== 'ready') {
     const message = {
       loading: t('Loading...'),

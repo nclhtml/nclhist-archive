@@ -1,0 +1,13 @@
+.pg-panel { display: flex; flex-direction: column; gap: 10px; color: #f3e6c8; }
+.pg-head { display: flex; align-items: center; gap: 10px; }
+.pg-head h2 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 17px; }
+.pg-note { margin: 0; font-size: 12px; line-height: 1.45; color: #d8c69c; }
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.pg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(217, 180, 74, 0.35); background: rgba(0, 0, 0, 0.3); font-size: 13px; font-weight: 700; }
+.pg-row span { display: inline-flex; align-items: center; gap: 5px; }
+.pg-row select { max-width: 55%; padding: 4px 6px; border-radius: 6px; border: 1px solid #b8913a; background: #2a1d12; color: #ffe6a8; font: inherit; font-size: 12px; }
+.pg-actions { display: flex; align-items: center; gap: 10px; }
+.pg-status.is-saved { color: #9be29b; }
+.pg-status.is-error { color: #ff9a9a; }
+.pg-preview { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed rgba(217, 180, 74, 0.35); }
+.pg-panel .pg-row, .pg-panel .pg-row span { color: #f3e6c8; }

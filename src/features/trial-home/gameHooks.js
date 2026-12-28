@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { fitGrid, pageSlice } from './layoutFit.js';
 
 // Game rooms own the whole viewport: the document never scrolls underneath.
 export function useGameScreen() {
-  useEffect(() => {
+  // Layout effect: moving between rooms swaps the lock in one commit, with no unlocked frame.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.add('game-lock');
     return () => root.classList.remove('game-lock');

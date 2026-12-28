@@ -1649,12 +1649,12 @@ function getEditorDocument() {
 
             {step !== "download" && (
                 <details className="msg-descriptor-details msg-save-tools msg-poe-tools">
-                    <summary>Import or draft with Poe</summary>
+                    <summary>Import or draft with Grok</summary>
                     <div className="msg-poe-parts">
                         {!essayOnly && !practiceEssay && (
                             <section className="msg-poe-part" aria-labelledby="msg-poe-dbq">
                                 <h3 id="msg-poe-dbq">Data-based questions</h3>
-                                <p className="msg-note">Upload the DBQ pages of a paper. Poe turns them into sources, questions and any marking scheme.</p>
+                                <p className="msg-note">Upload the DBQ pages of a paper. Grok turns them into sources, questions and any marking scheme.</p>
                                 <GeneratorDocumentTools
                                 key={`${editorRevision}:${examMode ? examSetup : generatorMode}`}
                                 onImportDbqs={loadEditorDocument}

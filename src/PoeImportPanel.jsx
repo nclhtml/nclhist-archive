@@ -312,7 +312,7 @@ export default function PoeImportPanel({
          */
         downloadRecoveryFile(
             resultText,
-            'poe-ai-response.txt'
+            'grok-ai-response.txt'
         );
     }
 
@@ -327,7 +327,7 @@ export default function PoeImportPanel({
                     : 'Legacy response: no explicit backend validation status was supplied.';
 
         const report = [
-            'POE IMPORT DIAGNOSTIC REPORT',
+            'GROK IMPORT DIAGNOSTIC REPORT',
             '',
             `Received at: ${resultInfo?.receivedAt || 'Unknown'}`,
             `Model: ${resultInfo?.model || 'Unknown'}`,
@@ -356,7 +356,7 @@ export default function PoeImportPanel({
 
         downloadRecoveryFile(
             report,
-            'poe-import-diagnostic.txt'
+            'grok-import-diagnostic.txt'
         );
     }
 
@@ -374,7 +374,7 @@ export default function PoeImportPanel({
         ) {
             setMessage(
                 'Sign in with your real verified administrator account. ' +
-                'Poe is unavailable while impersonating another user.'
+                'Grok is unavailable while impersonating another user.'
             );
             return;
         }
@@ -395,10 +395,10 @@ export default function PoeImportPanel({
         }
 
         const approved = window.confirm(
-            `Send these ${files.length} PDF file(s) to Poe?\n\n` +
+            `Send these ${files.length} PDF file(s) to Grok?\n\n` +
             files.map(entry => `${entry.label}: ${entry.file.name}`).join('\n') +
-            '\n\nThe full PDFs will leave this website and be sent to Poe.' +
-            '\nThis can consume Poe points. There are no automatic retries.' +
+            '\n\nThe full PDFs will leave this website and be sent to Grok.' +
+            '\nThis can consume Grok API credits. There are no automatic retries.' +
 (
                 mode === 'generator'
                     ? '\nThe result is a draft only. Your editor and save slots will not be changed automatically.'
@@ -513,7 +513,7 @@ if (
             }
 
             if (auth.currentUser?.uid !== actualUser.uid) {
-                throw new Error('The signed-in account changed. Nothing sent to Poe.');
+                throw new Error('The signed-in account changed. Nothing sent to Grok.');
             }
 
 const prompt = mode === 'generator'
@@ -529,7 +529,7 @@ const prompt = mode === 'generator'
             updateMessage(
                 `All ${manifest.length} PDFs uploaded temporarily.\n` +
                 `Total: ${totalPages} original PDF pages.\n` +
-                'Waiting for the backend and Poe. Keep this page open.\n' +
+                'Waiting for the backend and Grok. Keep this page open.\n' +
                 'Long documents can take many minutes. Do not start another request.'
             );
 
@@ -609,7 +609,7 @@ const prompt = mode === 'generator'
              */
             if (result?.valid === false) {
                 updateMessage(
-                    'Poe returned a response, but validation rejected it.\n\n' +
+                    'Grok returned a response, but validation rejected it.\n\n' +
                     (
                         result.validationError ||
                         'The returned response does not meet the import requirements.'
@@ -621,7 +621,7 @@ const prompt = mode === 'generator'
                               '“Download diagnostic report” below.'
                             : 'The backend supplied no response text to download.'
                     ) +
-                    '\n\nPoe points may have been used. No automatic retry was performed.'
+                    '\n\nGrok API credits may have been used. No automatic retry was performed.'
                 );
 
                 return;
@@ -643,7 +643,7 @@ const prompt = mode === 'generator'
             });
 
             updateMessage(
-                `Draft received from ${result.model || 'Poe'}.\n` +
+                `Draft received from ${result.model || 'Grok'}.\n` +
                 `The backend sent all ${manifest.length} listed PDFs.\n` +
                 'The model reported complete inspection, but that claim does not ' +
                 'prove the extraction is correct. Check the PDFs yourself.\n\n' +
@@ -670,7 +670,7 @@ const prompt = mode === 'generator'
             updateMessage(
                 'Generation stopped. The question/sample form was not changed.\n\n' +
                 (error.message || 'Unknown error.') +
-                '\n\nIf processing had already started, Poe points may have been used. ' +
+                '\n\nIf processing had already started, Grok API credits may have been used. ' +
                 'No automatic retry was performed.'
             );
         } finally {
@@ -688,7 +688,7 @@ const prompt = mode === 'generator'
                                 'storage/object-not-found'
                             ) {
                                 console.warn(
-                                    'A temporary Poe upload could not be removed.',
+                                    'A temporary Grok upload could not be removed.',
                                     cleanupError.code || 'cleanup-error'
                                 );
                             }
@@ -710,21 +710,21 @@ const prompt = mode === 'generator'
     return (
         <div className={compact ? 'space-y-2 mt-1' : 'bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-3'}>
             {!compact && <h3 className="font-bold text-blue-900 text-sm">
-                Generate with Poe — through your backend
+                Generate with Grok — through your backend
             </h3>}
 
             {!allowed && (
                 <p className="text-xs text-amber-900">
                     {compact
-                        ? 'Sign in with your own verified administrator account, not as another user, to use Poe.'
-                        : 'Paid Poe generation requires a real verified administrator account and is unavailable during impersonation. The existing manual importer remains available.'}
+                        ? 'Sign in with your own verified administrator account, not as another user, to use Grok.'
+                        : 'Paid Grok generation requires a real verified administrator account and is unavailable during impersonation. The existing manual importer remains available.'}
                 </p>
             )}
 
             {mode === 'batch' && (
                 <div className="space-y-3 bg-white rounded-lg p-3">
                     <p className="text-xs text-slate-700">
-                        Optional additional PDFs. These are also sent to Poe.
+                        Optional additional PDFs. These are also sent to Grok.
                         Separate essay files supply question text; separate performance
                         files supply commentary. They do not become answer-page sources.
                     </p>
@@ -816,8 +816,8 @@ const prompt = mode === 'generator'
                 />
                 <span>
                     {compact
-                        ? 'I may send these pages, including any student details, to Poe. This uses Poe points.'
-                        : 'I am authorized to send these complete PDFs, including any student information they contain, to Poe. I understand that generation can consume points and that the output must be reviewed.'}
+                        ? 'I may send these pages, including any student details, to Grok. This uses Grok API credits.'
+                        : 'I am authorized to send these complete PDFs, including any student information they contain, to Grok. I understand that generation can consume Grok API credits and that the output must be reviewed.'}
                 </span>
             </label>
 
@@ -829,7 +829,7 @@ const prompt = mode === 'generator'
                 }
                 className="px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold disabled:opacity-40"
             >
-                {busy ? 'Processing…' : compact ? 'Send to Poe' : 'Generate JSON with Poe'}
+                {busy ? 'Processing…' : compact ? 'Send to Grok' : 'Generate JSON with Grok'}
             </button>
 
             {message && (
@@ -844,7 +844,7 @@ const prompt = mode === 'generator'
             {resultText && compact && (
                 <details className="text-xs">
                     <summary className="cursor-pointer font-bold text-slate-700">
-                        Poe&apos;s reply{resultInfo?.valid === false ? ' (could not be used)' : ''}
+                        Grok&apos;s reply{resultInfo?.valid === false ? ' (could not be used)' : ''}
                     </summary>
                     {resultInfo?.valid === false && (
                         <p className="text-amber-900 whitespace-pre-wrap mt-2">{resultInfo.validationError}</p>
@@ -857,7 +857,7 @@ const prompt = mode === 'generator'
                         <button type="button" onClick={downloadDiagnosticReport}
                             className="px-3 py-2 border border-blue-300 rounded font-bold text-blue-900">Download report for help</button>
                     </div>
-                    <textarea ref={rawResultRef} readOnly rows={6} value={resultText} aria-label="Poe's reply"
+                    <textarea ref={rawResultRef} readOnly rows={6} value={resultText} aria-label="Grok's reply"
                         onFocus={event => event.target.select()} className="w-full p-2 border rounded font-mono text-xs mt-2" />
                 </details>
             )}
@@ -878,7 +878,7 @@ const prompt = mode === 'generator'
                     )}
 
                     <p className="text-slate-700">
-                        These downloads contain Poe&apos;s returned text—not
+                        These downloads contain Grok&apos;s returned text—not
                         your uploaded PDF and not a Word document.
                         They remain available even when validation fails.
                     </p>

@@ -390,11 +390,11 @@ function reviewReply(rawText, context, part, notesPages, finishReason = "") {
   const reject = validationError => ({ valid: false, rawText, validationError });
 
   if (!rawText.trim()) {
-    return reject("Poe returned no response text.");
+    return reject("Grok returned no response text.");
   }
 
   if (finishReason && finishReason !== "stop") {
-    return reject("Poe did not finish the draft. Its returned text is available below.");
+    return reject("Grok did not finish the draft. Its returned text is available below.");
   }
 
   const source = rawText.trim();
@@ -454,7 +454,7 @@ function reviewRubric(value, label, warnings) {
   const missing = MARKS.map(([band]) => band).filter(band => !rows.has(band));
 
   if (missing.length) {
-    const explanation = warnings.length ? ` Poe reported: ${warnings.slice(0, 2).join(" ")}` : "";
+    const explanation = warnings.length ? ` Grok reported: ${warnings.slice(0, 2).join(" ")}` : "";
     return `Missing ${label} criteria for: ${missing.join(", ")}.${explanation}`;
   }
 
@@ -505,7 +505,7 @@ async function generateReview(input, lang, bucket, poe, part) {
     typeof input.jobId !== "string" ||
     !/^[a-f0-9-]{36}$/.test(input.jobId)
   ) {
-    fail("invalid-argument", "Confirm that the selected references may be sent to Poe.");
+    fail("invalid-argument", "Confirm that the selected references may be sent to Grok.");
   }
 
   let files;
@@ -547,12 +547,9 @@ async function generateReview(input, lang, bucket, poe, part) {
   try {
     await poe.reserveAttempt(bucket, input.jobId);
 
-    const response = await poe.fetch("https://api.poe.com/v1/chat/completions", {
+    // poe.fetch is the Grok adapter; it accepts a chat-completions body.
+    const response = await poe.fetch("https://api.x.ai/v1/responses", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${poe.apiKey}`,
-        "Content-Type": "application/json"
-      },
       body: JSON.stringify({
         model: poe.model,
         messages: [{
@@ -577,7 +574,7 @@ async function generateReview(input, lang, bucket, poe, part) {
 
       fail(
         "failed-precondition",
-        `Poe rejected the ${label} request (HTTP ${response.status}).${reference} No AI draft was returned and no automatic retry was made.`
+        `Grok rejected the ${label} request (HTTP ${response.status}).${reference} No AI draft was returned and no automatic retry was made.`
       );
     }
 
@@ -586,7 +583,7 @@ async function generateReview(input, lang, bucket, poe, part) {
       data = await response.json();
     } catch (error) {
       if (error.name === "AbortError") throw error;
-      fail("failed-precondition", "Poe did not return a readable API response. No automatic retry was made.");
+      fail("failed-precondition", "Grok did not return a readable API response. No automatic retry was made.");
     }
 
     const reply = data?.choices?.[0];
@@ -600,7 +597,7 @@ async function generateReview(input, lang, bucket, poe, part) {
     return reviewReply(rawText, context, part, notesPages, finishReason);
   } catch (error) {
     if (error.name === "AbortError") {
-      fail("deadline-exceeded", "Poe took too long and may have used points. No automatic retry was made.");
+      fail("deadline-exceeded", "Grok took too long and may have used Grok API credits. No automatic retry was made.");
     }
     throw error;
   } finally {

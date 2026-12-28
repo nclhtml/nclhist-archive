@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../LanguageContext.jsx';
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, evaluateAchievement } from './achievements.js';
-import { FEATURES, translate } from './i18n.js';
+import { CAMPAIGN_TOPICS, FEATURES, translate } from './i18n.js';
 import {
   advanceWeek,
   createInitialProfile,
@@ -18,7 +18,13 @@ import {
   xpForLevel
 } from './mockProfile.js';
 import { loadSoundEnabled, playSound, saveSoundEnabled } from './sfx.js';
-import { WEEK_MS, describeOrder, generateWeeklyOrders, hkWeek } from './weeklyOrders.js';
+import usePlayerIdentity from './usePlayerIdentity.js';
+import { checkIn, checkInState, claimMedals, unclaimedMedals } from './rewards.js';
+import { SQUAD_ENABLED } from './squad/config.js';
+import { grantLetters } from './squad/useSquad.js';
+import { WEEK_MS, describeOrder, generateWeeklyOrders, hkWeek, questBoard } from './weeklyOrders.js';
+import { PROGRESSION_ENABLED, openTopics } from './progression/progressionModel.js';
+import useProgression from './progression/useProgression.js';
 
 export const ASSET = `${import.meta.env.BASE_URL}assets/trial-home/`;
 
@@ -46,6 +52,7 @@ export default function useCampaign() {
   const pick = useCallback(value => (language === 'zh' ? value.zh : value.en), [language]);
 
   const [profile, setProfile] = useState(() => loadProfile());
+  const player = usePlayerIdentity(profile);
   const [sound, setSound] = useState(loadSoundEnabled);
   const [panel, setPanel] = useState(null);
   const [toasts, setToasts] = useState([]);
@@ -56,10 +63,24 @@ export default function useCampaign() {
 
   const now = useNow(30000);
   const simulatedNow = now + profile.weekOffset * WEEK_MS;
+  // Trial-only day shift so the daily check-in calendar can be tested.
+  const checkNow = now + (profile.dayOffset || 0) * 86400000;
+  const daily = checkInState(profile, checkNow);
+  const unclaimed = useMemo(() => unclaimedMedals(profile), [profile]);
   const weekInfo = useMemo(() => hkWeek(simulatedNow), [simulatedNow]);
-  const orders = useMemo(() => generateWeeklyOrders(weekInfo.key), [weekInfo.key]);
+  const progression = useProgression();
+  // Quests only use topics the student has unlocked ("*" = everything open).
+  const openKey = PROGRESSION_ENABLED && Number.isFinite(progression.maxTier)
+    ? openTopics(progression.topicTier, progression.maxTier, CAMPAIGN_TOPICS.map(topic => topic.id)).join(',')
+    : '*';
+  const questPool = useMemo(
+    () => generateWeeklyOrders(weekInfo.key, openKey === '*' ? null : openKey.split(',').filter(Boolean)),
+    [weekInfo.key, openKey]
+  );
   const week = weekState(profile, weekInfo.key);
-  const ordersDone = orders.filter(order => (week.progress[order.id] || 0) >= order.target).length;
+  const board = questBoard(questPool, week.progress);
+  const orders = board.active;
+  const ordersDone = board.done;
   const crateReady = week.completed && !week.crate;
 
   const level = levelInfo(profile.xp);
@@ -170,9 +191,60 @@ export default function useCampaign() {
     playSound('tap', next);
   };
 
+  const floatText = text => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setFloaters(current => [...current, { id, text }]);
+    window.setTimeout(() => setFloaters(current => current.filter(item => item.id !== id)), 1400);
+  };
+
   const actions = {
+    // Trial squad: recruitment letters found as random rewards.
+    grantLetters: (n, why) => {
+      if (!SQUAD_ENABLED || n <= 0) return;
+      grantLetters(n);
+      pushToast({ kind: 'order', title: language === 'zh' ? `尋獲 ${n} 封招募信` : `Found ${n} recruitment letter${n > 1 ? 's' : ''}`, body: why });
+    },
+    spendIntel: amount => {
+      if (profile.intel < amount) return false;
+      commit({ ...profile, intel: profile.intel - amount });
+      return true;
+    },
+    grantIntel: amount => {
+      if (amount <= 0) return;
+      // Read the saved profile so rewards granted in the same tick are not lost.
+      const base = loadProfile();
+      commit({ ...base, intel: base.intel + amount, stats: { ...base.stats, intelEarned: base.stats.intelEarned + amount } });
+      floatText(`+${amount} Intel`);
+    },
+    checkIn: () => {
+      const result = checkIn(profile, checkNow);
+      if (!result) return null;
+      commit(result.profile);
+      sfx('crate');
+      floatText(`+${result.reward.intel} Intel`);
+      handleEvents([{ type: 'xp', amount: result.reward.xp }, ...result.events]);
+      if (SQUAD_ENABLED && result.reward.kind !== 'day') {
+        const n = result.reward.kind === 'commemorative' ? 5 : 2;
+        window.setTimeout(() => actions.grantLetters(n, language === 'zh' ? '報到里程碑' : 'Check-in milestone'), 900);
+      }
+      return result.reward;
+    },
+    claimMedals: ids => {
+      const result = claimMedals(profile, ids);
+      if (!result) return null;
+      commit(result.profile);
+      sfx('order');
+      floatText(`+${result.intel} Intel`);
+      return result;
+    },
+    nextDay: () => commit({ ...profile, dayOffset: (profile.dayOffset || 0) + 1 }),
+    fillEarlierDays: () => {
+      const earlier = Array.from({ length: daily.day - 1 }, (_, index) => index + 1);
+      const days = [...new Set([...earlier, ...daily.days])].sort((a, b) => a - b);
+      commit({ ...profile, checkins: { ...(profile.checkins || {}), [daily.monthKey]: days } });
+    },
     simulate: drill => {
-      const result = simulateDrill(profile, orders, weekInfo.key, drill);
+      const result = simulateDrill(profile, questPool, weekInfo.key, drill);
       commit(result.profile);
       handleEvents(result.events);
       return result.events;
@@ -184,6 +256,10 @@ export default function useCampaign() {
       setLastReward(result.reward);
       sfx('crate');
       handleEvents([{ type: 'xp', amount: result.reward.xp }, ...result.events]);
+      if (SQUAD_ENABLED) {
+        const n = { common: 1, rare: 2, epic: 3, legendary: 5 }[result.reward.rarity] || 1;
+        window.setTimeout(() => actions.grantLetters(n, language === 'zh' ? '補給箱' : 'Supply crate'), 900);
+      }
     },
     nextWeek: () => {
       setLastReward(null);
@@ -201,7 +277,7 @@ export default function useCampaign() {
     tr,
     pick,
     profile,
-    sound,
+    player,
     toggleSound,
     sfx,
     panel,
@@ -214,8 +290,11 @@ export default function useCampaign() {
     lastReward,
     now,
     simulatedNow,
+    daily,
+    unclaimed,
     weekInfo,
     orders,
+    questBoard: board,
     week,
     ordersDone,
     crateReady,

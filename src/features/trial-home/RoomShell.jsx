@@ -5,6 +5,7 @@ import { RotateNotice, RoomTabs } from './gameControls.jsx';
 import { CampaignOverlays, PlayerHud } from './CampaignUI.jsx';
 import { useGameScreen } from './gameHooks.js';
 import { ASSET } from './useCampaign.js';
+import './responsive.css';
 
 // Full-screen room: solid top bar, optional tabs, a body that never scrolls.
 export default function RoomShell({

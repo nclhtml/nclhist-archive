@@ -28,7 +28,7 @@ const CustomPDFViewer = ({ fileUrl }) => {
   );
 };
 
-export default function List() {
+export default function List({ renderGame = null } = {}) {
   const { user, authLoading } = useAuth();
   const { t, language } = useLanguage();
   const isZh = language === 'zh' || language === 'zh-HK' || language === 'zh-TW';
@@ -565,6 +565,36 @@ export default function List() {
 
     return results;
   };
+
+  // The game room reuses the export pipeline and only replaces the layout.
+  if (renderGame) {
+    if (authLoading || isLoading) return renderGame({ status: 'loading' });
+    if (!user?.isAuthorized) return renderGame({ status: 'signedOut' });
+    if (loadError) return renderGame({ status: 'error', error: loadError, retry: () => setReload(value => value + 1) });
+
+    const progressLabel = exportProgress
+      ? Object.entries(exportProgress.params || {}).reduce(
+        (label, [key, value]) => label.replace(`{${key}}`, value),
+        t(exportProgress.label)
+      )
+      : '';
+
+    return renderGame({
+      status: 'ready',
+      years: DSE_YEARS,
+      hasAccess: archives.some(archive => archive.origin === 'DSE Pastpaper'),
+      isZh,
+      availability: (year, paperType) => getDsePaperData(year, paperType),
+      busy: isCombining,
+      progress: exportProgress ? { ...exportProgress, text: progressLabel } : null,
+      run: (year, paperType, action) => handleCombineAndDownload(year, paperType, action),
+      preview: previewPdfUrl ? <CustomPDFViewer fileUrl={previewPdfUrl} /> : null,
+      closePreview: () => {
+        if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl);
+        setPreviewPdfUrl(null);
+      }
+    });
+  }
 
   if (authLoading || isLoading) {
     return (

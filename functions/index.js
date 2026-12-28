@@ -4,6 +4,8 @@ admin.initializeApp();
 
 const { PDFDocument, rgb, degrees, StandardFonts } = require("pdf-lib");
 const fetch = require("node-fetch");
+const { hongKongNow } = require("./archive-tier-rules.cjs");
+const { scheduledUnlock, extraPracticeExams, buildTierUnlockEmail } = require("./tier-unlock-email.cjs");
 
 const db = admin.firestore();
 
@@ -45,131 +47,63 @@ exports.checkTierUnlocksAndEmail = functions.pubsub.schedule("every 5 minutes").
         }
         // --- END NEW ---
 
-        // 1. Get current time in Hong Kong timezone (YYYY-MM-DDTHH:mm)
-        const hkTime = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Hong_Kong' }));
-        const nowStr = new Date(hkTime.getTime() - (hkTime.getTimezoneOffset() * 60000)).toISOString().substring(0, 16);
-
-        // 2. Fetch the system settings
+        const nowStr = hongKongNow();
         const configRef = db.collection("system_settings").doc("config");
         const configSnap = await configRef.get();
 
         if (!configSnap.exists) return null;
-        const configData = configSnap.data();
-        const tierAccess = configData.tierAccess || {};
+        const unlocks = Object.entries(configSnap.data().tierAccess || {})
+            .map(([role, rules]) => ({ role, ...scheduledUnlock(role, rules, nowStr) }))
+            .filter(unlock => unlock.tierIds.length > 0);
 
-        let updatesToSave = {}; // To track which tiers we mark as 'emailSent: true'
-        let emailsSentSummary = {}; // To track how many emails sent per role
+        let archives = [];
+        let assessments = [];
+        if (unlocks.some(({ previousTier, currentTier }) => currentTier > previousTier)) {
+            const [archiveSnapshot, assessmentSnapshot] = await Promise.all([
+                db.collection("archives").where("origin", "==", "Internal School Exam").get(),
+                db.collection("assessments").get()
+            ]);
+            archives = archiveSnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+            assessments = assessmentSnapshot.docs.map(doc => doc.data());
+        }
 
-        // 3. Loop through roles and tiers
-        for (const role in tierAccess) {
-            for (const tierId in tierAccess[role]) {
-                const rule = tierAccess[role][tierId];
-
-                // Check if date is set, date has passed, and email hasn't been sent yet
-                if (rule.date && rule.date <= nowStr && !rule.emailSent && !rule.immediate) {
-
-                    // --- NEW: Fetch ALL assessments to find linked documents ---
-                    const assessmentsSnap = await db.collection("assessments").get();
-                    const linkedDocIds = new Set();
-                    assessmentsSnap.forEach(doc => {
-                        const data = doc.data();
-                        // Split by '_' to ensure we block the parent document even if only a sub-question is linked
-                        if (data.linkedDocId) linkedDocIds.add(data.linkedDocId.split('_')[0]);
-                        if (data.sectionsConfig) {
-                            data.sectionsConfig.forEach(sec => {
-                                if (sec.linkedDocId) linkedDocIds.add(sec.linkedDocId.split('_')[0]);
-                            });
-                        }
-                    });
-
-                    // Fetch ALL archives, filter for unlocked cumulative tiers, and exclude linked docs
-                    const archivesSnap = await db.collection("archives").get();
-                    let extraPracticesHtml = "<ul>";
-                    let addedCount = 0;
-                    const unlockedTierNum = parseInt(tierId, 10);
-
-                    archivesSnap.forEach(archiveDoc => {
-                        const archiveData = archiveDoc.data();
-                        const archiveTierNum = parseInt(archiveData.tier || '10', 10);
-
-                        // Extra Practice = Tier < 10, unlocked by current tier, and NOT linked to any dashboard assessment
-                        if (archiveTierNum <= unlockedTierNum && archiveTierNum < 10) {
-                            if (!linkedDocIds.has(archiveDoc.id)) {
-                                extraPracticesHtml += `<li>${archiveData.year} ${archiveData.origin} - <strong>${archiveData.title}</strong></li>`;
-                                addedCount++;
-                            }
-                        }
-                    });
-                    extraPracticesHtml += "</ul>";
-
-                    if (addedCount === 0) {
-                        extraPracticesHtml = "<p><em>There are no new updates on extra practices at this moment.</em></p>";
-                    }
-                    // --- END NEW ---
-
-                    // 4. Fetch all users belonging to this role
-                    const usersSnap = await db.collection("user_roles").where("role", "==", role).get();
-
-                    if (!usersSnap.empty) {
-                        const batch = db.batch(); // Process database writes in bulk
-
-                        // 5. Queue an email for each user
-                        usersSnap.forEach((userDoc) => {
-                            const userEmail = userDoc.data().email;
-
-                            // Create a new document in the 'mail' collection
-                            const mailRef = db.collection("mail").doc();
-                            batch.set(mailRef, {
-                                to: userEmail,
-                                message: {
-                                    subject: `Notification: Revision Materials Updated`,
-                                    html: `
-                                        <div style="font-family: Arial, sans-serif; color: #333; line-height: 1.6;">
-                                            <p>Dear Student,</p>
-                                            <p>Please be advised that your <strong>student dashboard and revision materials</strong> in the History Archive have been updated.</p>
-                                            
-                                            <p><strong>Newly Added Extra Practices:</strong></p>
-                                            ${extraPracticesHtml}
-                                            <p><em>(Note: You can find these in the search engine labelled as [Extra Practice]).</em></p>
-
-                                            <p>Please log in to the platform using your current email account at your earliest convenience to review the latest past papers and practice questions to aid in your studies:</p>
-                                            <p><a href="https://nclhist.netlify.app" style="color: #2563eb; font-weight: bold;">https://nclhist.netlify.app</a></p>
-                                            
-                                            <p>We wish you the absolute best of luck with your upcoming Uniform Tests/Examinations.</p>
-                                            <br>
-                                            <p>Best regards,</p>
-                                            <p><strong>The History Archive Team</strong></p>
-                                        </div>
-                                    `
-                                }
-                            });
+        const emailsSentSummary = [];
+        for (const { role, tierIds, previousTier, currentTier, shouldNotify } of unlocks) {
+            const batch = db.batch();
+            if (shouldNotify) {
+                const users = await db.collection("user_roles").where("role", "==", role).get();
+                if (!users.empty) {
+                    const emails = users.docs.map(doc => doc.id.toLowerCase().trim());
+                    const preferences = await db.getAll(
+                        ...emails.map(email => db.collection("user_progress").doc(email)),
+                        { fieldMask: ["language"] }
+                    );
+                    const languages = new Map(preferences.map(doc => [doc.id, doc.get("language")]));
+                    const newlyUnlocked = extraPracticeExams(archives, assessments, { previousTier, currentTier });
+                    const messages = {
+                        en: buildTierUnlockEmail("en", newlyUnlocked),
+                        zh: buildTierUnlockEmail("zh", newlyUnlocked)
+                    };
+                    for (const email of emails) {
+                        batch.create(db.collection("mail").doc(), {
+                            to: email,
+                            message: languages.get(email) === "zh" ? messages.zh : messages.en
                         });
-
-                        await batch.commit(); // Execute all email drops
-                        emailsSentSummary[role] = (emailsSentSummary[role] || 0) + usersSnap.size;
                     }
-
-                    // 6. Queue the update to mark this tier's email as sent
-                    updatesToSave[`tierAccess.${role}.${tierId}.emailSent`] = true;
+                    emailsSentSummary.push(`${emails.length} emails to [${role.replace('_', ' ')}]`);
                 }
             }
+
+            batch.update(configRef, Object.fromEntries(tierIds.map(tierId =>
+                [`tierAccess.${role}.${tierId}.emailSent`, true]
+            )));
+            await batch.commit();
         }
 
-        // 7. Update the config document so we don't send these emails again
-        if (Object.keys(updatesToSave).length > 0) {
-            await configRef.update(updatesToSave);
-            console.log("Successfully sent emails and updated config:", updatesToSave);
-        }
-
-        // 8. Log the total successful emails sent to the super admin
-        if (Object.keys(emailsSentSummary).length > 0) {
-            let summaryText = Object.entries(emailsSentSummary)
-                .map(([r, count]) => `${count} emails to [${r.replace('_', ' ')}]`)
-                .join(", ");
-
+        if (emailsSentSummary.length > 0) {
             await db.collection("admin_logs").add({
                 type: "EMAILS_SENT",
-                message: `Successfully queued new revision material updates: ${summaryText}.`,
+                message: `Successfully queued new revision material updates: ${emailsSentSummary.join(", ")}.`,
                 timestamp: new Date().toISOString(),
                 viewed: false
             });

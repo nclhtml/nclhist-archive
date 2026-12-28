@@ -117,6 +117,32 @@ service cloud.firestore {
         );
     }
 
+    // Trial game profiles: one public card per account, keyed by uid so no
+    // email is shown to other students. Everyone signed in can read the
+    // leaderboard; only the owner can write their own card.
+    function validTrialProfile(data) {
+      return data.keys().hasOnly(['name', 'motto', 'avatar', 'level', 'xp', 'rank', 'medals', 'updatedAt', 'frame', 'title'])
+        && (!('frame' in data) || (data.frame is string && data.frame.size() <= 40))
+        && (!('title' in data) || (data.title is string && data.title.size() <= 40))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 24
+        && data.motto is string && data.motto.size() <= 120
+        && data.avatar is string && data.avatar.size() <= 40
+        && data.level is int && data.level >= 1 && data.level <= 100
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.rank is int && data.rank >= 0 && data.rank <= 20
+        && data.medals is int && data.medals >= 0 && data.medals <= 500
+        && data.updatedAt is int;
+    }
+
+    match /trial_profiles/{uid} {
+      allow read: if isAuthorized();
+      allow create, update: if isAuthorized()
+        && request.auth.uid == uid
+        && validTrialProfile(request.resource.data);
+      allow delete: if isSuperAdmin()
+        || (isSignedIn() && request.auth.uid == uid);
+    }
+
     match /archives/{document=**} {
       // Administrators retain direct access for the existing safe
       // upload/edit/delete transaction workflow.

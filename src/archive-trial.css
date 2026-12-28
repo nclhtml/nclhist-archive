@@ -206,3 +206,16 @@
   .skill-compact { padding: 0 8px; font-size: 11px; }
   .at-card-title { font-size: 14px; }
 }
+
+/* The search owns the screen: the page itself is locked and only this panel
+   scrolls, so dragging never pulls past the top bar or reveals empty space. */
+.archive-trial {
+  position: fixed !important;
+  inset: 0;
+  min-height: 0 !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+.archive-trial .archive-main { padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important; flex: none !important; }

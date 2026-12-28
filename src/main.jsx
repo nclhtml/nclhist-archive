@@ -1,3 +1,4 @@
+import './randomUuidPolyfill.js';
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
@@ -17,8 +18,12 @@ import {
   onSnapshot
 } from "firebase/firestore";
 import { Loader2, ShieldAlert, Users, X, Bell, Bug, ChevronDown, Globe, LogOut, Swords } from 'lucide-react';
+import TrialErrorBoundary from './features/trial-home/TrialErrorBoundary.jsx';
 
 // Import your components and firebase
+import { lazyRoom } from './features/trial-home/roomLoaders.js';
+import LoadingBar from './features/trial-home/LoadingBar.jsx';
+
 const App = React.lazy(() => import('./App.jsx'));
 const DseTrend = React.lazy(() => import('./DseTrend.jsx'));
 const PdfTool = React.lazy(() => import('./PdfTool.jsx'));
@@ -38,12 +43,14 @@ const ExerciseRunner = React.lazy(() => import('./ExerciseRunner.jsx'));
 const LotteryMachine = React.lazy(() => import('./LotteryMachine.jsx'));
 const Timetable = React.lazy(() => import('./Timetable.jsx'));
 const KnowledgeTest = React.lazy(() => import('./features/knowledge-test/KnowledgeTest.jsx'));
-const TrialHome = React.lazy(() => import('./features/trial-home/TrialHome.jsx'));
-const BriefingRoom = React.lazy(() => import('./features/trial-home/BriefingRoom.jsx'));
-const FieldNotesRoom = React.lazy(() => import('./features/trial-home/FieldNotesRoom.jsx'));
-const ServiceRecordRoom = React.lazy(() => import('./features/trial-home/ServiceRecordRoom.jsx'));
-const ArchiveSearchRoom = React.lazy(() => import('./features/trial-home/ArchiveSearchRoom.jsx'));
-const IntelligenceRoom = React.lazy(() => import('./features/trial-home/IntelligenceRoom.jsx'));
+const TrialHome = lazyRoom('home');
+const BriefingRoom = lazyRoom('briefing');
+const FieldNotesRoom = lazyRoom('notes');
+const ServiceRecordRoom = lazyRoom('record');
+const ArchiveSearchRoom = lazyRoom('search');
+const SimulationRoom = lazyRoom('simulations');
+const LoginTrial = lazyRoom('login');
+const IntelligenceRoom = lazyRoom('intel');
 
 const MarkingSchemeGenerator = React.lazy(
   () => import('./features/marking-scheme/MarkingSchemeGenerator.jsx')
@@ -430,13 +437,11 @@ const ProtectedAdminRoute = ({ children }) => {
 // preview them while impersonating a student or on a phone.
 const SuperAdminTrialRoute = ({ children }) => {
   const { realUser, authLoading } = useAuth();
+  const { language } = useLanguage();
+  const loadingLabel = language === 'zh' ? '正在進入房間…' : 'Entering the room…';
 
   if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Loader2 className="animate-spin text-blue-600" size={40} />
-      </div>
-    );
+    return <LoadingBar fullScreen label={loadingLabel} />;
   }
 
   if (String(realUser?.email || '').toLowerCase().trim() !== SUPER_ADMIN) {
@@ -449,7 +454,11 @@ const SuperAdminTrialRoute = ({ children }) => {
     );
   }
 
-  return children;
+  return (
+    <TrialErrorBoundary>
+      <React.Suspense fallback={<LoadingBar fullScreen label={loadingLabel} />}>{children}</React.Suspense>
+    </TrialErrorBoundary>
+  );
 };
 
 // ==========================================
@@ -1264,6 +1273,16 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/trial-home/briefing" element={
                 <SuperAdminTrialRoute>
                   <BriefingRoom />
+                </SuperAdminTrialRoute>
+              } />
+              <Route path="/trial-home/login" element={
+                <SuperAdminTrialRoute>
+                  <LoginTrial />
+                </SuperAdminTrialRoute>
+              } />
+              <Route path="/trial-home/simulations" element={
+                <SuperAdminTrialRoute>
+                  <SimulationRoom />
                 </SuperAdminTrialRoute>
               } />
               <Route path="/trial-home/search" element={

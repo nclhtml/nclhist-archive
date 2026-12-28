@@ -843,7 +843,7 @@ export default function DocumentWizard({
                     )}
 
                     <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
-                        <h3 className="mb-2 text-sm font-bold text-indigo-950">Option A — Poe reads the files</h3>
+                        <h3 className="mb-2 text-sm font-bold text-indigo-950">Option A — Grok reads the files</h3>
                         <PoeImportPanel
                             mode="batch"
                             entries={entries}
@@ -852,7 +852,7 @@ export default function DocumentWizard({
                             onInvalidate={() => setJson('')}
                             onDraft={draft => {
                                 setJson(draft.text);
-                                setMessage('Poe finished. Click “Fill the form” below.');
+                                setMessage('Grok finished. Click “Fill the form” below.');
                             }}
                         />
                     </div>
@@ -1367,7 +1367,7 @@ export default function DocumentWizard({
 
                     {(message || poeBusy) && (
                         <p role="status" className="whitespace-pre-wrap text-xs text-blue-800">
-                            {poeBusy ? 'Poe is reading the files. Keep this window open…' : message}
+                            {poeBusy ? 'Grok is reading the files. Keep this window open…' : message}
                         </p>
                     )}
 

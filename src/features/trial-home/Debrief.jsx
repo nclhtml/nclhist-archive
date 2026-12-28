@@ -43,7 +43,7 @@ function ReviewCard({ attempt, result, language }) {
   );
 }
 
-export default function Debrief({ attempt, language, missionName, rewards, onBoard, onHq, onAgain }) {
+export default function Debrief({ attempt, language, missionName, rewards, extra = null, onBoard, onHq, onAgain }) {
   const t = (key, vars) => translateBriefing(language, key, vars);
   const [tab, setTab] = useState('result');
   const [showAll, setShowAll] = useState(false);
@@ -128,6 +128,7 @@ export default function Debrief({ attempt, language, missionName, rewards, onBoa
           )}
 
           {credit && <p className="br-credit">{credit}</p>}
+          {extra}
           {attempt.preview && <p className="br-muted">{attempt.testAssignment ? t('testNote') : t('previewNote')}</p>}
           <p className="br-muted">{t('submittedAt', { time: hkTime(attempt.submittedAt, language) })}</p>
 

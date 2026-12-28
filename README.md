@@ -1,5 +1,24 @@
 # React + Vite
 
+## Scheduled archive access emails
+
+When a scheduled tier opens, students receive one update for their role per
+check. The email recommends only newly accessible internal school exam papers
+from the extra-practice tiers, not papers already available or linked to
+dashboard assessments. Paper links open the preview in Archive Search after
+sign-in and still require normal access. Email copy uses the student's saved
+site language (Traditional Chinese or English); paper titles stay as saved in
+the archive. Immediate Access does not send an email.
+
+To preview the email with a real paper link without sending anything, replace
+`ARCHIVE_DOCUMENT_ID` with an accessible archive record ID and run this in
+PowerShell from the repository root (`en` for English, `zh` for Traditional
+Chinese). Then open `tier-unlock-preview.html` and click the paper link.
+
+```powershell
+node -e "const { buildTierUnlockEmail } = require('./functions/tier-unlock-email.cjs'); const email = buildTierUnlockEmail(process.argv[1], [{ id: process.argv[2], title: 'S4 History Exam' }]); require('node:fs').writeFileSync('tier-unlock-preview.html', '<!doctype html><meta charset=utf-8>' + email.html)" zh ARCHIVE_DOCUMENT_ID
+```
+
 ## Knowledge Test
 
 Selecting a multiple-choice option submits and checks it immediately. For
@@ -81,10 +100,10 @@ Essay practice and quiz worksheets get the same steps in Page view: type the
 questions on the paper, then write the scheme beside it. In Basic view they keep
 the single **Essays** step.
 
-**Import or draft with Poe** appears on every step except Download, in two
+**Import or draft with Grok** appears on every step except Download, in two
 separate parts. **Data-based questions**: choose a PDF or photos, tick the box,
-**Send to Poe**, then put the DBQs in the paper. **Essays**: import essay
-questions and schemes the same way, or let Poe draft one essay's rubric or
+**Send to Grok**, then put the DBQs in the paper. **Essays**: import essay
+questions and schemes the same way, or let Grok draft one essay's rubric or
 points from the reference files. To paste a reply from another AI, open
 **Other ways**.
 
@@ -221,8 +240,8 @@ The S3 sample comes with its marking scheme filled in.
 ## Essay marking schemes
 
 Start by choosing **Practice & quizzes** or **S4–S6 exams**. Use the shortcuts
-to jump to the DBQ editor, essay editor, or Word downloads. Imports and Poe
-drafting are in **Import or draft with Poe**.
+to jump to the DBQ editor, essay editor, or Word downloads. Imports and Grok
+drafting are in **Import or draft with Grok**.
 
 Enter the essay criteria and optional suggested points on the marking-scheme
 pages in Page view, or in the manual editor in Basic view. The live preview and Word download use whatever is currently in
@@ -238,7 +257,7 @@ file per selected language. A combined exam includes DBQs in Part A and essays
 in Part B. Single-part schemes omit the part letter; the four-DBQ and essay-only
 setups identify Paper 1 and Paper 2 in the heading and page footer.
 
-To transcribe DBQs, open **Import or draft with Poe** and use its
+To transcribe DBQs, open **Import or draft with Grok** and use its
 **Data-based questions** part after choosing the setup. A draft may hold fewer DBQs than the exam, so you can import one and
 write the other yourself. Choose which DBQ each imported one replaces, add it
 as a new DBQ, or leave it out; in Page view, **Choose places on the paper**
@@ -246,14 +265,14 @@ puts a button on each DBQ instead. Its sources, questions and marking scheme
 replace that DBQ only, and source letters in the wording are updated. Undo
 reverses it. **Replace every DBQ** replaces the whole DBQ editor. For essays in practice or
 exams, use the **Essays** part: select the language, choose the files, approve
-the Poe request, and review the returned draft before applying it. Essay questions,
+the Grok request, and review the returned draft before applying it. Essay questions,
 criteria and points go to the essay you choose for each one, so a single
 scheme can fill Essay 3, for example. Questions already in the paper are kept
 unless you untick that. Blank imported fields leave existing content alone. In a combined
 exam, use the two parts separately. Essay imports don't need the reference files
 or change exam cover settings.
 
-To let Poe draft an essay, set up **Reference files for Poe** in the **Essays**
+To let Grok draft an essay, set up **Reference files for Grok** in the **Essays**
 part for the language you teach in.
 **Generate rubric table** uses two rubric examples for the selected question
 type. **Generate suggested points** uses the revision notes for the selected

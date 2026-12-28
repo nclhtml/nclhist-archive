@@ -737,14 +737,14 @@ const StudentSampleAIImport = ({
         {editing
           ? (
             'To replace this saved sample, select the complete replacement ' +
-            'student PDF below first. Generate its JSON with Poe through ' +
+            'student PDF below first. Generate its JSON with Grok through ' +
             'the backend, or use the manual prompt and paste workflow. ' +
             'Fill Sample Form creates a replacement draft; Update Archive ' +
             'saves the replacement and generates new split PDFs.'
           )
           : (
             'Select the full original PDF below first. You can generate its ' +
-            'JSON directly with Poe through the backend, or keep using the ' +
+            'JSON directly with Grok through the backend, or keep using the ' +
             'manual Copy AI Prompt and paste workflow. Review the JSON before ' +
             'filling the form, and verify all marked-script pages before Upload Data.'
           )}
@@ -772,7 +772,7 @@ const StudentSampleAIImport = ({
         onDraft={draft => {
           setJsonText(draft.text);
           setMessage(
-            'Poe JSON received. Click Fill Sample Form to run the existing ' +
+            'Grok JSON received. Click Fill Sample Form to run the existing ' +
             'validation and review the replacement confirmation.'
           );
         }}
@@ -4836,7 +4836,7 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
       if (changed) {
         alert(
           'Upload stopped before saving any files.\n\n' +
-          'This Poe-generated draft belongs to different source PDFs. ' +
+          'This Grok-generated draft belongs to different source PDFs. ' +
           'Regenerate and refill the draft using the currently selected PDFs.'
         );
         return;
@@ -5327,7 +5327,7 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
         isWord
           ? `Converted ${originalFile.name} → ${file.name}. ` +
           `${pdfDoc.getPageCount()} PDF page(s). ` +
-          'Review the PDF preview and its page numbers before sending to Poe.'
+          'Review the PDF preview and its page numbers before sending to Grok.'
           : `${file.name} loaded — ${pdfDoc.getPageCount()} page(s).`
       );
     } catch (error) {
@@ -6259,7 +6259,7 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
                 id="poe-processing-title"
                 className="text-lg font-bold text-slate-800"
               >
-                Preparing PDFs or waiting for Poe
+                Preparing PDFs or waiting for Grok
               </h2>
               <p className="text-sm text-slate-600">
                 Keep this page open. Long documents can take many minutes.
@@ -6268,7 +6268,7 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
               </p>
               <p className="text-xs text-amber-800">
                 Do not refresh or start another request. Closing the browser
-                does not guarantee cancellation or prevent Poe charges.
+                does not guarantee cancellation or prevent Grok charges.
               </p>
             </div>
           </div>
@@ -6284,12 +6284,12 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
 
           {trialMode && (
             <header className="at-top">
-              <button type="button" className="at-back" onClick={onExitTrial} aria-label={language === 'zh' ? '?????' : 'Back to the war room'}>
+              <button type="button" className="at-back" onClick={onExitTrial} aria-label={language === 'zh' ? '返回作戰室' : 'Back to the war room'}>
                 <ArrowLeft size={18} />
               </button>
               <div className="at-top-title">
-                <span>{language === 'zh' ? '????' : 'Archive intelligence'}</span>
-                <h1>{language === 'zh' ? 'DSE ??' : 'DSE Search'}</h1>
+                <span>{language === 'zh' ? '檔案情報' : 'Archive intelligence'}</span>
+                <h1>{language === 'zh' ? 'DSE 搜尋' : 'DSE Search'}</h1>
               </div>
               {skills.compactBar}
             </header>
@@ -6583,13 +6583,13 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
                         : englishFilterLabels[value] || (typeof label === 'string' ? t(label) : label)
                     )}
                     groups={[
-                      { key: 'paperType', title: 'Paper Type', short: language === 'zh' ? '??' : 'Paper', options: PAPER_TYPES },
-                      { key: 'year', title: 'Year', short: language === 'zh' ? '??' : 'Year', options: availableYears },
-                      { key: 'topic', title: 'Topics', short: language === 'zh' ? '??' : 'Topic', options: availableTopics },
+                      { key: 'paperType', title: 'Paper Type',                       short: language === 'zh' ? '試卷' : 'Paper', options: PAPER_TYPES },
+                                            { key: 'year', title: 'Year', short: language === 'zh' ? '年份' : 'Year', options: availableYears },
+                                            { key: 'topic', title: 'Topics', short: language === 'zh' ? '課題' : 'Topic', options: availableTopics },
                       {
                         key: 'questionType',
                         title: 'Question Type',
-                        short: language === 'zh' ? '??' : 'Type',
+                        short: language === 'zh' ? '題型' : 'Type',
                         options: [...availableQuestionTypes["Paper 1 (DBQ)"], ...availableQuestionTypes["Paper 2 (Essay)"]],
                         sections: (filters.paperType.length ? filters.paperType : PAPER_TYPES).map(paper => ({
                           title: paper,
@@ -6599,13 +6599,13 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
                       {
                         key: 'sourceType',
                         title: 'Source Type',
-                        short: language === 'zh' ? '??' : 'Source',
+                        short: language === 'zh' ? '資料' : 'Source',
                         options: availableSourceTypes,
                         disabled: filters.paperType.length > 0 && !filters.paperType.includes("Paper 1 (DBQ)"),
                         helper: t("Only available for Paper 1")
                       },
-                      { key: 'marks', title: 'Marks', short: language === 'zh' ? '??' : 'Marks', options: MARK_OPTIONS },
-                      { key: 'origin', title: 'Origin', short: language === 'zh' ? '??' : 'Origin', options: ORIGINS }
+                      { key: 'marks', title: 'Marks',                       short: language === 'zh' ? '分數' : 'Marks', options: MARK_OPTIONS },
+                                            { key: 'origin', title: 'Origin', short: language === 'zh' ? '來源' : 'Origin', options: ORIGINS }
                     ]}
                   />
                 )}
@@ -9465,8 +9465,8 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
                           {batchAIDraft && (
                             <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 text-xs text-indigo-900 space-y-2">
                               <p>
-                                Poe draft is ready. Open the English or Chinese
-                                tab, then click <strong>Fill Form from Poe Draft</strong>
+                                Grok draft is ready. Open the English or Chinese
+                                tab, then click <strong>Fill Form from Grok Draft</strong>
                                 {' '}in the Questions toolbar below.
                               </p>
                               <button
@@ -9474,7 +9474,7 @@ export default function AdvancedHistoryArchive({ trialMode = false, onExitTrial 
                                 onClick={() => setBatchAIDraft(null)}
                                 className="text-red-700 font-bold underline"
                               >
-                                Discard pending Poe draft and use clipboard paste instead
+                                Discard pending Grok draft and use clipboard paste instead
                               </button>
                             </div>
                           )}
@@ -9935,7 +9935,7 @@ The supplied documents follow.`;
                                               setBatchAIDraft(null);
                                               alert(
                                                 'The selected source PDFs changed after generation. ' +
-                                                'Generate a fresh Poe draft before importing.'
+                                                'Generate a fresh Grok draft before importing.'
                                               );
                                               return;
                                             }
@@ -10403,7 +10403,7 @@ The supplied documents follow.`;
                                     >
                                       <FileText size={16} />
                                       {batchAIDraft
-                                        ? 'Fill Form from Poe Draft'
+                                        ? 'Fill Form from Grok Draft'
                                         : t("Paste All")}
                                     </button>
                                     <span className="max-w-48 text-xs text-slate-500">

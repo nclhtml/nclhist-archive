@@ -1,142 +1,161 @@
 import React, { useId } from 'react';
-import {
-  Anchor,
-  Compass,
-  Crosshair,
-  Crown,
-  Flame,
-  Gem,
-  Globe,
-  Handshake,
-  Lock,
-  Medal as MedalIcon,
-  Mountain,
-  Package,
-  Plane,
-  Puzzle,
-  Rocket,
-  ScrollText,
-  Shield,
-  Star,
-  Sun,
-  Swords
-} from 'lucide-react';
+import { ASSET } from './useCampaign.js';
+import { COMMEMORATIVES, RIBBONS, medalDesign } from './medalArt.js';
 
-const MOTIFS = {
-  anchor: Anchor,
-  compass: Compass,
-  crosshair: Crosshair,
-  crown: Crown,
-  flame: Flame,
-  gem: Gem,
-  globe: Globe,
-  handshake: Handshake,
-  medal: MedalIcon,
-  mountain: Mountain,
-  package: Package,
-  plane: Plane,
-  puzzle: Puzzle,
-  rocket: Rocket,
-  scroll: ScrollText,
-  shield: Shield,
-  star: Star,
-  sun: Sun,
-  swords: Swords
+// Rank devices pinned to the ribbon, like real campaign stars and oak leaves.
+const DEVICE = {
+  bronze: { fill: '#b5763a', edge: '#5e3a16' },
+  silver: { fill: '#e8ecf1', edge: '#6b7480' },
+  gold: { fill: '#ffd76a', edge: '#8a6416' },
+  legendary: { fill: '#ffd76a', edge: '#8a6416' }
 };
 
-const METALS = {
-  bronze: { light: '#f0b27a', mid: '#cd7f32', dark: '#7a4a1e', ink: '#3d230c' },
-  silver: { light: '#ffffff', mid: '#c0c7d0', dark: '#6b7480', ink: '#2c3440' },
-  gold: { light: '#fff3b0', mid: '#e3b23c', dark: '#8a6416', ink: '#3f2c05' },
-  legendary: { light: '#fffbe6', mid: '#ffcf40', dark: '#9c27b0', ink: '#2a0a3a' }
-};
-
-function starPoints(cx, cy, outer, inner, points) {
-  const result = [];
-  for (let i = 0; i < points * 2; i += 1) {
-    const radius = i % 2 === 0 ? outer : inner;
-    const angle = (Math.PI * i) / points - Math.PI / 2;
-    result.push(`${cx + radius * Math.cos(angle)},${cy + radius * Math.sin(angle)}`);
+function starPath(cx, cy, r) {
+  const points = [];
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? r : r * 0.45;
+    const angle = (Math.PI * i) / 5 - Math.PI / 2;
+    points.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
   }
-  return result.join(' ');
+  return `M${points.join('L')}Z`;
 }
 
-function Laurel({ color }) {
-  const leaves = [];
-  for (let i = 0; i < 7; i += 1) {
-    const angle = 200 + i * 22;
-    const rad = (angle * Math.PI) / 180;
-    const x = 50 + 36 * Math.cos(rad);
-    const y = 90 + 36 * Math.sin(rad);
-    leaves.push(
-      <ellipse key={`l${i}`} cx={x} cy={y} rx="3" ry="6.5" fill={color} transform={`rotate(${angle + 90} ${x} ${y})`} />,
-      <ellipse key={`r${i}`} cx={100 - x} cy={y} rx="3" ry="6.5" fill={color} transform={`rotate(${-(angle + 90)} ${100 - x} ${y})`} />
+function Ribbon({ stripes, uid }) {
+  const total = stripes.reduce((sum, [, width]) => sum + width, 0);
+  const offsets = stripes.reduce((list, [, width]) => [...list, list[list.length - 1] + (width / total) * 44], [28]);
+  return (
+    <g>
+      <defs>
+        <pattern id={`weave${uid}`} width="1.6" height="1.6" patternUnits="userSpaceOnUse">
+          <rect width="0.6" height="1.6" fill="#000" opacity="0.13" />
+        </pattern>
+        <linearGradient id={`fold${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
+          <stop offset="0.25" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.8" stopColor="#000" stopOpacity="0.1" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.4" />
+        </linearGradient>
+        <clipPath id={`rib${uid}`}>
+          <path d="M28 4 H72 V40 L50 48 L28 40 Z" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#rib${uid})`}>
+        {stripes.map(([color, width], index) => (
+          <rect key={index} x={offsets[index]} y="0" width={(width / total) * 44 + 0.2} height="50" fill={color} />
+        ))}
+        <rect x="28" y="0" width="44" height="50" fill={`url(#weave${uid})`} />
+        <rect x="28" y="0" width="44" height="50" fill={`url(#fold${uid})`} />
+        <path d="M28 40 L50 48 L72 40" fill="none" stroke="#000" strokeOpacity="0.3" strokeWidth="1" />
+      </g>
+      <rect x="25" y="1" width="50" height="5" rx="1.5" fill="#c9a24a" stroke="#6b4f16" strokeWidth="0.6" />
+      <rect x="25" y="1.4" width="50" height="1.4" rx="0.7" fill="#fff3c4" opacity="0.6" />
+    </g>
+  );
+}
+
+function Device({ tier, uid }) {
+  const color = DEVICE[tier] || DEVICE.bronze;
+  if (tier === 'legendary') {
+    return (
+      <g>
+        <path d="M37 27 C41 17 48 17 50 22 C52 17 59 17 63 27 C57 24 53 26 50 31 C47 26 43 24 37 27 Z" fill={`url(#dev${uid})`} stroke={color.edge} strokeWidth="0.6" />
+        <path d={starPath(50, 22, 4.2)} fill="#fff6d6" stroke={color.edge} strokeWidth="0.5" />
+      </g>
     );
   }
-  return <g opacity="0.95">{leaves}</g>;
+  const count = tier === 'gold' ? 2 : 1;
+  return (
+    <g>
+      {Array.from({ length: count }, (_, index) => {
+        const cx = count === 1 ? 50 : 43 + index * 14;
+        return <path key={index} d={starPath(cx, 23, 5)} fill={`url(#dev${uid})`} stroke={color.edge} strokeWidth="0.6" />;
+      })}
+    </g>
+  );
 }
 
-export default function Medal({ achievement, earned = true, size = 72, className = '' }) {
+function MedalFrame({ stripes, art, tier, earned, hidden, size, className, glow, children }) {
   const uid = useId().replace(/:/g, '');
-  const metal = METALS[achievement.tier] || METALS.bronze;
-  const hidden = achievement.secret && !earned;
-  const Motif = hidden ? null : earned ? MOTIFS[achievement.motif] || Star : Lock;
-  const [r1, r2, r3] = achievement.ribbon;
-
+  const color = DEVICE[tier] || DEVICE.bronze;
   return (
     <svg
       viewBox="0 0 100 130"
       width={size}
       height={size * 1.3}
-      className={`th-medal th-medal--${achievement.tier} ${earned ? 'is-earned' : 'is-locked'} ${className}`}
+      className={`th-medal th-medal--${tier} ${earned ? 'is-earned' : 'is-locked'} ${className}`}
       role="img"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`m${uid}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={metal.light} />
-          <stop offset="45%" stopColor={metal.mid} />
-          <stop offset="100%" stopColor={metal.dark} />
+        <linearGradient id={`dev${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="0.45" stopColor={color.fill} />
+          <stop offset="1" stopColor={color.edge} />
         </linearGradient>
-        <radialGradient id={`g${uid}`}>
-          <stop offset="0%" stopColor="#fff6c8" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#fff6c8" stopOpacity="0" />
+        <radialGradient id={`aura${uid}`}>
+          <stop offset="0" stopColor="#ffe9a8" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#ffe9a8" stopOpacity="0" />
         </radialGradient>
-        <clipPath id={`c${uid}`}>
-          <polygon points="26,0 74,0 66,56 34,56" />
-        </clipPath>
       </defs>
 
-      <g clipPath={`url(#c${uid})`}>
-        <rect x="20" y="0" width="22" height="60" fill={r1} />
-        <rect x="42" y="0" width="16" height="60" fill={r2} />
-        <rect x="58" y="0" width="22" height="60" fill={r3} />
-        <rect x="20" y="0" width="60" height="60" fill="url(#m${uid})" opacity="0.12" />
-        <rect x="20" y="48" width="60" height="10" fill="#000" opacity="0.18" />
-      </g>
-      <rect x="40" y="54" width="20" height="7" rx="2" fill={`url(#m${uid})`} stroke={metal.dark} strokeWidth="0.8" />
+      <Ribbon stripes={stripes} uid={uid} />
+      {earned && <Device tier={tier} uid={uid} />}
 
-      {achievement.tier === 'legendary' && (
-        <>
-          <circle cx="50" cy="92" r="40" fill={`url(#g${uid})`} className="th-medal-glow" />
-          <polygon points={starPoints(50, 92, 38, 26, 16)} fill={`url(#m${uid})`} stroke={metal.dark} strokeWidth="0.8" />
-        </>
-      )}
-      {achievement.tier === 'silver' && (
-        <polygon points={starPoints(50, 92, 35, 29, 12)} fill={`url(#m${uid})`} stroke={metal.dark} strokeWidth="0.8" />
-      )}
-      {achievement.tier === 'gold' && <Laurel color={metal.mid} />}
+      <ellipse cx="50" cy="50" rx="4.5" ry="3.6" fill="none" stroke="#c9a24a" strokeWidth="1.8" />
+      <ellipse cx="50" cy="49.4" rx="4.5" ry="3.6" fill="none" stroke="#fff3c4" strokeOpacity="0.5" strokeWidth="0.6" />
 
-      <circle cx="50" cy="92" r="27" fill={`url(#m${uid})`} stroke={metal.dark} strokeWidth="1.5" />
-      <circle cx="50" cy="92" r="22" fill="none" stroke={metal.light} strokeOpacity="0.7" strokeWidth="1" strokeDasharray="2 2" />
-
-      {Motif ? (
-        <Motif x="35" y="77" width="30" height="30" color={metal.ink} strokeWidth={2.2} />
+      {glow && earned && <circle cx="50" cy="90" r="42" fill={`url(#aura${uid})`} className="th-medal-glow" />}
+      {hidden ? (
+        <g>
+          <circle cx="50" cy="90" r="34" fill="#1d160c" stroke="#5a4423" strokeWidth="2" />
+          <text x="50" y="100" textAnchor="middle" fontSize="28" fontWeight="700" fill="#8a7448">?</text>
+        </g>
       ) : (
-        <text x="50" y="101" textAnchor="middle" fontSize="26" fontWeight="700" fill={metal.ink}>?</text>
+        <image href={art} x="12" y="53" width="76" height="76" preserveAspectRatio="xMidYMid meet" />
       )}
-
-      {earned && <ellipse cx="40" cy="80" rx="9" ry="4" fill="#fff" opacity="0.35" transform="rotate(-30 40 80)" />}
+      {children}
     </svg>
+  );
+}
+
+export default function Medal({ achievement, earned = true, size = 72, className = '' }) {
+  const design = medalDesign(achievement);
+  return (
+    <MedalFrame
+      stripes={RIBBONS[design]}
+      art={`${ASSET}medals/${design}.webp`}
+      tier={achievement.tier}
+      earned={earned}
+      hidden={achievement.secret && !earned}
+      glow={achievement.tier === 'legendary'}
+      size={size}
+      className={className}
+    />
+  );
+}
+
+// The unique reward for checking in on every day of a month.
+export function CommemorativeMedal({ month, year, earned = true, size = 72, className = '' }) {
+  const info = COMMEMORATIVES.find(item => item.month === month) || COMMEMORATIVES[0];
+  return (
+    <MedalFrame
+      stripes={info.ribbon}
+      art={`${ASSET}medals/commemorative.webp`}
+      tier="legendary"
+      earned={earned}
+      hidden={false}
+      glow
+      size={size}
+      className={`th-medal--commemorative ${className}`}
+    >
+      <text x="50" y="94" textAnchor="middle" fontSize="13" fontWeight="800" fill="#ffe7a1" fontFamily="Georgia, serif">
+        {info.year}
+      </text>
+      {year && (
+        <text x="50" y="104" textAnchor="middle" fontSize="6" fontWeight="700" fill="#ffe7a1" fontFamily="Georgia, serif" letterSpacing="0.6">
+          {`${year} · ${String(month).padStart(2, '0')}`}
+        </text>
+      )}
+    </MedalFrame>
   );
 }

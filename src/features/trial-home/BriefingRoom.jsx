@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { AlertTriangle, Lock, Play, Siren, Sparkles, Target, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Cross, Lock, Play, Siren, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../main.jsx';
 import { accuracy, hkTime, knowledgeApi } from '../knowledge-test/api.js';
 import { localizedTopic } from '../knowledge-test/quizLanguage.js';
@@ -17,9 +17,27 @@ import { ESSAY_TOPIC, MIXES, assignedOrders, drillFromAttempt, mixTopics } from 
 import useCampaign from './useCampaign.js';
 import useKnowledgeHome from './useKnowledgeHome.js';
 import { formatCountdown } from './weeklyOrders.js';
+import { SQUAD_ENABLED } from './squad/config.js';
+import { letterDropChance, squadEffects } from './squad/skills.js';
+import { consumeRations, getSquadState } from './squad/useSquad.js';
+import SquadConfirm from './squad/SquadConfirm.jsx';
+import { PROGRESSION_ENABLED, gateTopics } from './progression/progressionModel.js';
+import useProgression from './progression/useProgression.js';
+import { FRONTS_ENABLED, applyMission } from './fronts/frontModel.js';
+import { frontStore } from './fronts/frontStore.js';
+import FrontMap from './fronts/FrontMap.jsx';
+import FrontReport from './fronts/FrontReport.jsx';
+import { HOSPITAL_ENABLED, countsByTopic } from './hospital/hospitalModel.js';
+import { hospitalStore } from './hospital/hospitalStore.js';
+import HospitalWard from './hospital/HospitalWard.jsx';
+import { frontXpBonus, settleTrialMission } from './trialOutcome.js';
+import SourceMode from './modes/SourceMode.jsx';
+import CauseMode from './modes/CauseMode.jsx';
+import { ModeLauncher, ModeResult } from './modes/ModeLauncher.jsx';
 import './trial-home.css';
 import './briefing.css';
 import './rooms.css';
+import LoadingBar from './LoadingBar.jsx';
 
 const sameTopics = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
@@ -76,13 +94,13 @@ function TopicNote({ topic, stats, language, orderTag, disabled, onSelect, index
           ) : <span className="br-note-new">{t('newTopic')}</span>}
         </span>
       ) : (
-        <span className="br-note-meta br-note-locked"><Lock size={12} /> {t('locked')}</span>
+        <span className="br-note-meta br-note-locked"><Lock size={12} /> {topic.sealed ? (language === 'zh' ? `解鎖：${topic.sealed}` : `Unlocks: ${topic.sealed}`) : t('locked')}</span>
       )}
     </Motion.button>
   );
 }
 
-function Dossier({ mission, home, language, busy, readOnly, onBegin, onClose }) {
+function Dossier({ mission, home, language, busy, readOnly, onBegin, onClose, onEditSquad }) {
   const t = (key, vars) => translateBriefing(language, key, vars);
   const admin = home.actor.admin;
   return (
@@ -128,9 +146,13 @@ function Dossier({ mission, home, language, busy, readOnly, onBegin, onClose }) 
           </li>
         </ul>
 
+        {SQUAD_ENABLED && mission.kind !== 'assignment' && (
+          <SquadConfirm topics={mission.topics} language={language} onEdit={onEditSquad} />
+        )}
+
         <div className="br-dialog-actions">
           <button type="button" className="br-btn br-btn--gold br-btn--wide" disabled={busy || readOnly || !mission.topics.length} onClick={onBegin}>
-            <Play size={18} /> {t('begin')}
+            <Play size={18} /> {SQUAD_ENABLED && mission.kind !== 'assignment' ? (language === 'zh' ? '率領此小隊出擊' : 'Deploy with this squad') : t('begin')}
           </button>
           <button type="button" className="br-btn br-btn--ghost" onClick={onClose}>{t('cancel')}</button>
         </div>
@@ -147,7 +169,13 @@ export default function BriefingRoom() {
   const location = useLocation();
   const navigate = useNavigate();
   const knowledge = useKnowledgeHome();
-  const { home, readOnly } = knowledge;
+  const { home: rawHome, readOnly } = knowledge;
+  const progression = useProgression();
+  const tierLabel = tier => progression.tiers.find(item => item.id === String(tier))?.name || (language === 'zh' ? `第 ${tier} 階段` : `Tier ${tier}`);
+  // Topics not yet unlocked for the student's role are sealed on every board.
+  const home = rawHome && PROGRESSION_ENABLED
+    ? { ...rawHome, topics: gateTopics(rawHome.topics, progression.topicTier, progression.maxTier, tierLabel) }
+    : rawHome;
 
   const [attempt, setAttempt] = useState(null);
   const [report, setReport] = useState(null);
@@ -157,6 +185,12 @@ export default function BriefingRoom() {
   const [dismissedSearch, setDismissedSearch] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Trial additions: front-line outcome, remount key, special learning modes.
+  const [frontOutcome, setFrontOutcome] = useState(null);
+  const [attemptNonce, setAttemptNonce] = useState(0);
+  const [special, setSpecial] = useState(null);
+  const hospital = hospitalStore.useStore();
+  const woundedCount = HOSPITAL_ENABLED ? Object.keys(hospital.casualties).length : 0;
 
   const assigned = assignedOrders(home?.assignments);
   const fullCampaign = { ...campaign, assigned };
@@ -247,17 +281,95 @@ export default function BriefingRoom() {
     await knowledge.refresh();
   });
 
-  const finish = result => {
+  const finish = (result, squadSummary) => {
     setAttempt(null);
     setReport(result);
-    const events = campaign.actions.simulate(drillFromAttempt(result)) || [];
-    setRewards(events.flatMap(event => {
-      if (event.type === 'xp') return [`+${event.amount} XP`, `+${event.intel} ${language === 'zh' ? '情報' : 'Intel'}`];
-      if (event.type === 'order') return [language === 'zh' ? '每週命令完成' : 'Weekly order complete'];
-      if (event.type === 'levelUp') return [language === 'zh' ? `晉升至等級 ${event.level}` : `Promoted to level ${event.level}`];
+    const zh = language === 'zh';
+    const trial = !result.assignmentId;
+
+    // Trial systems: casualties, rescues and the front lines.
+    const outcome = trial ? settleTrialMission(result) : null;
+    setFrontOutcome(outcome);
+
+    const rations = trial ? consumeRations() : 0;
+    const neighbour = trial ? frontXpBonus(result.topics || []) : 0;
+    const base = squadSummary?.bonus || { xpPct: 0, intelPct: 0, xpFlat: 0 };
+    const rescueXp = outcome ? outcome.rescued * 5 + outcome.criticalRescued * 10 : 0;
+    const captureIntel = outcome ? outcome.captured.length * 100 : 0;
+    const bonus = {
+      xpPct: base.xpPct + rations + neighbour,
+      intelPct: base.intelPct,
+      xpFlat: base.xpFlat + rescueXp,
+      intelFlat: captureIntel
+    };
+    const drill = { ...drillFromAttempt(result), ...(trial ? { bonus } : {}) };
+    const events = campaign.actions.simulate(drill) || [];
+    const lines = events.flatMap(event => {
+      if (event.type === 'xp') {
+        const squadLine = event.squadXp || event.squadIntel
+          ? [zh ? `額外加成 +${event.squadXp} 經驗 · +${event.squadIntel} 情報` : `Bonuses +${event.squadXp} XP · +${event.squadIntel} Intel`]
+          : [];
+        return [`+${event.amount} XP`, `+${event.intel} ${zh ? '情報' : 'Intel'}`, ...squadLine];
+      }
+      if (event.type === 'order') return [zh ? '每週命令完成' : 'Weekly order complete'];
+      if (event.type === 'levelUp') return [zh ? `晉升至等級 ${event.level}` : `Promoted to level ${event.level}`];
       return [];
-    }));
+    });
+    if (rations) lines.push(zh ? '野戰口糧：經驗 +50%' : 'Field rations: +50% XP');
+    // Random reward: a recruitment letter is sometimes found after a mission.
+    if (SQUAD_ENABLED && trial && Math.random() < (squadSummary?.dropChance ?? letterDropChance(null))) {
+      campaign.actions.grantLetters(1, zh ? '任務戰利品' : 'Mission spoils');
+      lines.push(zh ? '✉ 尋獲一封招募信！' : '✉ Found a recruitment letter!');
+    }
+    if (outcome?.captured.length) {
+      campaign.actions.grantLetters(outcome.captured.length * 3, zh ? '攻佔戰區' : 'Sector captured');
+      lines.push(zh ? `攻佔戰區！+${captureIntel} 情報、+${outcome.captured.length * 3} 招募信` : `Sector captured! +${captureIntel} Intel, +${outcome.captured.length * 3} letters`);
+    }
+    setRewards(lines);
     knowledge.refresh().catch(() => {});
+  };
+
+  // Field hospital: start a treatment mission from specific wounded questions.
+  const treat = questionIds => {
+    sfx('stamp');
+    run(async () => {
+      if (home.summary?.activeAttemptId && !window.confirm(t('replaceConfirm'))) return;
+      open(await knowledgeApi('trialTreat', { questionIds, expectedUid: home.actor.uid }));
+    });
+  };
+
+  // Special learning modes run on the device and feed the same rewards and fronts.
+  const finishSpecial = result => {
+    const zh = language === 'zh';
+    const now = Date.now();
+    let outcome = null;
+    if (FRONTS_ENABLED) {
+      const counts = HOSPITAL_ENABLED ? countsByTopic(hospitalStore.get()) : {};
+      const applied = applyMission(frontStore.get(), result.answers, now, counts);
+      frontStore.set(applied.state);
+      outcome = { changes: applied.changes, captured: applied.captured, rescued: 0, admitted: 0 };
+    }
+    const accuracy = result.total ? Math.round(result.correct / result.total * 100) : 0;
+    const effects = SQUAD_ENABLED ? squadEffects(getSquadState(), result.topic ? [result.topic] : []) : null;
+    const rations = consumeRations();
+    const bonus = {
+      xpPct: (effects?.xpPct || 0) + rations,
+      intelPct: effects?.intelPct || 0,
+      xpFlat: 10,
+      intelFlat: (outcome?.captured.length || 0) * 100
+    };
+    const drill = result.topic ? { topic: result.topic, accuracy, bonus } : { mixed: true, accuracy, bonus };
+    const events = campaign.actions.simulate(drill) || [];
+    const lines = events.flatMap(event => {
+      if (event.type === 'xp') return [`+${event.amount} XP`, `+${event.intel} ${zh ? '情報' : 'Intel'}`];
+      if (event.type === 'levelUp') return [zh ? `晉升至等級 ${event.level}` : `Promoted to level ${event.level}`];
+      return [];
+    });
+    if (SQUAD_ENABLED && Math.random() < letterDropChance(effects)) {
+      campaign.actions.grantLetters(1, zh ? '任務戰利品' : 'Mission spoils');
+      lines.push(zh ? '✉ 尋獲一封招募信！' : '✉ Found a recruitment letter!');
+    }
+    setSpecial(current => ({ ...current, stage: 'done', result, outcome, rewards: lines }));
   };
 
   const again = report && !report.assignmentId && report.topics?.length
@@ -274,7 +386,8 @@ export default function BriefingRoom() {
   };
 
   const inMission = Boolean(attempt);
-  const background = inMission || report ? 'mission-desk.webp' : 'briefing-board.webp';
+  const inSpecial = special?.stage === 'play' || special?.stage === 'done';
+  const background = inMission || report || inSpecial ? 'mission-desk.webp' : 'briefing-board.webp';
   const urgentCount = assigned.filter(order => order.urgent).length;
   const defaultTab = assigned.length ? 'orders' : 'A';
   const activeTab = boardTab || defaultTab;
@@ -284,6 +397,7 @@ export default function BriefingRoom() {
     { id: 'A', label: t('tabA') },
     { id: 'B', label: t('tabB') },
     { id: 'mix', label: t('tabMix') },
+    ...(HOSPITAL_ENABLED ? [{ id: 'hospital', icon: <Cross size={14} />, label: language === 'zh' ? '醫院' : 'Hospital', badge: woundedCount || null, alert: woundedCount > 0 }] : []),
     { id: 'special', label: t('tabSpecial') }
   ] : null;
 
@@ -322,6 +436,29 @@ export default function BriefingRoom() {
       );
     }
 
+    if ((activeTab === 'A' || activeTab === 'B') && FRONTS_ENABLED) {
+      return (
+        <FrontMap
+          key={activeTab}
+          theme={activeTab}
+          topics={home.topics}
+          language={language}
+          now={campaign.now}
+          disabled={busy}
+          orderTagFor={orderTagFor}
+          onSelect={id => { sfx('open'); setSelected(missionFor(id, home, language)); }}
+        />
+      );
+    }
+
+    if (activeTab === 'hospital') {
+      return <HospitalWard language={language} now={campaign.now} busy={busy || readOnly} week={campaign.weekInfo.key} sfx={sfx} onTreat={treat} />;
+    }
+
+    if (activeTab === 'special' && special) {
+      return <ModeLauncher mode={special.mode} language={language} onBack={() => setSpecial(null)} onStart={topic => setSpecial({ mode: special.mode, stage: 'play', topic, run: Date.now() })} />;
+    }
+
     if (activeTab === 'A' || activeTab === 'B') {
       const topics = home.topics.filter(topic => topic.theme === activeTab);
       return (
@@ -351,7 +488,7 @@ export default function BriefingRoom() {
     const essay = home.topics.find(topic => topic.id === ESSAY_TOPIC);
     const folders = activeTab === 'mix'
       ? MIXES.map(mix => ({ kind: 'mix', mix }))
-      : [...(essay ? [{ kind: 'essay', topic: essay }] : []), { kind: 'classified' }];
+      : [...(essay ? [{ kind: 'essay', topic: essay }] : []), { kind: 'source' }, { kind: 'cause' }];
 
     return (
       <FitGrid
@@ -361,6 +498,33 @@ export default function BriefingRoom() {
         language={language}
         options={{ minWidth: 170, rowHeight: 150, gap: 14, maxCols: 3 }}
         renderItem={folder => {
+          if (folder.kind === 'source') {
+            // Not released yet: shown sealed so students know it is coming.
+            return (
+              <div key="source" className="br-op br-op--classified" aria-disabled="true">
+                <span className="br-classified-stamp">{t('classified')}</span>
+                <span className="br-op-code">DBQ</span>
+                <strong>{language === 'zh' ? '史料審訊' : 'Source Interrogation'}</strong>
+                <span className="br-op-topics">{t('comingSoon')}</span>
+              </div>
+            );
+          }
+          if (folder.kind === 'cause') {
+            return (
+              <button
+                type="button"
+                key={folder.kind}
+                className={`br-op br-op--mode br-op--${folder.kind}`}
+                disabled={busy}
+                onClick={() => { sfx('open'); setSpecial({ mode: folder.kind, stage: 'pick' }); }}
+              >
+                <span className="br-folder-tab">{language === 'zh' ? '新模式' : 'NEW MODE'}</span>
+                <span className="br-op-code">{language === 'zh' ? '論述' : 'ESSAY'}</span>
+                <strong>{language === 'zh' ? '因果鏈' : 'Cause & Consequence'}</strong>
+                <span className="br-op-topics">{language === 'zh' ? '建立前因後果並分類因素' : 'Build chains and classify factors'}</span>
+              </button>
+            );
+          }
           if (folder.kind === 'classified') {
             return (
               <div key="classified" className="br-op br-op--classified" aria-disabled="true">
@@ -418,7 +582,7 @@ export default function BriefingRoom() {
   };
 
   const renderBoard = () => {
-    if (authLoading) return <p className="br-empty">{t('loading')}</p>;
+    if (authLoading) return <LoadingBar label={t('loading')} />;
     if (!realUser) {
       return (
         <div className="br-empty">
@@ -438,7 +602,7 @@ export default function BriefingRoom() {
         </div>
       );
     }
-    if (!home) return <p className="br-empty">{t('loading')}</p>;
+    if (!home) return <LoadingBar label={t('loading')} />;
 
     return (
       <div className="br-board">
@@ -489,7 +653,8 @@ export default function BriefingRoom() {
           {activeTab === 'orders' ? t('urgentTitle')
             : activeTab === 'A' ? t('themeA')
               : activeTab === 'B' ? t('themeB')
-                : activeTab === 'mix' ? t('mixedOps') : t('specialOps')}
+                : activeTab === 'mix' ? t('mixedOps')
+                  : activeTab === 'hospital' ? (language === 'zh' ? '野戰醫院' : 'Field Hospital') : t('specialOps')}
         </h2>
 
         {renderPanel()}
@@ -504,17 +669,17 @@ export default function BriefingRoom() {
         background={background}
         className={`br-root ${inMission ? 'is-mission' : ''}`}
         title={report ? t('debrief') : t('boardTitle')}
-        hideTop={inMission}
+        hideTop={inMission || special?.stage === 'play'}
         scroll={inMission}
         showPhone
         phoneAlert={urgentCount > 0}
-        tabs={!attempt && !report ? tabs : null}
+        tabs={!attempt && !report && !inSpecial ? tabs : null}
         tab={activeTab}
         onTab={setBoardTab}
       >
         {attempt ? (
           <MissionRunner
-            key={attempt.id}
+            key={`${attempt.id}:${attemptNonce}`}
             attempt={attempt}
             language={language}
             busy={busy}
@@ -522,6 +687,7 @@ export default function BriefingRoom() {
             sfx={sfx}
             missionName={attemptName(attempt, language)}
             onFinish={finish}
+            onReplace={fresh => { setAttempt(fresh); setAttemptNonce(n => n + 1); }}
             onExit={async () => {
               setAttempt(null);
               await knowledge.refresh();
@@ -534,9 +700,24 @@ export default function BriefingRoom() {
             language={language}
             missionName={attemptName(report, language)}
             rewards={rewards}
+            extra={<FrontReport outcome={frontOutcome} language={language} />}
             onBoard={backToBoard}
             onHq={() => navigate('/trial-home')}
             onAgain={again}
+          />
+        ) : special?.stage === 'play' ? (
+          special.mode === 'source'
+            ? <SourceMode key={special.run} topic={special.topic} language={language} sfx={sfx} onFinish={finishSpecial} onExit={() => setSpecial({ mode: special.mode, stage: 'pick' })} />
+            : <CauseMode key={special.run} topic={special.topic} language={language} sfx={sfx} onFinish={finishSpecial} onExit={() => setSpecial({ mode: special.mode, stage: 'pick' })} />
+        ) : special?.stage === 'done' ? (
+          <ModeResult
+            mode={special.mode}
+            result={special.result}
+            outcome={special.outcome}
+            rewards={special.rewards}
+            language={language}
+            onAgain={() => setSpecial({ mode: special.mode, stage: 'play', topic: special.topic, run: Date.now() })}
+            onBoard={() => setSpecial(null)}
           />
         ) : renderBoard()}
 
@@ -551,6 +732,7 @@ export default function BriefingRoom() {
               readOnly={readOnly}
               onBegin={() => begin(dossier)}
               onClose={closeDossier}
+              onEditSquad={() => navigate('/trial-home', { state: { tab: 'squad' } })}
             />
           )}
         </AnimatePresence>

@@ -677,7 +677,7 @@ export default function StudentSampleAuditPanel({
       </h3>
 
       <p className="text-xs text-amber-900">
-        Read-only database check. No Poe request, PDF inspection,
+        Read-only database check. No Grok request, PDF inspection,
         automatic correction or email. Warnings identify records
         to review, not proven errors.
       </p>

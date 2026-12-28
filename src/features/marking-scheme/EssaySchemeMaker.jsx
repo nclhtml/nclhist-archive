@@ -182,7 +182,7 @@ export default function EssaySchemeMaker({
   practice, setPractice, practiceDrafts, setPracticeDrafts, practiceLanguage, setPracticeLanguage,
   worksheetPaper, setWorksheetPaper, disabled = false, part = "editor"
 }) {
-  // "poe": import and drafting with Poe. "editor": the form editor and downloads. "download": downloads only.
+  // "poe": import and drafting with Grok. "editor": the form editor and downloads. "download": downloads only.
   const show = name => name === part || (name === "download" && part === "editor");
   const { realUser, impersonatedEmail, authLoading } = useAuth();
   const allowed = Boolean(
@@ -481,8 +481,8 @@ export default function EssaySchemeMaker({
       ? `two ${label} rubric examples`
       : `${label} revision notes and only the matched skill-book pages (${match.range})`;
     if (!window.confirm(
-      `Send this question and ${references} to Poe?\n\n` +
-      "No files from the other language will be sent. Continue only if you are authorized to share these files. This may use Poe points."
+      `Send this question and ${references} to Grok?\n\n` +
+      "No files from the other language will be sent. Continue only if you are authorized to share these files. This may use Grok API credits."
     )) return;
 
     run(async () => {
@@ -499,14 +499,14 @@ export default function EssaySchemeMaker({
       }
 
       if (!result.rawText.trim()) {
-        setStatus(result.validationError || "Poe returned no reply text. Any previous response was kept.");
+        setStatus(result.validationError || "Grok returned no reply text. Any previous response was kept.");
         return;
       }
 
       const next = {
         key: partKey(part),
         label: `Essay ${index + 1} — ${label} ${PART_LABELS[part]}`,
-        filename: `essay-${index + 1}-${lang}-${part}-poe-response`,
+        filename: `essay-${index + 1}-${lang}-${part}-grok-response`,
         original: result.rawText,
         edited: result.rawText,
         draft: result.valid ? result.draft : null,
@@ -548,8 +548,8 @@ export default function EssaySchemeMaker({
 
       setStatus(result.valid
         ? "The edited JSON can be rendered. Review the draft before applying."
-        : "The edited JSON still needs correction. Poe was not called.");
-    }, "Checking the JSON without calling Poe…");
+        : "The edited JSON still needs correction. Grok was not called.");
+    }, "Checking the JSON without calling Grok…");
   }
 
   function applyDraft() {
@@ -759,10 +759,10 @@ export default function EssaySchemeMaker({
           />
         </section>
         <section className="msg-poe-step">
-          <h4>Let Poe draft Essay {index + 1}</h4>
+          <h4>Let Grok draft Essay {index + 1}</h4>
           <p className="msg-note">Choose the question type and topic, then generate the rubric or the suggested points. Check the draft before applying it.</p>
         <details className="msg-descriptor-details" ref={libraryRef}>
-          <summary>Reference files for Poe (rubric examples and revision notes)</summary>
+          <summary>Reference files for Grok (rubric examples and revision notes)</summary>
           <div className="msg-descriptor-body">
             <p className="msg-note">
               Each question type needs two DSE rubric examples (PDF, JPG or PNG). Each topic needs revision notes (PDF).
@@ -1017,7 +1017,7 @@ export default function EssaySchemeMaker({
                   {reviewPart === "rubric"
                     ? "Compare the criteria with the rubric examples before applying."
                     : "Check the notes quotations and whether the points use the right approach for this question type. Citations are for review only; only the point text is applied."}
-                  {" "}The website checks the format, not the accuracy of Poe’s reading.
+                  {" "}The website checks the format, not the accuracy of Grok’s reading.
                 </p>
                 <SchemePreview draft={{ ...review.draft, question: context.question }} lang={lang} number={index + 1} />
               </>
@@ -1041,7 +1041,7 @@ export default function EssaySchemeMaker({
               <summary>Inspect or edit the AI JSON</summary>
               <p className="msg-note">
                 Editing this copy does not change the original reply or the applied scheme.
-                Checking your edits does not call Poe.
+                Checking your edits does not call Grok.
               </p>
               <label className="msg-field">
                 <span>AI response — editable copy</span>
@@ -1059,7 +1059,7 @@ export default function EssaySchemeMaker({
                 />
               </label>
               <button type="button" disabled={!review.edited.trim()} onClick={checkEditedJson}>
-                Check edited JSON — no Poe call
+                Check edited JSON — no Grok call
               </button>
             </details>
           </section>

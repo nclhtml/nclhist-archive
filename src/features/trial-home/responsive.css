@@ -1,0 +1,44 @@
+/* Tablets and computers: the trial was laid out for phones, so on bigger
+   screens each room is scaled up as a whole (text, buttons and cards keep
+   their phone proportions) instead of leaving small text in a huge space. */
+:root { --trial-zoom: 1; }
+@media (min-width: 760px) and (min-height: 760px) { :root { --trial-zoom: 1.15; } }
+@media (min-width: 1200px) and (min-height: 800px) { :root { --trial-zoom: 1.25; } }
+@media (min-width: 1700px) and (min-height: 1000px) { :root { --trial-zoom: 1.45; } }
+
+/* Only top-level layers are scaled; nested ones would be scaled twice. */
+.gs-screen,
+.th-vault,
+.th-tabbar,
+.wr-hud-top,
+.wr-hud-bottom,
+.th-toasts,
+.th-overlay:not(.th-vault *):not(.gs-screen *),
+.br-overlay:not(.th-vault *):not(.gs-screen *) { zoom: var(--trial-zoom); }
+
+/* The rooms are scaled, so the room below the tab bar shrinks by the same amount. */
+html .th-has-tabbar .wr-root { bottom: calc((58px + env(safe-area-inset-bottom)) * var(--trial-zoom)); }
+
+/* Wide screens: keep the three buttons close together in the middle. */
+@media (min-width: 760px) {
+  html .th-tabbar { padding-inline: max(0px, calc((100vw / var(--trial-zoom) - 560px) / 2)); }
+}
+
+/* Recruitment banner: art beside the controls instead of a screen-wide poster. */
+@media (min-width: 900px) {
+  html .rc-panel.is-recruit .pl-body { max-width: 1100px !important; }
+  html .sq-gacha { flex-direction: row; }
+  html .sq-gacha-stage { flex: 1.6; }
+  html .sq-gacha-bottom { flex: 1; max-width: 400px; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px; border-top: none; border-left: 1px solid rgba(255, 215, 106, 0.25); }
+  html .sq-gacha-figure { width: 58%; }
+  html .sq-gacha-figure.is-solo { left: 12%; right: 12%; }
+  html .sq-pulls { grid-template-columns: 1fr; }
+  html .sq-pull { padding-block: 12px; }
+}
+
+/* Front map: few sectors on a large board, so make each one a proper card. */
+@media (min-width: 900px) {
+  html .fr-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  html .fr-sector { min-height: 150px; }
+  html .fr-sector-head strong { font-size: 18px; }
+}

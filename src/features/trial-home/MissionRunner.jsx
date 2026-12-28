@@ -7,6 +7,11 @@ import { localizeQuestion, localizedTopic } from '../knowledge-test/quizLanguage
 import { formatAnswer, localizeReveal } from '../knowledge-test/answerDisplay.js';
 import { translateBriefing } from './briefingText.js';
 import { currentStreak } from './missionMath.js';
+import useSquadMission from './squad/useSquadMission.js';
+import { DeployIntro, SkillCutIn, SkillPanel, SquadBar } from './squad/SquadUI.jsx';
+import FrontStrip from './fronts/FrontStrip.jsx';
+import { FRONTS_ENABLED, GAIN, missionStart } from './fronts/frontModel.js';
+import { frontStore } from './fronts/frontStore.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -28,7 +33,7 @@ function firstUnchecked(attempt) {
   return index === -1 ? attempt.questions.length - 1 : index;
 }
 
-export default function MissionRunner({ attempt, language, busy, run, sfx, onFinish, onExit, missionName }) {
+export default function MissionRunner({ attempt, language, busy, run, sfx, onFinish, onExit, onReplace, missionName }) {
   const t = (key, vars) => translateBriefing(language, key, vars);
   const { answers, feedback, reveals, pendingGradeId, updateAnswer, save, saveStatus, getRevision } = useCloudAnswers(attempt);
   const [position, setPosition] = useState(() => firstUnchecked(attempt));
@@ -50,6 +55,27 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
   const allDone = answered === total;
   const pending = q && pendingGradeId === q.id;
   const saveFailed = String(saveStatus).startsWith('Not saved') || String(saveStatus).startsWith('尚未儲存');
+  // Trial squad skills (self-practice only; null when off).
+  const squad = useSquadMission(attempt, raw, checked, language, onReplace);
+  const struck = q ? squad?.struck(q.id) || [] : [];
+  const hint = q ? squad?.hint(q.id) : null;
+  const trial = !attempt.assignmentId;
+  // Trial front strip: starts at the sector's control and moves with every checked answer.
+  const [frontStart] = useState(() => missionStart(frontStore.get(), attempt.topics || [], Date.now()));
+  const frontPosition = (() => {
+    let position = attempt.trialHospital ? 0 : frontStart;
+    let streak = 0;
+    attempt.questions.forEach(item => {
+      if (!Object.hasOwn(feedback, item.id)) return;
+      const ok = feedback[item.id];
+      streak = ok ? streak + 1 : 0;
+      if (attempt.trialHospital) position += ok ? 100 / attempt.questions.length : 0;
+      else position += ok ? GAIN.correct + (streak >= 3 ? GAIN.combo : 0) : GAIN.wrong;
+    });
+    return Math.max(0, Math.min(100, position));
+  })();
+  // The deploy cut-in plays once, when a fresh mission starts.
+  const [deploying, setDeploying] = useState(() => answered === 0);
 
   const check = next => {
     if (!q || checked || pending || busy) return;
@@ -57,6 +83,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
     run(async () => {
       const result = await save({ questionId, value: next });
       const ok = result?.feedback?.[questionId];
+      if (typeof ok === 'boolean') squad?.onAnswer(questionId, ok);
       if (ok === true) {
         sfx('correct');
         const after = currentStreak(attempt.questions, result.feedback);
@@ -71,7 +98,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
   };
 
   const go = next => {
-    if (next < 0 || next >= total) return;
+    if (next < 0 || next >= total || !reachable(next)) return;
     setPicked(null);
     setComboFlash(0);
     sfx('tap');
@@ -81,13 +108,16 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
     });
   };
 
-  const nextUnchecked = () => {
-    for (let step = 1; step <= total; step += 1) {
-      const index = (position + step) % total;
-      if (!Object.hasOwn(feedback, attempt.questions[index].id)) return index;
-    }
-    return null;
+  // Questions are taken in order: answered ones can be revisited, the first
+  // unanswered one is the front, and anything after it stays sealed.
+  const frontier = () => {
+    const index = attempt.questions.findIndex(item => !Object.hasOwn(feedback, item.id));
+    return index === -1 ? null : index;
   };
+  const reachable = index => index >= 0 && index < total &&
+    (Object.hasOwn(feedback, attempt.questions[index].id) || index === frontier());
+
+  const nextUnchecked = () => frontier();
 
   const advance = () => {
     const next = nextUnchecked();
@@ -99,7 +129,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
     sfx('stamp');
     await save();
     const result = await knowledgeApi('submit', { id: attempt.id, expectedRevision: getRevision() });
-    onFinish(result);
+    onFinish(result, squad?.summary());
   });
 
   useEffect(() => {
@@ -115,7 +145,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
         const number = Number(event.key) - 1;
         const choice = index >= 0 && index < q.choices.length ? index
           : Number.isInteger(number) && number >= 0 && number < q.choices.length ? number : -1;
-        if (choice >= 0) {
+        if (choice >= 0 && !struck.includes(choice)) {
           setPicked(choice);
           check(choice);
         }
@@ -171,17 +201,25 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
         </span>
       </header>
 
+      <SquadBar squad={squad} language={language} />
+      {FRONTS_ENABLED && trial && <FrontStrip position={frontPosition} language={language} hospital={attempt.trialHospital} />}
+      <SkillCutIn cutIn={squad?.cutIn} language={language} />
+      <AnimatePresence>
+        {squad && squad.members.length > 0 && deploying && <DeployIntro key="deploy" squad={squad} language={language} onDone={() => setDeploying(false)} />}
+      </AnimatePresence>
+
       <nav className="br-pips" aria-label={t('questionNav')}>
         {attempt.questions.map((item, index) => {
           const state = Object.hasOwn(feedback, item.id) ? (feedback[item.id] ? 'is-right' : 'is-wrong') : '';
+          const open = reachable(index);
           return (
             <button
               type="button"
               key={item.id}
-              className={`${state} ${index === position ? 'is-current' : ''}`}
+              className={`${state} ${index === position ? 'is-current' : ''} ${open ? '' : 'is-sealed'}`}
               aria-label={t('questionN', { n: index + 1 })}
               aria-current={index === position ? 'step' : undefined}
-              disabled={busy}
+              disabled={busy || !open}
               onClick={() => index !== position && go(index)}
             />
           );
@@ -235,6 +273,8 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
           {q.translationMissing && <p className="br-intel">{t('translationMissing')}</p>}
 
           <h2 className="br-prompt" tabIndex={-1} ref={questionRef}>{q.prompt}</h2>
+          <SkillPanel squad={squad} language={language} />
+          {hint && !checked && <p className="br-hint-banner"><em>{language === 'zh' ? '??' : 'Hint'}</em> {hint}</p>}
 
           {q.type === 'mc' && (
             <>
@@ -243,15 +283,16 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
                 {q.choices.map((choice, index) => {
                   const isChosen = chosen === index;
                   const isCorrect = correctIndex === index;
+                  const isStruck = !checked && struck.includes(index);
                   const state = checked
                     ? isCorrect ? 'is-correct' : isChosen ? 'is-wrong' : 'is-faded'
-                    : isChosen ? 'is-pending' : '';
+                    : isStruck ? 'is-struck' : isChosen ? 'is-pending' : '';
                   return (
                     <Motion.button
                       type="button"
                       key={index}
                       className={`br-option ${state}`}
-                      disabled={busy || checked || pending}
+                      disabled={busy || checked || pending || isStruck}
                       whileTap={checked ? undefined : { scale: 0.96 }}
                       onClick={() => {
                         setPicked(index);
@@ -416,7 +457,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
         <button
           type="button"
           className="br-btn br-btn--ghost"
-          disabled={busy || position === 0}
+          disabled={busy || !reachable(position - 1)}
           onClick={() => go(position - 1)}
           aria-label={t('previous')}
         >
@@ -446,7 +487,7 @@ export default function MissionRunner({ attempt, language, busy, run, sfx, onFin
         <button
           type="button"
           className="br-btn br-btn--ghost"
-          disabled={busy || position === total - 1}
+          disabled={busy || !reachable(position + 1)}
           onClick={() => go(position + 1)}
           aria-label={t('next')}
         >

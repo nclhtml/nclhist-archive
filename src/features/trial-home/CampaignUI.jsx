@@ -5,47 +5,33 @@ import { useLanguage } from '../../LanguageContext.jsx';
 import HallOfHonour from './HallOfHonour.jsx';
 import Medal from './Medal.jsx';
 import WeeklyOrders from './WeeklyOrders.jsx';
+import { FramedAvatar } from './recruit/Decor.jsx';
+import ProfilePanel from './ProfilePanel.jsx';
+import DailyPanel from './DailyPanel.jsx';
+import RankInsignia from './RankInsignia.jsx';
+import useUnlimited from './cheat.js';
 
-export function RankInsignia({ index, size = 34 }) {
-  const shapes = [];
-  if (index === 0) {
-    shapes.push(<circle key="c" cx="20" cy="20" r="7" fill="none" stroke="currentColor" strokeWidth="3" />);
-  } else if (index <= 3) {
-    for (let i = 0; i < index; i += 1) {
-      const y = 12 + i * 7;
-      shapes.push(<polyline key={i} points={`8,${y + 6} 20,${y} 32,${y + 6}`} fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" />);
-    }
-  } else if (index <= 5) {
-    for (let i = 0; i < index - 3; i += 1) {
-      shapes.push(<rect key={i} x={index === 4 ? 16 : 10 + i * 13} y="8" width="7" height="24" rx="1.5" fill="currentColor" />);
-    }
-  } else {
-    const stars = index - 5;
-    for (let i = 0; i < stars; i += 1) {
-      const cx = 20 + (i - (stars - 1) / 2) * 9;
-      shapes.push(<text key={i} x={cx} y="26" textAnchor="middle" fontSize="13" fill="currentColor">★</text>);
-    }
-  }
-  return (
-    <svg viewBox="0 0 40 40" width={size} height={size} className="th-insignia" aria-hidden="true">
-      {shapes}
-    </svg>
-  );
-}
+export { RankInsignia };
 
 export function PlayerHud({ campaign, className = '', compact = false, showLanguage = false }) {
   const { tr, pick, rank, level, profile, sound, toggleSound, floaters } = campaign;
   const { language, setLanguage } = useLanguage();
+  const unlimited = useUnlimited();
 
   return (
     <header className={`th-hud ${compact ? 'th-hud--compact' : ''} ${className}`}>
       <div className="th-hud-player">
-        <div className="th-avatar">
-          <RankInsignia index={rank.index} />
+        <button
+          type="button"
+          className="th-avatar th-avatar--btn"
+          onClick={() => campaign.openPanel('profile')}
+          aria-label={language === 'zh' ? '開啟指揮官檔案' : 'Open commander profile'}
+        >
+          <FramedAvatar value={campaign.player.identity.avatar} frame={campaign.player.card.frame} size={40} />
           <span className="th-avatar-level" aria-label={`${tr('level')} ${level.level}`}>{level.level}</span>
-        </div>
+        </button>
         <div className="th-hud-id">
-          <p className="th-hud-rank">{pick(rank)}</p>
+          <p className="th-hud-rank">{campaign.player.identity.name} · {pick(rank)}</p>
           <div className="th-xpbar" aria-label={`${level.into}/${level.needed} XP`}>
             <Motion.span
               initial={false}
@@ -62,7 +48,7 @@ export function PlayerHud({ campaign, className = '', compact = false, showLangu
           <Flame size={16} className="th-flame" /> {profile.stats.weeklyStreak}
         </span>
         <span className="th-stat" title={tr('intel')}>
-          <Gem size={16} className="th-gem" /> {profile.intel.toLocaleString()}
+          <Gem size={16} className="th-gem" /> {unlimited ? '∞' : profile.intel.toLocaleString()}
         </span>
         <button
           type="button"
@@ -138,6 +124,7 @@ export function CampaignOverlays({ campaign }) {
             key="orders"
             language={language}
             orders={orders}
+            board={campaign.questBoard}
             week={week}
             weekInfo={weekInfo}
             now={simulatedNow}
@@ -152,6 +139,12 @@ export function CampaignOverlays({ campaign }) {
             onReset={actions.reset}
           />
         )}
+        {panel === 'daily' && (
+          <DailyPanel key="daily" campaign={campaign} onClose={() => setPanel(null)} />
+        )}
+        {panel === 'profile' && (
+          <ProfilePanel key="profile" campaign={campaign} onClose={() => setPanel(null)} />
+        )}
         {panel === 'honour' && (
           <HallOfHonour
             key="honour"
@@ -159,6 +152,8 @@ export function CampaignOverlays({ campaign }) {
             language={language}
             onClose={() => setPanel(null)}
             onSelectSound={() => sfx('tap')}
+            unclaimed={campaign.unclaimed}
+            onClaim={actions.claimMedals}
           />
         )}
       </AnimatePresence>

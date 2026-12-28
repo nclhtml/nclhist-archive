@@ -47,23 +47,70 @@ function mulberry32(seed) {
   };
 }
 
-// Every student gets the same orders for a given week.
-export function generateWeeklyOrders(weekKey) {
-  const random = mulberry32(hashString(weekKey));
-  const contentTopics = CAMPAIGN_TOPICS.filter(topic => topic.theme !== 'SKILLS');
-  const focus = contentTopics[Math.floor(random() * contentTopics.length)];
-  const others = contentTopics.filter(topic => topic.id !== focus.id);
-  const sharpshooter = others[Math.floor(random() * others.length)];
+// Hearthstone-style weekly quests: three on the board; finishing one draws a
+// replacement, up to three refills. After six there are no more quest rewards
+// that week. Finishing three earns the weekly supply crate.
+export const QUEST_SLOTS = 3;
+export const QUEST_REFILLS = 3;
+export const CRATE_AFTER = 3;
 
-  const third = random() < 0.5
-    ? { id: `${weekKey}-mixed`, kind: 'mixed', target: 1, xp: 80 }
-    : { id: `${weekKey}-skills`, kind: 'drills', topic: 'question-type', target: 2, xp: 80 };
+export const orderDone = (order, progress = {}) => (progress[order.id] || 0) >= order.target;
+
+// Every student with the same open topics gets the same quests for a given week.
+// `openTopicIds` (null = all) keeps quests inside the student's unlocked topics.
+export function generateWeeklyOrders(weekKey, openTopicIds = null) {
+  const allowed = id => !openTopicIds || openTopicIds.includes(id);
+  const content = CAMPAIGN_TOPICS.filter(topic => topic.theme !== 'SKILLS' && allowed(topic.id));
+  const skills = allowed('question-type');
+  const random = mulberry32(hashString(openTopicIds ? `${weekKey}|${content.map(topic => topic.id).join(',')}` : weekKey));
+  const used = [];
+  const pick = () => {
+    const fresh = content.filter(topic => !used.includes(topic.id));
+    const from = fresh.length ? fresh : content;
+    const topic = from[Math.floor(random() * from.length)];
+    used.push(topic.id);
+    return topic.id;
+  };
+
+  if (!content.length) {
+    return skills ? [{ id: `${weekKey}-skills`, kind: 'drills', topic: 'question-type', target: 2, xp: 80, featured: true }] : [];
+  }
+
+  const canMix = content.length >= 2;
+  const mixedFirst = random() < 0.5;
+  const mixed = (id, target, xp) => ({ id: `${weekKey}-${id}`, kind: 'mixed', target, xp });
+  const skillDrill = (id, target, xp) => ({ id: `${weekKey}-${id}`, kind: 'drills', topic: 'question-type', target, xp });
+  const extra = (id, target, xp, preferMixed) => {
+    if (preferMixed && canMix) return mixed(id, target, xp);
+    if (skills) return skillDrill(id, target, xp);
+    if (canMix) return mixed(id, target, xp);
+    return { id: `${weekKey}-${id}`, kind: 'drills', topic: pick(), target, xp };
+  };
 
   return [
-    { id: `${weekKey}-focus`, kind: 'drills', topic: focus.id, target: 5, xp: 150, featured: true },
-    { id: `${weekKey}-sharp`, kind: 'accuracy', topic: sharpshooter.id, minAccuracy: 80, target: 2, xp: 120 },
-    third
-  ];
+    { id: `${weekKey}-focus`, kind: 'drills', topic: pick(), target: 5, xp: 150, featured: true },
+    { id: `${weekKey}-sharp`, kind: 'accuracy', topic: pick(), minAccuracy: 80, target: 2, xp: 120 },
+    mixedFirst ? extra('mixed', 1, 80, true) : extra('skills', 2, 80, false),
+    // Refills
+    { id: `${weekKey}-drill2`, kind: 'drills', topic: pick(), target: 3, xp: 100 },
+    { id: `${weekKey}-ace`, kind: 'accuracy', topic: pick(), minAccuracy: 90, target: 1, xp: 100 },
+    mixedFirst ? extra('skills', 2, 80, false) : extra('mixed', 2, 100, true)
+  ].slice(0, QUEST_SLOTS + QUEST_REFILLS);
+}
+
+// What the quest board shows: the active quests, how many are finished and how
+// many refills are still waiting.
+export function questBoard(pool, progress = {}) {
+  const done = pool.filter(order => orderDone(order, progress)).length;
+  const revealed = pool.slice(0, Math.min(pool.length, QUEST_SLOTS + done));
+  return {
+    active: revealed.filter(order => !orderDone(order, progress)),
+    done,
+    total: pool.length,
+    refillsLeft: pool.length - revealed.length,
+    crateAt: Math.min(CRATE_AFTER, pool.length),
+    exhausted: pool.length > 0 && done >= pool.length
+  };
 }
 
 export function drillCountsForOrder(order, drill) {

@@ -225,7 +225,7 @@ export default function GeneratorDocumentTools({
       if (essayLanguage &&
           (parsed?.language !== essayLanguage || !Array.isArray(parsed.essays) ||
             !Array.isArray(parsed.warnings) || !Array.isArray(parsed.inspectedFiles))) {
-        throw new Error("The server did not return an essay draft in the selected language. Check that the Poe import function is updated.");
+        throw new Error("The server did not return an essay draft in the selected language. Check that the Grok import function is updated.");
       }
 
       if (examDbqCount) {
@@ -538,7 +538,7 @@ export default function GeneratorDocumentTools({
         </li>
 
         <li>
-          <strong>Send to Poe</strong>
+          <strong>Send to Grok</strong>
           <PoeImportPanel
             mode="generator"
             essayLanguage={essayLanguage}
@@ -552,7 +552,7 @@ export default function GeneratorDocumentTools({
 
         <li>
           <strong>Check, then {essayLanguage ? "apply" : "put it in the paper"}</strong>
-          {!draft && <span className="msg-note"> Poe&apos;s draft appears here.</span>}
+          {!draft && <span className="msg-note"> Grok&apos;s draft appears here.</span>}
           {draft && <div className="msg-import-draft">
             {draft.warnings.length > 0 && <ul className="msg-warning">
               {draft.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
@@ -624,11 +624,11 @@ export default function GeneratorDocumentTools({
             </div>
 
             <details>
-              <summary>See the data Poe returned</summary>
+              <summary>See the data Grok returned</summary>
               <textarea readOnly rows={12} value={JSON.stringify(essayLanguage ? draft.essays : draft.document, null, 2)}
                 style={{ width: "100%", fontFamily: "monospace" }} />
               {draft.inspectedFiles.length > 0 && <textarea readOnly rows={6} value={JSON.stringify(draft.inspectedFiles, null, 2)}
-                aria-label="Pages Poe says it read" style={{ width: "100%", fontFamily: "monospace" }} />}
+                aria-label="Pages Grok says it read" style={{ width: "100%", fontFamily: "monospace" }} />}
             </details>
           </div>}
         </li>

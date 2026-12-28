@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Gem, Gift, X } from 'lucide-react';
 import Medal from './Medal.jsx';
 import { FitGrid } from './gameControls.jsx';
 import { ACHIEVEMENTS, CATEGORIES, describeRule, evaluateAchievement } from './achievements.js';
 import { translate } from './i18n.js';
 import { derivedStats } from './mockProfile.js';
+import { medalReward } from './rewards.js';
 
 function ProgressRing({ ratio, size = 64, label }) {
   const radius = size / 2 - 5;
@@ -31,7 +32,7 @@ function ProgressRing({ ratio, size = 64, label }) {
 
 export { ProgressRing };
 
-function MedalDetail({ achievement, profile, stats, language, onClose }) {
+function MedalDetail({ achievement, profile, stats, language, onClose, claimable, onClaim }) {
   const tr = (key, vars) => translate(language, key, vars);
   const earnedAt = profile.earned[achievement.id];
   const hidden = achievement.secret && !earnedAt;
@@ -67,6 +68,11 @@ function MedalDetail({ achievement, profile, stats, language, onClose }) {
         {achievement.flavour && !hidden && <p className="th-flavour">“{pick(achievement.flavour)}”</p>}
         <p className="th-requirement">{hidden ? tr('secretHint') : describeRule(achievement.rule, language)}</p>
 
+        {claimable && (
+          <button type="button" className="th-claim-btn" onClick={onClaim}>
+            <Gift size={16} /> {language === 'zh' ? '領取' : 'Claim'} <Gem size={14} /> {medalReward(achievement.id)}
+          </button>
+        )}
         {earnedAt ? (
           <p className="th-earned-date">
             {tr('earnedOn', { date: new Date(earnedAt).toLocaleDateString(language === 'zh' ? 'zh-HK' : 'en-GB') })}
@@ -83,13 +89,16 @@ function MedalDetail({ achievement, profile, stats, language, onClose }) {
   );
 }
 
-export default function HallOfHonour({ profile, language, onClose, onSelectSound }) {
+export default function HallOfHonour({ profile, language, onClose, onSelectSound, unclaimed = [], onClaim }) {
   const tr = (key, vars) => translate(language, key, vars);
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
   const [selected, setSelected] = useState(null);
   const stats = useMemo(() => derivedStats(profile), [profile]);
   const earnedCount = Object.keys(profile.earned).length;
+  const waiting = useMemo(() => new Set(unclaimed), [unclaimed]);
+  const waitingIntel = unclaimed.reduce((sum, id) => sum + medalReward(id), 0);
+  const zh = language === 'zh';
 
   const counts = useMemo(() => Object.fromEntries(CATEGORIES.map(item => {
     const inCategory = ACHIEVEMENTS.filter(a => a.category === item.id);
@@ -99,6 +108,7 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
   const visible = ACHIEVEMENTS.filter(achievement => {
     if (category !== 'all' && achievement.category !== category) return false;
     const earned = Boolean(profile.earned[achievement.id]);
+    if (status === 'claim') return waiting.has(achievement.id);
     if (status === 'earned') return earned;
     if (status === 'locked') return !earned;
     return true;
@@ -134,6 +144,16 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
         </div>
       </header>
 
+      {unclaimed.length > 0 && (
+        <button type="button" className="th-claim-all" onClick={() => onClaim?.()}>
+          <Gift size={18} />
+          <span>
+            <strong>{zh ? `領取全部 ${unclaimed.length} 個勳章獎勵` : `Claim all ${unclaimed.length} medal rewards`}</strong>
+            <em><Gem size={12} /> +{waitingIntel.toLocaleString()} Intel</em>
+          </span>
+        </button>
+      )}
+
       <div className="th-filters" role="toolbar">
         <div className="th-category-dial">
           <button type="button" onClick={() => stepCategory(-1)} aria-label={tr('prevCategory')}><ChevronLeft size={18} /></button>
@@ -144,14 +164,16 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
           <button type="button" onClick={() => stepCategory(1)} aria-label={tr('nextCategory')}><ChevronRight size={18} /></button>
         </div>
         <div className="th-segment">
-          {['all', 'earned', 'locked'].map(value => (
+          {['all', 'earned', 'locked', ...(unclaimed.length || status === 'claim' ? ['claim'] : [])].map(value => (
             <button
               type="button"
               key={value}
               className={status === value ? 'is-active' : ''}
               onClick={() => setStatus(value)}
             >
-              {tr(value)}
+              {value === 'claim' ? (
+                <>{zh ? '獎勵' : 'Rewards'}{unclaimed.length > 0 && <i className="th-claim-count">{unclaimed.length}</i>}</>
+              ) : tr(value)}
             </button>
           ))}
         </div>
@@ -162,22 +184,24 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
         items={visible}
         resetKey={`${category}|${status}`}
         language={language}
-        options={{ minWidth: 76, rowHeight: 104, gap: 6, maxCols: 10 }}
+        options={{ minWidth: 78, rowHeight: 114, gap: 6, maxCols: 10 }}
         renderItem={achievement => {
           const earned = Boolean(profile.earned[achievement.id]);
           const hidden = achievement.secret && !earned;
           const progress = earned ? null : evaluateAchievement(achievement, stats);
+          const claimable = waiting.has(achievement.id);
           return (
             <button
               type="button"
               key={achievement.id}
-              className={`th-medal-card ${earned ? 'is-earned' : 'is-locked'} th-medal-card--${achievement.tier}`}
+              className={`th-medal-card ${earned ? 'is-earned' : 'is-locked'} th-medal-card--${achievement.tier} ${claimable ? 'is-claimable' : ''}`}
               onClick={() => {
                 onSelectSound?.();
                 setSelected(achievement);
               }}
             >
-              <Medal achievement={achievement} earned={earned} size={40} />
+              {claimable && <span className="th-claim-tag"><Gem size={9} />{medalReward(achievement.id)}</span>}
+              <Medal achievement={achievement} earned={earned} size={50} />
               <span className="th-medal-name">{hidden ? '???' : pick(achievement.name)}</span>
               {progress && !hidden && (
                 <span className="th-bar th-bar--thin"><span style={{ width: `${progress.ratio * 100}%` }} /></span>
@@ -195,6 +219,8 @@ export default function HallOfHonour({ profile, language, onClose, onSelectSound
             stats={stats}
             language={language}
             onClose={() => setSelected(null)}
+            claimable={waiting.has(selected.id)}
+            onClaim={() => onClaim?.([selected.id])}
           />
         )}
       </AnimatePresence>

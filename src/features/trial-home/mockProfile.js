@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS, evaluateAchievement } from './achievements.js';
-import { drillCountsForOrder } from './weeklyOrders.js';
+import { drillCountsForOrder, questBoard } from './weeklyOrders.js';
 
 export const STORAGE_KEY = 'trialHome.profile.v1';
 const DAY_MS = 86400000;
@@ -111,6 +111,7 @@ export function createInitialProfile(now = Date.now()) {
   newly.forEach((id, index) => {
     profile.earned[id] = new Date(now - (newly.length - index) * 1.5 * DAY_MS).toISOString();
   });
+  profile.claimed = baselineClaims(profile.earned);
   return profile;
 }
 
@@ -119,7 +120,7 @@ export function loadProfile(now = Date.now()) {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.version === 1) return parsed;
+      if (parsed?.version === 1) return parsed.claimed ? parsed : { ...parsed, claimed: baselineClaims(parsed.earned) };
     }
   } catch {
     // Corrupt or unavailable storage falls back to a fresh profile.
@@ -149,6 +150,18 @@ function finish(previous, next, events, now) {
   return { profile, events };
 }
 
+// Applies level-ups and newly earned medals after any reward.
+export function settle(previous, next, now = Date.now()) {
+  return finish(previous, next, [], now);
+}
+
+// Medals earned before rewards existed: all but the newest few count as claimed,
+// so a trial profile shows a handful of rewards waiting rather than dozens.
+export function baselineClaims(earned, keepUnclaimed = 5) {
+  const ids = Object.entries(earned).sort((a, b) => b[1].localeCompare(a[1])).map(([id]) => id);
+  return Object.fromEntries(ids.slice(keepUnclaimed).map(id => [id, earned[id]]));
+}
+
 export function simulateDrill(profile, orders, weekKey, drill, now = Date.now()) {
   const correct = Math.max(0, Math.min(10, Math.round(drill.accuracy / 10)));
   const accuracy = correct * 10;
@@ -175,13 +188,25 @@ export function simulateDrill(profile, orders, weekKey, drill, now = Date.now())
   stats.bestCorrectStreak = Math.max(stats.bestCorrectStreak, stats.currentCorrectStreak);
 
   let xpGain = 20 + correct * 3;
-  const intelGain = correct * 2;
-  events.push({ type: 'xp', amount: xpGain, intel: intelGain });
+  let intelGain = correct * 2;
+  // Optional trial squad bonus: { xpPct, intelPct, xpFlat }.
+  const bonus = drill.bonus;
+  let squadXp = 0;
+  let squadIntel = 0;
+  if (bonus) {
+    squadXp = Math.round(xpGain * (bonus.xpPct || 0) / 100) + (bonus.xpFlat || 0);
+    squadIntel = Math.round(intelGain * (bonus.intelPct || 0) / 100) + (bonus.intelFlat || 0);
+    xpGain += squadXp;
+    intelGain += squadIntel;
+  }
+  events.push({ type: 'xp', amount: xpGain, intel: intelGain, squadXp, squadIntel });
 
   const week = structuredClone(weekState(profile, weekKey));
-  orders.forEach(order => {
+  // `orders` is the week's whole quest pool; only quests on the board count.
+  const board = questBoard(orders, week.progress);
+  board.active.forEach(order => {
     const current = week.progress[order.id] || 0;
-    if (current >= order.target || !drillCountsForOrder(order, { ...drill, accuracy })) return;
+    if (!drillCountsForOrder(order, { ...drill, accuracy })) return;
     week.progress[order.id] = current + 1;
     if (current + 1 === order.target) {
       xpGain += order.xp;
@@ -190,7 +215,8 @@ export function simulateDrill(profile, orders, weekKey, drill, now = Date.now())
     }
   });
 
-  if (!week.completed && orders.every(order => (week.progress[order.id] || 0) >= order.target)) {
+  const after = questBoard(orders, week.progress);
+  if (!week.completed && after.total > 0 && after.done >= after.crateAt) {
     week.completed = true;
     stats.perfectWeeks += 1;
     stats.weeklyStreak += 1;

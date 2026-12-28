@@ -4,6 +4,10 @@ import { auth } from '../../firebase.js';
 import { useAuth } from '../../main.jsx';
 import { knowledgeApi, setKnowledgeInspectionEmail } from '../knowledge-test/api.js';
 
+// Last home per account, so the briefing board opens instantly on later visits
+// while a fresh copy loads in the background.
+const homeCache = new Map();
+
 // Loads the real Knowledge Test home with the same account checks as the
 // classic page, including read-only inspection while impersonating.
 export default function useKnowledgeHome() {
@@ -29,10 +33,12 @@ export default function useKnowledgeHome() {
   // Results are tied to the account they were loaded for, so a stale
   // response never shows after switching accounts.
   const key = ready ? `${authUid}|${user?.email || ''}|${Boolean(user?.isImpersonating)}` : null;
-  const current = state.key === key ? state : { home: null, error: '' };
+  const cached = key ? homeCache.get(key) : null;
+  const current = state.key === key ? state : { home: cached || null, error: '' };
 
   const refresh = useCallback(async () => {
     const result = await knowledgeApi('home');
+    homeCache.set(key, result);
     setState({ key, home: result, error: '' });
     return result;
   }, [key]);
@@ -41,7 +47,10 @@ export default function useKnowledgeHome() {
     if (!key) return undefined;
     let active = true;
     knowledgeApi('home')
-      .then(result => { if (active) setState({ key, home: result, error: '' }); })
+      .then(result => {
+        homeCache.set(key, result);
+        if (active) setState({ key, home: result, error: '' });
+      })
       .catch(problem => {
         if (active) setState({ key, home: null, error: problem.message || 'Could not load the Knowledge Test.' });
       });

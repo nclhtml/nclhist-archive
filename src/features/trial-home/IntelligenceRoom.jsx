@@ -16,6 +16,7 @@ import useCampaign from './useCampaign.js';
 import './trial-home.css';
 import './briefing.css';
 import './rooms.css';
+import LoadingBar from './LoadingBar.jsx';
 
 const CATEGORY_STYLE = {
   'First World War': { color: '#d9644a', zh: '第一次世界大戰' },
@@ -183,7 +184,7 @@ export default function IntelligenceRoom() {
 
   const renderBody = () => {
     if (data.signedOut) return <p className="br-empty">{t('signIn')}</p>;
-    if (data.loading) return <p className="br-empty">{t('loading')}</p>;
+    if (data.loading) return <LoadingBar label={t('loading')} />;
     if (data.error) {
       return (
         <div className="br-empty">

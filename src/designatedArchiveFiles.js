@@ -89,7 +89,7 @@ export function newDesignatedBatchQuestion(paperType = DBQ) {
   return freshDesignatedQuestion(paperType);
 }
 
-// Parses batch-import JSON (Poe or pasted) into editor question sets.
+// Parses batch-import JSON (Grok or pasted) into editor question sets.
 // Throws a readable error; nothing is changed on failure.
 export function parseDesignatedBatchJson(input) {
   let text = String(input || '').trim();

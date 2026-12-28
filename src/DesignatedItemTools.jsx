@@ -387,7 +387,7 @@ function EmbeddedArchiveEditor({
                         className="max-h-36 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-blue-50 p-3 text-xs text-blue-900"
                     >
                         {poeBusy
-                            ? 'Poe is processing. Keep this page open; editing and saving are locked.'
+                            ? 'Grok is processing. Keep this page open; editing and saving are locked.'
                             : loading ? 'Loading saved archive records…' : message}
                     </div>
                 )}

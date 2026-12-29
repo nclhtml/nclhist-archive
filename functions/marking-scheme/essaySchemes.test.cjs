@@ -321,3 +321,13 @@ test("combined scheme refuses to return only the DBQs when essay schemes are mis
   delete request.essaySchemes;
   await assert.rejects(markingSchemeApi.run(request, teacherContext), /all essay questions/);
 });
+
+test("essay import renumbers a misprinted duplicate into the gap and warns", () => {
+  const { normalizeEssayImport } = require("./essaySchemes.cjs");
+  const essay = number => ({ number, question: `Q${number}`, criteria: Array(8).fill(""), points: [] });
+  const result = normalizeEssayImport({ essays: [1, 2, 3, 4, 5, 5, 7].map(essay) });
+  assert.deepEqual(result.essays.map(e => e.number), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(result.essays[5].question, "Q5");
+  assert.match(result.warnings[0], /imported as Essay 6/);
+  assert.throws(() => normalizeEssayImport({ essays: [1, 1, 2].map(essay) }), /distinct question number/);
+});

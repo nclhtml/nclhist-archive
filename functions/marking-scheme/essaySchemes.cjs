@@ -110,12 +110,22 @@ function normalizeEssayImport(data) {
     fail("invalid-argument", "The essay import has an invalid warnings list.");
   }
 
+  const repairedWarnings = [];
   const seen = new Set();
-  const essays = data.essays.map(entry => {
-    const number = entry?.number;
-    if (!object(entry) || !Number.isInteger(number) || number < 1 ||
-        number > 10 || seen.has(number)) {
+  const essays = data.essays.map((entry, index) => {
+    let number = entry?.number;
+    if (!object(entry) || !Number.isInteger(number) || number < 1 || number > 10) {
       fail("invalid-argument", "Each imported essay must have a distinct question number from 1 to 10.");
+    }
+    if (seen.has(number)) {
+      // Papers sometimes misprint a number (e.g. 1,2,3,4,5,5,7); fill a gap confirmed by the next essay.
+      const next = data.essays[index + 1]?.number;
+      const candidate = Math.max(...seen) + 1;
+      if (seen.has(candidate) || !Number.isInteger(next) || next <= candidate) {
+        fail("invalid-argument", "Each imported essay must have a distinct question number from 1 to 10.");
+      }
+      repairedWarnings.push(`Essay ${number} appeared twice in the PDF; the second one was imported as Essay ${candidate}.`);
+      number = candidate;
     }
     seen.add(number);
 
@@ -135,7 +145,7 @@ function normalizeEssayImport(data) {
     }
     return { number, question, criteria, points };
   });
-  return { essays, warnings };
+  return { essays, warnings: [...warnings, ...repairedWarnings].slice(0, 100) };
 }
 
 function readEditorPoint(point) {
